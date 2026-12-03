@@ -167,16 +167,20 @@ const nodes = Object.values(N);
   /* off screen but still read by screen readers, since the animated version is hidden from them */
   .static { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-  @media (max-width: 860px) {
+  /* stacked: map on top, card below. Phones, and any window too narrow or tall for the card to sit beside the
+     map (tablets, half-screen windows). Keep this query in sync with STACKED in the script. */
+  @media (max-width: 860px), (max-aspect-ratio: 6/5) {
     .engage { height: 500vh; }
-    .steps { top: 70px; left: var(--gutter); right: var(--gutter); translate: none; justify-content: space-between; overflow: hidden; }
-    .steps li { padding: 6px 7px; font-size: 9.5px; letter-spacing: 0.04em; }
-    .steps li span { display: none; }
-    .cards { left: 14px; right: 14px; width: auto; top: auto; bottom: 20px; height: 250px; }
+    .cards { left: max(14px, calc(50% - 290px)); right: max(14px, calc(50% - 290px)); width: auto; top: auto; bottom: 20px; height: 250px; }
     .card { top: auto; bottom: 0; translate: none; padding: 20px; }
     .card h3 { font-size: 1.4rem; }
     .card p:not(.label) { font-size: 14.5px; }
     .outro { inset: auto 16px 34% 16px; }
+  }
+  @media (max-width: 860px) {
+    .steps { top: 70px; left: var(--gutter); right: var(--gutter); translate: none; justify-content: space-between; overflow: hidden; }
+    .steps li { padding: 6px 7px; font-size: 9.5px; letter-spacing: 0.04em; }
+    .steps li span { display: none; }
   }
 
   /* no scroll story: a normal list of the six steps */
@@ -198,6 +202,8 @@ const nodes = Object.values(N);
   const section = document.getElementById('engage')!;
   const map = section.querySelector<SVGSVGElement>('.map')!;
   const P = JSON.parse(section.dataset.nodes!) as Record<string, { x: number; y: number }>;
+  // same query as the stacked layout in the styles: card below the map instead of beside it
+  const STACKED = matchMedia('(max-width: 860px), (max-aspect-ratio: 6/5)');
 
   // a faint survey grid well past the edges, so wide screens never see where it ends
   const grid = map.querySelector('.grid')!;
@@ -214,7 +220,7 @@ const nodes = Object.values(N);
   // fit a box into the part of the screen the cards leave free: right ~55% on desktop, top ~55% on phones
   function frame(b: ReturnType<typeof box>, mode: 'free' | 'full' | 'outro' = 'free'): View {
     // before layout settles the map can measure 0 high; fall back to a screen-like ratio instead of NaN
-    const r = map.getBoundingClientRect(), asp = r.width && r.height ? r.width / r.height : 16 / 9, mobile = innerWidth < 860;
+    const r = map.getBoundingClientRect(), asp = r.width && r.height ? r.width / r.height : 16 / 9, mobile = STACKED.matches;
     const fx = mode === 'full' ? [0.04, 0.96] : mode === 'outro' ? [0.08, 0.92] : mobile ? [0.05, 0.95] : [0.43, 0.95];
     const fy = mode === 'full' ? [0.14, 0.9] : mode === 'outro' ? [0.14, mobile ? 0.56 : 0.66] : mobile ? [0.16, 0.6] : [0.16, 0.9];
     const bw = b.x1 - b.x0, bh = b.y1 - b.y0;
@@ -323,12 +329,14 @@ const nodes = Object.values(N);
     // colours are read from the theme, so redraw when it changes
     addEventListener('fh:theme', () => build());
     let rz = 0, lastW = innerWidth;
+    const rebuild = () => { clearTimeout(rz); rz = window.setTimeout(build, 200); };
     // phones fire resize when the address bar hides; only rebuild on a real width change
     addEventListener('resize', () => {
       if (innerWidth === lastW) return;
       lastW = innerWidth;
-      clearTimeout(rz);
-      rz = window.setTimeout(build, 200);
+      rebuild();
     });
+    // a height-only resize can still flip the stacked layout (the aspect-ratio part of the query)
+    STACKED.addEventListener('change', rebuild);
   }
 </script>
