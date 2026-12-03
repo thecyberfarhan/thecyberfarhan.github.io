@@ -6,6 +6,7 @@ import About from '../components/About.astro';
 import Record from '../components/Record.astro';
 import Projects from '../components/Projects.astro';
 import Toolkit from '../components/Toolkit.astro';
+import AiLab from '../components/AiLab.astro';
 import LabCta from '../components/LabCta.astro';
 import Journey from '../components/Journey.astro';
 import Contact from '../components/Contact.astro';
@@ -26,7 +27,7 @@ const jsonld = {
       email: `mailto:${SITE.email}`,
       address: { '@type': 'PostalAddress', addressLocality: 'Bahawalnagar', addressRegion: 'Punjab', addressCountry: 'PK' },
       sameAs: [SITE.linkedin, SITE.github, SITE.tryhackme],
-      knowsAbout: ['Penetration testing', 'Web application security', 'API security', 'Active Directory', 'OWASP Top 10', 'Python', 'Bash'],
+      knowsAbout: ['Penetration testing', 'Web application security', 'API security', 'Active Directory', 'OWASP Top 10', 'Python', 'Bash', 'Local LLMs', 'llama.cpp', 'AI agents', 'n8n'],
       hasCredential: {
         '@type': 'EducationalOccupationalCredential',
         name: 'CPENT, Certified Penetration Testing Professional',
@@ -46,6 +47,7 @@ const jsonld = {
   <Projects />
   <LabCta />
   <Toolkit />
+  <AiLab />
   <Journey />
   <Contact slot="after" />
 </Base>

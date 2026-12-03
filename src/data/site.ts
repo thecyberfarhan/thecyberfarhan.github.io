@@ -41,7 +41,7 @@ export const ABOUT = {
   statement: 'I find real vulnerabilities in web apps and APIs, prove them with the smallest safe step, and explain them so the people who fix them can act.',
   columns: [
     { title: 'How I work', body: 'Hands-on labs, public writeups and a method I can explain step by step to a technical or non-technical audience.' },
-    { title: 'What I build', body: 'Small Python tools that automate recon and take the repetitive parts out of testing and reporting.' },
+    { title: 'What I build', body: 'Small Python tools that automate recon, and AI workflows on local models and agents that take the repetitive parts out of the rest.' },
     { title: 'Learning next', body: 'Deeper web and API testing (authentication and access-control flaws), Active Directory labs, and my first client projects.' },
   ],
 };
@@ -82,11 +82,11 @@ export const TOOL_PHASES = [
 export const TECHNIQUES = ['OWASP Top 10', 'SQL injection', 'XSS', 'Password spraying', 'Kerberoasting', 'AS-REP roasting', 'Pass-the-Hash', 'DCSync', 'Golden and Silver tickets', 'AMSI bypass', 'Linux privilege escalation', 'Windows privilege escalation', 'Pivoting and tunneling', 'Reverse shells', 'Lateral movement', 'Active Directory enumeration'];
 
 // the road so far: main stops on the spine, detours bulge off it and rejoin
-export type Stop = { kind: 'main' | 'detour'; when: string; title: string; body: string; tags?: string[] };
+export type Stop = { kind: 'main' | 'detour'; when: string; title: string; body: string; tags?: string[]; link?: [string, string] };
 export const JOURNEY: Stop[] = [
   { kind: 'main', when: '2023', title: 'Matric', body: 'Finished school and went straight into intermediate.' },
   { kind: 'main', when: '2023 – 2025', title: 'Intermediate, ICS', body: 'Al-Hayat College, finished with 87%. Alongside classes I kept teaching myself other skills, to see which one would stick.' },
-  { kind: 'detour', when: 'Alongside ICS · 01', title: 'Front-end web development', body: 'I could build the page. Then I learned about AI, and saw that by the time I finished a BS in Software Engineering and started looking for a job, AI would be doing most of this work.', tags: ['HTML', 'CSS', 'Bootstrap', 'JavaScript'] },
+  { kind: 'detour', when: 'Alongside ICS · 01', title: 'Front-end web development', body: 'I could build the page. Then I learned about AI, and saw that by the time I finished a BS in Software Engineering and started looking for a job, AI would be doing most of this work.', tags: ['HTML', 'CSS', 'Bootstrap', 'JavaScript'], link: ['How I use AI now', '#ai'] },
   { kind: 'detour', when: 'Alongside ICS · 02', title: 'Graphic design', body: 'Same conclusion as front-end. By the time I was ready for the job market, AI would be doing most of it.', tags: ['Photoshop', 'Canva'] },
   { kind: 'detour', when: 'Alongside ICS · 03', title: 'Digital marketing', body: 'Google Ads for two clients abroad and Facebook Ads for local ones. I learned how campaigns run and not much I wanted to keep doing.', tags: ['Google Ads', 'Facebook Ads'] },
   { kind: 'detour', when: 'Alongside ICS · 04', title: 'Video editing', body: 'Clips and edits in DaVinci Resolve. Fun for a while, not for a career.', tags: ['DaVinci Resolve'] },
