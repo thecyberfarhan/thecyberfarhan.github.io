@@ -144,6 +144,7 @@ const BANK = {
   at_labcta: ['There is a CTF in here. Three rooms. I am in all of them. Judging.', 'Play the lab. There is a certificate. It is not real. It is beautiful.'],
   at_toolkit: ['Lots of tools. He knows when to use them. Mostly.', 'Cobalt Strike and Mythic. Someone has been busy.'],
   at_rig: ['Five layers. I live in the top one. The rent is cheap.', 'The little red dots are tokens. I tried to catch one. It was a comma.'],
+  at_testlog: ['Three Coder models, one bug, zero working tool calls. Science.', 'The daily driver passed. The rejected one is in the corner thinking about what it did.'],
   at_shelf: ['Every file renamed with a verdict. Even the rejected ones. Especially the rejected ones.', 'Q8 when he cares about quality. IQ3 when the graphics card is crying.'],
   at_journey: ['Watch the detours. Web dev, design, marketing, video. Then hacking stuck.', 'Everyone has a winding road. His has DaVinci Resolve on it.'],
   at_email: ['That is the real email. It works. I tested it. I cannot send email.', 'Write to him. He replies faster than most patch cycles.'],
