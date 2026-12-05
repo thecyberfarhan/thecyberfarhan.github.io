@@ -1,342 +1,388 @@
 ---
 import { METHOD, STATS } from '../data/site';
 
-// one network map, in viewBox units (1600 x 1000)
-const N = {
-  internet: { x: 150, y: 520, label: 'INTERNET' },
-  login: { x: 480, y: 330, label: 'LOGIN PORTAL' },
-  api: { x: 760, y: 560, label: 'ORDERS API' },
-  internal: { x: 1060, y: 330, label: 'INTERNAL SERVER' },
-  dc: { x: 1340, y: 520, label: 'DIRECTORY' },
+// One made-up engagement against "Acme", told in the six steps. The map is a 900 x 900 box: the internet on the
+// left, the edge in the middle, the internal network on the right. The path has the dead ends a real test has.
+type Pt = { x: number; y: number };
+const N: Record<string, Pt & { label: string; note?: string; zone: 'net' | 'edge' | 'int' | 'oos' }> = {
+  me: { x: 110, y: 300, label: 'ME', zone: 'net' },
+  cdn: { x: 110, y: 590, label: 'CDN', note: 'out of scope', zone: 'oos' },
+  pay: { x: 110, y: 740, label: 'PAYMENTS', note: 'out of scope', zone: 'oos' },
+  www: { x: 330, y: 150, label: 'www', note: '443', zone: 'edge' },
+  app: { x: 490, y: 240, label: 'app · login', note: '443', zone: 'edge' },
+  api: { x: 330, y: 350, label: 'api · orders', note: '443', zone: 'edge' },
+  mail: { x: 490, y: 450, label: 'mail', note: '25, 443', zone: 'edge' },
+  vpn: { x: 330, y: 560, label: 'vpn', note: '443', zone: 'edge' },
+  stg: { x: 490, y: 690, label: 'staging', note: '22, 8080', zone: 'edge' },
+  jen: { x: 700, y: 260, label: 'jenkins', zone: 'int' },
+  db: { x: 810, y: 400, label: 'db', zone: 'int' },
+  bak: { x: 690, y: 540, label: 'backups', zone: 'int' },
+  dc: { x: 790, y: 700, label: 'dc01', zone: 'int' },
 };
-const HOSTS = [
-  { x: 470, y: 700, label: 'MAIL' },
-  { x: 760, y: 200, label: 'CDN' },
-  { x: 1060, y: 710, label: 'BACKUPS' },
-];
-const curve = (a: { x: number; y: number }, b: { x: number; y: number }) => {
+const curve = (a: Pt, b: Pt) => {
   const mx = (a.x + b.x) / 2;
   return `M${a.x} ${a.y} C ${mx} ${a.y}, ${mx} ${b.y}, ${b.x} ${b.y}`;
 };
-const ATTACK = [[N.internet, N.login], [N.login, N.api], [N.api, N.internal], [N.internal, N.dc]].map(([a, b]) => curve(a, b));
-const NETWORK = [[N.login, HOSTS[1]], [N.login, HOSTS[0]], [N.api, HOSTS[2]], [N.internal, HOSTS[2]], [N.internal, HOSTS[1]]].map(([a, b]) => curve(a, b));
-const FINDINGS = [
-  { at: { x: N.login.x + 30, y: N.login.y + 30 }, id: 'F-01', text: 'Weak admin password', sev: 'HIGH' },
-  { at: { x: N.internal.x + 30, y: N.internal.y + 30 }, id: 'F-02', text: 'Jenkins reachable inside', sev: 'CRITICAL' },
-  { at: { x: N.dc.x - 185, y: N.dc.y + 44 }, id: 'F-03', text: 'Plaintext root password', sev: 'CRITICAL' },
+const line = (a: Pt, b: Pt) => `M${a.x} ${a.y} L${b.x} ${b.y}`;
+const EDGE = ['www', 'app', 'api', 'mail', 'vpn', 'stg'];
+const LINKS = [['www', 'app'], ['app', 'api'], ['mail', 'vpn'], ['api', 'db'], ['jen', 'bak'], ['bak', 'dc'], ['jen', 'dc'], ['db', 'bak']];
+// the way in, hop by hop: staging gives the key, the key opens the API, the API reaches inside
+const PATH = [['me', 'stg'], ['me', 'api'], ['api', 'jen'], ['jen', 'bak'], ['bak', 'dc']];
+const FIND = [
+  { at: 'stg', id: 'F-01', sev: 'HIGH', dx: -150, dy: 44 },
+  { at: 'api', id: 'F-02', sev: 'CRITICAL', dx: -178, dy: 40 },
+  { at: 'jen', id: 'F-03', sev: 'CRITICAL', dx: -86, dy: -78 },
+  { at: 'bak', id: 'F-04', sev: 'CRITICAL', dx: -196, dy: 34 },
 ];
-const nodes = Object.values(N);
+const HELD = [{ at: 'app', text: 'LOCKOUT HELD', left: true }, { at: 'vpn', text: 'MFA HELD', left: false }];
+
+// what happens in each step, as short notes beside the map
+const LOG: string[][] = [
+  ['Scope signed: acme.example and its internal 10.0.0.0/16', 'Out of scope: the payment provider and the CDN', 'Rules agreed: no denial of service, a fixed testing window'],
+  ['Subdomain enumeration: six hosts answer', 'staging.acme.example: forgotten, and still public', 'Open ports across the edge: 22, 25, 443, 8080'],
+  ['Password spray on the login: locked out after five tries. Good.', 'VPN: MFA on every account. Good.', 'staging: /.git downloads in full, an API key sits in the config', 'API: /orders/1045 returns another customer\'s order'],
+  ['The API\'s import-from-URL feature fetches internal addresses', 'Jenkins on the inside: its script console needs no login', 'Backups share: an old admin password in a script', 'dc01: domain admin'],
+  ['Four findings: three critical, one high', 'Each one with evidence, a risk rating and the exact fix', 'What held up goes in too: the lockout and the MFA'],
+  ['Fixes shipped, every step replayed', 'The old way in now stops at the first hop', 'Closed.'],
+];
+const nodes = Object.entries(N);
 ---
-<section class="engage" id="engage" aria-labelledby="engage-title" data-nodes={JSON.stringify({ internet: N.internet, login: N.login, api: N.api, internal: N.internal, dc: N.dc })}>
-  <div class="intro wrap">
-    <p class="label accent">How I work</p>
-    <h2 id="engage-title">One test, start to finish.</h2>
-    <p>Scroll through a typical engagement. The network is made up; the steps are the ones I follow on every lab and would follow on yours.</p>
-    <a class="skip-walk label" href="#about">Skip the walkthrough ↓</a>
-  </div>
+<section class="engage" id="engage" aria-labelledby="engage-title">
+  <div class="wrap grid">
+    <div class="story">
+      <header class="intro">
+        <p class="label accent">How I work</p>
+        <h2 id="engage-title">One test, start to finish.</h2>
+        <p>Scroll through a typical engagement. The network is made up; the steps are the ones I follow on every lab and would follow on yours.</p>
+        <a class="skip-walk label" href="#about">Skip the walkthrough ↓</a>
+      </header>
 
-  <div class="stage">
-    <svg class="map" aria-hidden="true" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid meet">
-      <g class="grid"></g>
-      <path class="scope" d="M300 130 H1440 a20 20 0 0 1 20 20 V800 a20 20 0 0 1 -20 20 H300 a20 20 0 0 1 -20 -20 V150 a20 20 0 0 1 20 -20 Z" />
-      <text class="scope-label" x="300" y="112">IN SCOPE · ACME CORP</text>
-
-      <g class="oos">
-        <circle cx="1530" cy="250" r="15" />
-        <text x="1530" y="210" text-anchor="middle">PAYMENTS</text>
-        <text class="small" x="1530" y="300" text-anchor="middle">OUT OF SCOPE</text>
-        <path class="strike" d="M1512 232 L1548 268" />
-      </g>
-
-      {NETWORK.map((d) => <path class="net" d={d} />)}
-      {ATTACK.map((d) => <path class="base" d={d} />)}
-      {ATTACK.map((d) => <path class="attack" d={d} />)}
-
-      {HOSTS.map((h) => (
-        <g class="host"><circle cx={h.x} cy={h.y} r="13" /><text x={h.x + 26} y={h.y + 8}>{h.label}</text></g>
-      ))}
-      {nodes.map((n, i) => (
-        <g class={`node${i === 0 ? ' entry' : ''}`}>
-          <circle class="ring" cx={n.x} cy={n.y} r="22" />
-          <circle class="dot" cx={n.x} cy={n.y} r="18" />
-          <path class="tick" d={`M${n.x - 8} ${n.y} l5 5 l11 -12`} />
-          <text x={n.x} y={n.y - 40} text-anchor="middle">{n.label}</text>
-        </g>
-      ))}
-
-      {FINDINGS.map((f) => (
-        <g transform={`translate(${f.at.x} ${f.at.y})`}>
-          <g class="finding">
-            <rect width="370" height="82" rx="10" />
-            <text x="18" y="33" class="fid">{f.id} · <tspan class={f.sev === 'CRITICAL' ? 'crit' : 'high'}>{f.sev}</tspan></text>
-            <text x="18" y="63">{f.text}</text>
-            <g class="fixed"><rect x="250" y="13" width="104" height="30" rx="15" /><text x="302" y="34" text-anchor="middle">FIXED</text></g>
-          </g>
-        </g>
-      ))}
-
-      <g class="report">
-        <rect x="110" y="168" width="80" height="102" rx="8" />
-        <path d="M128 198 h44 M128 216 h44 M128 234 h30" />
-        <text x="150" y="150" text-anchor="middle">REPORT</text>
-      </g>
-    </svg>
-
-    <ol class="steps" data-scout="steps" aria-hidden="true">
-      {METHOD.map((m) => <li><span>{m.n}</span>{m.name}</li>)}
-    </ol>
-
-    <div class="cards" aria-hidden="true">
-      {METHOD.map((m) => (
-        <article class="card">
-          <p class="label accent">{m.n} · {m.name}</p>
-          <h3>{m.title}</h3>
-          <p>{m.body}</p>
+      {METHOD.map((m, i) => (
+        <article class="step" data-step={i}>
+          <div class="card">
+            <p class="label accent">{m.n} · {m.name}</p>
+            <h3>{m.title}</h3>
+            <p class="body">{m.body}</p>
+            <ul class="log" aria-label={`What happens in ${m.name}`}>
+              {LOG[i].map((l) => <li>{l}</li>)}
+            </ul>
+          </div>
         </article>
       ))}
+
+      <div class="outro step" data-step="6">
+        <p>{STATS.writeups} engagements like this one,<br /><em>written up in full.</em></p>
+        <a class="btn solid" href="/writeups/">Read the writeups</a>
+      </div>
     </div>
 
-    <div class="outro">
-      <p>{STATS.writeups} engagements like this one,<br /><em>written up in full.</em></p>
-      <a class="btn solid" href="/writeups/">Read the writeups</a>
+    <div class="stage" aria-hidden="true">
+      <div class="phase" data-scout="steps">
+        <span class="ph-n">00 / 06</span><span class="ph-name">Ready</span>
+        <span class="ph-bar">{METHOD.map(() => <i></i>)}</span>
+      </div>
+      <svg class="map" viewBox="0 0 900 900" preserveAspectRatio="xMidYMid meet">
+        <defs>
+          <pattern id="eg-grid" width="30" height="30" patternUnits="userSpaceOnUse"><path d="M30 0H0V30" class="gl" /></pattern>
+          <marker id="eg-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="arrow" /></marker>
+        </defs>
+        <rect width="900" height="900" fill="url(#eg-grid)" class="gridbg" />
+
+        <!-- scope: the whole edge plus the inside, and the two things we must not touch -->
+        <path class="scope" d="M262 80 H858 a22 22 0 0 1 22 22 V798 a22 22 0 0 1 -22 22 H262 a22 22 0 0 1 -22 -22 V102 a22 22 0 0 1 22 -22 Z" />
+        <text class="zone-t scope-t" x="262" y="66">IN SCOPE · ACME (MADE UP)</text>
+        <path class="inner" d="M626 170 H860 V790 H626 Z" />
+        <text class="zone-t inner-t" x="640" y="196">INTERNAL · 10.0.0.0/16</text>
+        <text class="zone-t edge-t" x="290" y="112">EDGE</text>
+
+        <g class="links">{LINKS.map(([a, b]) => <path d={curve(N[a], N[b])} />)}</g>
+        <g class="scans">{EDGE.map((k) => <path d={line(N.me, N[k])} data-to={k} />)}</g>
+        <path class="dead" data-to="app" d={curve(N.me, N.app)} />
+        <path class="dead" data-to="vpn" d={curve(N.me, N.vpn)} />
+        <g class="path">{PATH.map(([a, b]) => <path d={curve(N[a], N[b])} marker-end="url(#eg-arrow)" />)}</g>
+        <circle class="radar" cx={N.me.x} cy={N.me.y} r="20" />
+        <circle class="radar r2" cx={N.me.x} cy={N.me.y} r="20" />
+        <circle class="key" cx={N.stg.x} cy={N.stg.y} r="7" />
+        <circle class="replay" cx={N.me.x} cy={N.me.y} r="8" />
+
+        {nodes.map(([k, n]) => (
+          <g class={`node z-${n.zone}`} data-k={k} style={`--hit:0;--fix:0`}>
+            <circle class="halo" cx={n.x} cy={n.y} r="26" />
+            <circle class="dot" cx={n.x} cy={n.y} r={k === 'me' ? 15 : 12} />
+            <path class="tick" d={`M${n.x - 6} ${n.y} l4 4 l9 -9`} />
+            <text class="nm" x={n.x} y={n.y - 24} text-anchor="middle">{n.label}</text>
+            {n.note && <text class="note" x={n.x} y={n.y + 32} text-anchor="middle">{n.note}</text>}
+            {n.zone === 'oos' && <path class="strike" d={`M${n.x - 16} ${n.y - 16} L${n.x + 16} ${n.y + 16}`} />}
+          </g>
+        ))}
+
+        {HELD.map((h) => (
+          <g class="held" data-at={h.at}>
+            <path class="x" d={`M${N[h.at].x - 9} ${N[h.at].y - 9} l18 18 M${N[h.at].x + 9} ${N[h.at].y - 9} l-18 18`} />
+            <g transform={`translate(${h.left ? N[h.at].x - 22 - (h.text.length * 9 + 20) : N[h.at].x + 22} ${N[h.at].y + 8})`}><rect class="pill" width={h.text.length * 9 + 20} height="24" rx="12" /><text x="10" y="17">{h.text}</text></g>
+          </g>
+        ))}
+        {FIND.map((f) => (
+          <g class="find" data-at={f.at} transform={`translate(${N[f.at].x + f.dx} ${N[f.at].y + f.dy})`}>
+            <rect width="140" height="30" rx="7" />
+            <text class="fid" x="10" y="20">{f.id}</text>
+            <text class:list={['sev', f.sev === 'CRITICAL' ? 'crit' : 'high']} x="50" y="20">{f.sev}</text>
+            <text class="fixed" x="50" y="20">FIXED</text>
+          </g>
+        ))}
+        <g class="da" transform={`translate(${N.dc.x - 70} ${N.dc.y + 40})`}><rect width="140" height="30" rx="15" /><text x="70" y="20" text-anchor="middle">DOMAIN ADMIN</text></g>
+        <g class="shield" transform={`translate(${N.stg.x - 13} ${N.stg.y - 64})`}><path d="M13 0 L26 5 V14 C26 22 20 28 13 31 C6 28 0 22 0 14 V5 Z" /><path class="sh-t" d="M7 15 l4 4 l8 -8" /></g>
+      </svg>
     </div>
   </div>
-
-  <!-- the same six steps as plain content: read aloud by screen readers, and shown to people who turn motion off -->
-  <ol class="static wrap">
-    {METHOD.map((m) => (
-      <li><p class="label accent">{m.n} · {m.name}</p><h3>{m.title}</h3><p>{m.body}</p></li>
-    ))}
-  </ol>
 </section>
 
 <style>
-  .engage { position: relative; height: 540vh; background: var(--paper-2); border-block: 1px solid var(--rule); }
-  .intro { position: absolute; top: 0; left: 0; right: 0; z-index: 3; padding-top: clamp(84px, 11vw, 130px); pointer-events: none; }
-  .intro > * { pointer-events: auto; }
+  .engage { position: relative; background: var(--paper-2); border-block: 1px solid var(--rule); }
+  .grid { display: grid; grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.18fr); gap: clamp(28px, 4vw, 64px); }
+
+  /* ---------- the story column ---------- */
+  .intro { padding: clamp(84px, 11vw, 130px) 0 10vh; }
   .intro h2 { margin: 14px 0 16px; max-width: 14ch; }
   .intro > p:not(.label) { color: var(--soft); max-width: 46ch; }
   .skip-walk { display: inline-block; margin-top: 18px; text-decoration: none; color: var(--muted); }
   .skip-walk:hover { color: var(--accent); }
-
-  .stage { position: sticky; top: 0; height: 100svh; overflow: hidden; }
-  .map { position: absolute; inset: 0; width: 100%; height: 100%; }
-  .map :global(.grid line) { stroke: var(--rule); stroke-width: 1; opacity: 0.7; }
-  .scope { fill: none; stroke: var(--ink); stroke-width: 2.5; stroke-dasharray: 14 10; }
-  .scope-label, .oos text, .host text, .node text, .report text, .finding text { font: 500 23px var(--mono); letter-spacing: 0.05em; }
-  .scope-label { fill: var(--muted); font-size: 19px; }
-  .oos circle { fill: none; stroke: var(--rule-strong); stroke-width: 2; stroke-dasharray: 3 4; }
-  .oos text { fill: var(--muted); }
-  .oos .small { font-size: 16px; fill: var(--accent); }
-  .oos .strike { stroke: var(--accent); stroke-width: 2; }
-  .net, .base { fill: none; stroke: var(--rule-strong); stroke-width: 2.5; stroke-dasharray: 4 9; }
-  .attack { fill: none; stroke: var(--accent); stroke-width: 5; stroke-linecap: round; }
-  .host circle { fill: var(--card); stroke: var(--rule-strong); stroke-width: 2; }
-  .host text { fill: var(--muted); }
-  .node .dot { fill: var(--card); stroke: var(--ink); stroke-width: 2.5; }
-  .node .ring { fill: none; stroke: var(--accent); stroke-width: 2; opacity: 0; }
-  .node .tick { fill: none; stroke: var(--card); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; opacity: 0; }
-  .node text { fill: var(--ink); }
-  .finding, .fixed, .report { transform-box: fill-box; transform-origin: center; }
-  .finding rect { fill: var(--card); stroke: var(--rule-strong); }
-  .finding text { fill: var(--soft); font-size: 20px; letter-spacing: 0.01em; }
-  .finding .fid { fill: var(--muted); }
-  .finding .crit { fill: var(--accent); }
-  .finding .high { fill: var(--warn); }
-  .finding .fixed rect { fill: var(--ok); stroke: none; }
-  .finding .fixed text { fill: #fff; font-size: 15px; letter-spacing: 0.1em; }
-  .report rect { fill: var(--card); stroke: var(--ink); stroke-width: 2; }
-  .report path { stroke: var(--rule-strong); stroke-width: 3; stroke-linecap: round; }
-  .report text { fill: var(--ink); }
-
-  .steps { position: absolute; top: 78px; left: 50%; translate: -50% 0; display: flex; gap: 4px; list-style: none; z-index: 2; padding: 5px; border-radius: 999px; background: color-mix(in srgb, var(--paper) 80%, transparent); border: 1px solid var(--rule); }
-  .steps li { font: 500 11px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); padding: 6px 11px; border-radius: 999px; transition: color 0.3s, background 0.3s; white-space: nowrap; }
-  .steps li span { opacity: 0.55; margin-right: 6px; }
-  .steps li.on { background: var(--ink); color: var(--paper); }
-  .steps li.done { color: var(--ink); }
-
-  .cards { position: absolute; left: max(var(--gutter), calc((100vw - var(--wrap)) / 2 + var(--gutter))); top: 54%; width: min(390px, 38vw); z-index: 2; }
-  .card { position: absolute; left: 0; right: 0; top: 0; translate: 0 -50%; opacity: 0; background: var(--card); border: 1px solid var(--rule); border-radius: 14px; padding: 26px 26px 24px; box-shadow: var(--shadow); }
+  .step { min-height: 88vh; display: flex; align-items: center; }
+  .card { width: 100%; padding: 26px 26px 22px; background: var(--card); border: 1px solid var(--rule); border-radius: 14px; box-shadow: var(--shadow); opacity: 0.35; translate: 0 18px; transition: opacity 0.5s var(--ease-out), translate 0.5s var(--ease-out), border-color 0.5s; }
+  .step.on .card { opacity: 1; translate: 0 0; border-color: color-mix(in srgb, var(--accent) 45%, var(--rule)); }
   .card h3 { font-size: 1.75rem; line-height: 1.15; letter-spacing: -0.015em; margin: 10px 0 12px; }
-  .card p:not(.label) { color: var(--soft); font-size: 15.5px; }
-
-  .outro { position: absolute; inset: auto 0 11% 0; text-align: center; opacity: 0; z-index: 2; }
-  .outro p { font: 400 clamp(1.6rem, 3.4vw, 2.6rem)/1.2 var(--serif); letter-spacing: -0.02em; margin-bottom: 22px; }
+  .card .body { color: var(--soft); font-size: 15.5px; }
+  .log { list-style: none; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--rule); display: grid; gap: 8px; }
+  .log li { position: relative; padding-left: 18px; font: 400 13.5px/1.45 var(--mono); color: var(--soft); opacity: 0; translate: -6px 0; transition: opacity 0.4s, translate 0.4s var(--ease-out); }
+  .log li::before { content: ''; position: absolute; left: 0; top: 0.55em; width: 7px; height: 7px; border-radius: 50%; background: var(--rule-strong); }
+  .step.on .log li { opacity: 1; translate: 0 0; }
+  .step.on .log li:nth-child(2) { transition-delay: 0.45s; }
+  .step.on .log li:nth-child(3) { transition-delay: 0.9s; }
+  .step.on .log li:nth-child(4) { transition-delay: 1.35s; }
+  .step.on .log li::before { background: var(--accent); }
+  .outro { flex-direction: column; align-items: flex-start; justify-content: center; min-height: 70vh; padding-bottom: 12vh; }
+  .outro p { font: 400 clamp(1.6rem, 3vw, 2.3rem)/1.2 var(--serif); letter-spacing: -0.02em; margin-bottom: 22px; }
   .outro em { color: var(--accent); }
 
-  /* off screen but still read by screen readers, since the animated version is hidden from them */
-  .static { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  /* ---------- the map, pinned while the story scrolls ---------- */
+  .stage { position: sticky; top: 0; height: 100svh; display: flex; flex-direction: column; justify-content: center; gap: 14px; padding: 84px 0 28px; }
+  .phase { display: flex; align-items: center; gap: 14px; font: 500 12px var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+  .ph-n { color: var(--accent); }
+  .ph-name { color: var(--ink); min-width: 6em; }
+  .ph-bar { flex: 1; display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
+  .ph-bar i { height: 3px; border-radius: 2px; background: var(--rule-strong); transition: background 0.4s; }
+  .ph-bar i.done { background: var(--accent); }
+  .map { width: 100%; height: auto; max-height: calc(100svh - 150px); overflow: visible; }
+  .gl { fill: none; stroke: var(--rule); stroke-width: 1; }
+  .gridbg { opacity: 0.6; }
+  .scope { fill: color-mix(in srgb, var(--card) 40%, transparent); stroke: var(--ink); stroke-width: 2; stroke-dasharray: 12 9; }
+  .inner { fill: color-mix(in srgb, var(--ink) 4%, transparent); stroke: var(--rule-strong); stroke-width: 1.5; stroke-dasharray: 5 6; }
+  .zone-t { font: 600 14px var(--mono); letter-spacing: 0.12em; fill: var(--muted); }
+  .links path { fill: none; stroke: var(--rule-strong); stroke-width: 1.5; stroke-dasharray: 3 6; }
+  .scans path { fill: none; stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: 2 6; opacity: 0.55; }
+  .dead { fill: none; stroke: var(--warn); stroke-width: 3; stroke-linecap: round; }
+  .path path { fill: none; stroke: var(--accent); stroke-width: 4; stroke-linecap: round; }
+  .arrow { fill: var(--accent); }
+  .radar { fill: none; stroke: var(--accent); stroke-width: 2; transform-box: fill-box; transform-origin: center; opacity: 0; }
+  .key { fill: var(--warn); stroke: var(--card); stroke-width: 3; opacity: 0; }
+  .replay { fill: var(--ok); opacity: 0; }
 
-  /* stacked: map on top, card below. Phones, and any window too narrow or tall for the card to sit beside the
-     map (tablets, half-screen windows). Keep this query in sync with STACKED in the script. */
-  @media (max-width: 860px), (max-aspect-ratio: 6/5) {
-    .engage { height: 500vh; }
-    .cards { left: max(14px, calc(50% - 290px)); right: max(14px, calc(50% - 290px)); width: auto; top: auto; bottom: 20px; height: 250px; }
-    .card { top: auto; bottom: 0; translate: none; padding: 20px; }
-    .card h3 { font-size: 1.4rem; }
-    .card p:not(.label) { font-size: 14.5px; }
-    .outro { inset: auto 16px 34% 16px; }
-  }
+  /* a node's colour is two numbers the timeline tweens: --hit to red, --fix to green, so reversing is free */
+  .node .dot { fill: color-mix(in srgb, var(--ok) calc(var(--fix) * 100%), color-mix(in srgb, var(--accent) calc(var(--hit) * 100%), var(--card))); stroke: var(--ink); stroke-width: 2.5; }
+  .node.z-oos .dot { stroke: var(--rule-strong); stroke-dasharray: 3 3; }
+  .node .halo { fill: none; stroke: var(--accent); stroke-width: 2; opacity: 0; transform-box: fill-box; transform-origin: center; }
+  .node .tick { fill: none; stroke: var(--card); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; opacity: calc(var(--fix)); }
+  .node .nm { font: 600 17px var(--mono); fill: var(--ink); letter-spacing: 0.02em; }
+  .node .note { font: 500 13px var(--mono); fill: var(--muted); }
+  .node.z-oos .nm { fill: var(--muted); }
+  .node .strike { stroke: var(--accent); stroke-width: 2.5; stroke-linecap: round; }
+  .held .x { stroke: var(--warn); stroke-width: 3; stroke-linecap: round; }
+  .held .pill { fill: color-mix(in srgb, var(--ok) 16%, var(--card)); stroke: var(--ok); stroke-width: 1.5; }
+  .held text { font: 600 12px var(--mono); fill: var(--ok); letter-spacing: 0.06em; }
+  .find rect { fill: var(--card); stroke: var(--rule-strong); stroke-width: 1.5; }
+  .find text { font: 600 13px var(--mono); letter-spacing: 0.05em; }
+  .find .fid { fill: var(--muted); }
+  .find .crit { fill: var(--accent); }
+  .find .high { fill: var(--warn); }
+  .find .fixed { fill: var(--ok); opacity: 0; }
+  .da rect { fill: var(--accent); }
+  .da text { font: 700 13px var(--mono); fill: var(--on-accent); letter-spacing: 0.1em; }
+  .shield path:first-child { fill: var(--ok); }
+  .shield .sh-t { fill: none; stroke: var(--card); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+  .find, .held, .da, .shield { transform-box: fill-box; }
+
+  /* phones: the heading first, then the map pinned in the top half while the steps scroll up underneath it */
   @media (max-width: 860px) {
-    .steps { top: 70px; left: var(--gutter); right: var(--gutter); translate: none; justify-content: space-between; overflow: hidden; }
-    .steps li { padding: 6px 7px; font-size: 9.5px; letter-spacing: 0.04em; }
-    .steps li span { display: none; }
+    .grid { display: flex; flex-direction: column; gap: 0; }
+    .story { display: contents; }
+    .intro { order: 0; padding: 72px 0 24px; }
+    .stage { order: 1; top: var(--nav-h, 60px); height: 48svh; padding: 8px var(--gutter) 6px; margin: 0 calc(var(--gutter) * -1); z-index: 1; background: var(--paper-2); border-bottom: 1px solid var(--rule); }
+    .step, .outro { order: 2; }
+    .map { max-height: calc(48svh - 44px); }
+    .step { min-height: 72svh; align-items: flex-start; padding-top: 6vh; }
+    .card { padding: 20px; }
+    .card h3 { font-size: 1.4rem; }
+    .phase { font-size: 10.5px; gap: 10px; }
   }
 
-  /* no scroll story: a normal list of the six steps */
   @media (prefers-reduced-motion: reduce) {
-    .engage { height: auto; padding: clamp(84px, 11vw, 130px) 0; }
-    .intro { position: static; padding-top: 0; }
-    .skip-walk, .stage { display: none; }
-    .static { position: static; width: auto; height: auto; overflow: visible; clip-path: none; white-space: normal; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; list-style: none; margin-top: 40px; }
-    .static li { background: var(--card); border: 1px solid var(--rule); border-radius: 14px; padding: 22px; }
-    .static h3 { font-size: 1.4rem; margin: 8px 0; }
-    .static p:not(.label) { color: var(--soft); font-size: 15px; }
+    .card, .log li { opacity: 1; translate: none; transition: none; }
+    .stage { position: relative; height: auto; }
   }
 </style>
 
 <script>
-  import { createTimeline, createDrawable, onScroll, stagger, utils, type Timeline } from 'animejs';
+  import { gsap } from 'gsap';
+  import { ScrollTrigger } from 'gsap/ScrollTrigger';
+  import { DrawSVGPlugin } from 'gsap/DrawSVGPlugin';
   import { reduced } from '../scripts/motion';
+  import { lenis } from '../scripts/smooth';
 
+  gsap.registerPlugin(ScrollTrigger, DrawSVGPlugin);
   const section = document.getElementById('engage')!;
   const map = section.querySelector<SVGSVGElement>('.map')!;
-  const P = JSON.parse(section.dataset.nodes!) as Record<string, { x: number; y: number }>;
-  // same query as the stacked layout in the styles: card below the map instead of beside it
-  const STACKED = matchMedia('(max-width: 860px), (max-aspect-ratio: 6/5)');
+  const $ = (s: string) => [...map.querySelectorAll<SVGElement>(s)];
+  const node = (k: string) => map.querySelector<SVGGElement>(`.node[data-k="${k}"]`)!;
+  const steps = [...section.querySelectorAll<HTMLElement>('.step')];
+  const NAMES = ['Scope', 'Recon', 'Exploit', 'Escalate', 'Report', 'Retest'];
+  const phN = section.querySelector<HTMLElement>('.ph-n')!, phName = section.querySelector<HTMLElement>('.ph-name')!;
+  const bars = [...section.querySelectorAll<HTMLElement>('.ph-bar i')];
 
-  // a faint survey grid well past the edges, so wide screens never see where it ends
-  const grid = map.querySelector('.grid')!;
-  let g = '';
-  for (let x = -1600; x <= 3200; x += 80) g += `<line x1="${x}" y1="-1200" x2="${x}" y2="2200"/>`;
-  for (let y = -1200; y <= 2200; y += 80) g += `<line x1="-1600" y1="${y}" x2="3200" y2="${y}"/>`;
-  grid.innerHTML = g;
+  // smooth scroll moves the page itself, so ScrollTrigger just needs to hear about it
+  if (lenis) lenis.on('scroll', ScrollTrigger.update);
+  // on phones the map pins just under the nav, whatever height the nav ends up at
+  const navEl = document.getElementById('nav');
+  const setNav = () => section.style.setProperty('--nav-h', `${navEl?.offsetHeight ?? 60}px`);
+  setNav();
+  addEventListener('resize', setNav);
 
-  type View = { x: number; y: number; w: number; h: number };
-  const box = (pts: { x: number; y: number }[], pad = [130, 100]) => ({
-    x0: Math.min(...pts.map((p) => p.x)) - pad[0], x1: Math.max(...pts.map((p) => p.x)) + pad[0],
-    y0: Math.min(...pts.map((p) => p.y)) - pad[1], y1: Math.max(...pts.map((p) => p.y)) + pad[1],
+  // ---------- one timeline, a label at the end of each step ----------
+  const tl = gsap.timeline({ paused: true, defaults: { ease: 'power2.out' } });
+  const edge = ['www', 'app', 'api', 'mail', 'vpn', 'stg'];
+  const nodesIn = (ks: string[]) => ks.map(node);
+  const pathSeg = $('.path path');
+
+  gsap.set([...$('.scope'), ...$('.inner'), ...$('.links path'), ...$('.scans path'), ...$('.dead'), ...pathSeg, ...$('.strike')], { drawSVG: '0%' });
+  gsap.set([...$('.zone-t'), ...$('.held'), ...$('.find'), ...$('.da'), ...$('.shield')], { opacity: 0 });
+  gsap.set(nodesIn([...edge, 'cdn', 'pay', 'jen', 'db', 'bak', 'dc']), { opacity: 0 });
+  gsap.set([...$('.find'), ...$('.da'), ...$('.shield'), ...$('.held g')], { scale: 0.6, transformOrigin: '50% 50%' });
+  // a segment's arrowhead shows even while the line itself is undrawn, so each one stays hidden until it draws
+  gsap.set(pathSeg, { opacity: 0 });
+  const draw = (seg: Element, at: string | number, duration: number) =>
+    tl.set(seg, { opacity: 1 }, at).to(seg, { drawSVG: '100%', duration, ease: 'power1.inOut' }, at);
+  tl.addLabel('p0');
+
+  // 01 scope: the boundary draws, the inside is marked, the two off-limits parties are struck out
+  tl.to('.engage .scope', { drawSVG: '100%', duration: 1.2, ease: 'power1.inOut' })
+    .to(['.engage .scope-t', '.engage .edge-t'], { opacity: 1, duration: 0.4 }, '-=0.5')
+    .to('.engage .inner', { drawSVG: '100%', duration: 0.8 }, '-=0.3')
+    .to('.engage .inner-t', { opacity: 1, duration: 0.4 }, '-=0.3')
+    .to(nodesIn(['cdn', 'pay']), { opacity: 1, duration: 0.4, stagger: 0.15 }, '-=0.2')
+    .to('.engage .strike', { drawSVG: '100%', duration: 0.35, stagger: 0.15 })
+    .addLabel('p1');
+
+  // 02 recon: two radar pings, then the scan reaches each host in turn; staging lights up as the odd one
+  tl.fromTo('.engage .radar', { scale: 0.6, opacity: 0.9 }, { scale: 9, opacity: 0, duration: 1.4, stagger: 0.45, ease: 'power1.out' });
+  edge.forEach((k, i) => {
+    const at = 0.5 + i * 0.32;
+    tl.to(map.querySelector(`.scans path[data-to="${k}"]`), { drawSVG: '100%', duration: 0.35, ease: 'none' }, `p1+=${at}`)
+      .to(node(k), { opacity: 1, duration: 0.3 }, `p1+=${at + 0.3}`);
   });
-  // fit a box into the part of the screen the cards leave free: right ~55% on desktop, top ~55% on phones
-  function frame(b: ReturnType<typeof box>, mode: 'free' | 'full' | 'outro' = 'free'): View {
-    // before layout settles the map can measure 0 high; fall back to a screen-like ratio instead of NaN
-    const r = map.getBoundingClientRect(), asp = r.width && r.height ? r.width / r.height : 16 / 9, mobile = STACKED.matches;
-    const fx = mode === 'full' ? [0.04, 0.96] : mode === 'outro' ? [0.08, 0.92] : mobile ? [0.05, 0.95] : [0.43, 0.95];
-    const fy = mode === 'full' ? [0.14, 0.9] : mode === 'outro' ? [0.14, mobile ? 0.56 : 0.66] : mobile ? [0.16, 0.6] : [0.16, 0.9];
-    const bw = b.x1 - b.x0, bh = b.y1 - b.y0;
-    const w = Math.max(bw / (fx[1] - fx[0]), (bh / (fy[1] - fy[0])) * asp), h = w / asp;
-    return { x: b.x0 - fx[0] * w - (w * (fx[1] - fx[0]) - bw) / 2, y: (b.y0 + b.y1) / 2 - h * (fy[0] + fy[1]) / 2, w, h };
+  tl.fromTo(node('stg').querySelector('.halo'), { opacity: 1, scale: 1 }, { opacity: 0, scale: 2.6, duration: 0.9, repeat: 1 }, 'p1+=2.7')
+    .to('.engage .links path', { drawSVG: '100%', duration: 0.6, stagger: 0.05 }, 'p1+=2.4')
+    .to('.engage .scans path', { opacity: 0.18, duration: 0.5 }, 'p1+=3.2')
+    .addLabel('p2');
+
+  // 03 exploit: the login and the VPN both hold, then staging gives up a key and the key opens the API
+  const dead = (k: string, at: string) => {
+    const p = map.querySelector(`.dead[data-to="${k}"]`)!;
+    const held = map.querySelector(`.held[data-at="${k}"]`)!;
+    tl.to(p, { drawSVG: '0% 88%', duration: 0.6, ease: 'power2.in' }, at)
+      .to(p, { drawSVG: '88% 88%', duration: 0.4, ease: 'power2.in' }, '>')
+      .to(held, { opacity: 1, duration: 0.25 }, '<')
+      .to(held.querySelector('g'), { scale: 1, duration: 0.4, ease: 'back.out(2)' }, '<');
+  };
+  dead('app', 'p2+=0.1');
+  dead('vpn', 'p2+=1.1');
+  draw(pathSeg[0], 'p2+=2.1', 0.7)
+    .to(node('stg'), { '--hit': 1, duration: 0.3 }, '>')
+    .fromTo(node('stg').querySelector('.halo'), { opacity: 1, scale: 1 }, { opacity: 0, scale: 2.4, duration: 0.6 }, '<')
+    // the key travels back to me, then the next hop opens
+    .to('.engage .key', { opacity: 1, duration: 0.15 }, '>')
+    .to('.engage .key', { attr: { cx: 110, cy: 300 }, duration: 0.8, ease: 'power1.inOut' }, '>')
+    .to('.engage .key', { opacity: 0, duration: 0.15 }, '>');
+  draw(pathSeg[1], '>-0.15', 0.6)
+    .to(node('api'), { '--hit': 1, duration: 0.3 }, '>')
+    .fromTo(node('api').querySelector('.halo'), { opacity: 1, scale: 1 }, { opacity: 0, scale: 2.4, duration: 0.6 }, '<')
+    .addLabel('p3');
+
+  // 04 escalate: the inside appears, then the path walks it, ending at the domain controller
+  tl.to(nodesIn(['jen', 'db', 'bak', 'dc']), { opacity: 1, duration: 0.4, stagger: 0.1 }, 'p3');
+  [['jen', 2], ['bak', 3], ['dc', 4]].forEach(([k, s], i) => {
+    const at = `p3+=${0.5 + i * 0.85}`;
+    draw(pathSeg[s as number], at, 0.55)
+      .to(node(k as string), { '--hit': 1, duration: 0.25 }, '>')
+      .fromTo(node(k as string).querySelector('.halo'), { opacity: 1, scale: 1 }, { opacity: 0, scale: 2.6, duration: 0.6 }, '<');
+  });
+  tl.to('.engage .da', { opacity: 1, scale: 1, duration: 0.5, ease: 'back.out(2.2)' }, 'p3+=3.2')
+    .addLabel('p4');
+
+  // 05 report: each weak spot gets its finding, one after another
+  tl.to('.engage .find', { opacity: 1, scale: 1, duration: 0.45, stagger: 0.3, ease: 'back.out(1.8)' }, 'p4+=0.1')
+    .addLabel('p5', '>+0.4');
+
+  // 06 retest: the old way in replays and dies at the first hop, then every finding flips to fixed
+  tl.to('.engage .replay', { opacity: 1, duration: 0.2 }, 'p5')
+    .to('.engage .replay', { attr: { cx: 380, cy: 600 }, duration: 0.7, ease: 'power1.in' }, '>')
+    .to('.engage .shield', { opacity: 1, scale: 1, duration: 0.4, ease: 'back.out(2.4)' }, '>-0.1')
+    .to('.engage .replay', { attr: { cx: 300, cy: 520 }, opacity: 0, duration: 0.4, ease: 'power2.out' }, '<')
+    .to(pathSeg, { opacity: 0.25, duration: 0.5 }, '>')
+    .to('.engage .da', { opacity: 0, scale: 0.6, duration: 0.3 }, '<');
+  ['stg', 'api', 'jen', 'bak', 'dc'].forEach((k, i) => {
+    tl.to(node(k), { '--fix': 1, duration: 0.3 }, `>-${i ? 0.1 : 0}`);
+  });
+  tl.to('.engage .find .sev', { opacity: 0, duration: 0.25 }, '<')
+    .to('.engage .find .fixed', { opacity: 1, duration: 0.25 }, '<')
+    .addLabel('p6', '>+0.3');
+
+  // ---------- each step plays its part when it reaches the middle of the screen ----------
+  let cur = -1;
+  let run: gsap.core.Tween | undefined;
+  function goTo(k: number) {
+    if (k === cur) return;
+    cur = k;
+    const label = `p${Math.max(0, Math.min(6, k + 1))}`;
+    const target = tl.labels[label] ?? 0;
+    const dist = target - tl.time();
+    // forward plays at its own pace (capped if someone flicks past several steps); back rewinds quickly
+    const duration = dist >= 0 ? Math.min(dist, 4.5) : Math.min(-dist / 3, 1.2);
+    // a fast scroll fires several steps in a row: stop the last move before starting the next, or they fight
+    run?.kill();
+    run = tl.tweenTo(label, { duration, ease: dist >= 0 ? 'none' : 'power2.out' });
+    steps.forEach((s, i) => s.classList.toggle('on', i === k));
+    const shown = Math.max(0, Math.min(6, k + 1));
+    phN.textContent = `${String(Math.min(shown, 6)).padStart(2, '0')} / 06`;
+    phName.textContent = k < 0 ? 'Ready' : k >= 6 ? 'Done' : NAMES[k];
+    bars.forEach((b, i) => b.classList.toggle('done', i < shown));
   }
 
-  let tl: Timeline | undefined;
-  function build() {
-    tl?.revert();
-    const view = frame(box([{ x: 80, y: 120 }, { x: 1580, y: 860 }], [20, 20]), 'full');
-    const setView = () => map.setAttribute('viewBox', `${view.x} ${view.y} ${view.w} ${view.h}`);
-    setView();
+  // dev only: lets the walkthrough be driven and checked from the console; stripped from production builds
+  if (import.meta.env.DEV) (window as unknown as { __eg: unknown }).__eg = { tl, goTo, finish: () => run?.progress(1) };
 
-    const attack = createDrawable(map.querySelectorAll('.attack'));
-    const nets = createDrawable(map.querySelectorAll('.net, .base'));
-    const scope = createDrawable(map.querySelector('.scope')!);
-    const strike = createDrawable(map.querySelector('.oos .strike')!);
-    const dots = map.querySelectorAll('.node .dot');
-    const rings = map.querySelectorAll('.node .ring');
-    const ticks = map.querySelectorAll('.node .tick');
-    const cards = section.querySelectorAll('.card');
-    const steps = section.querySelectorAll('.steps li');
-
-    utils.set([...attack, ...nets, scope, strike], { draw: '0 0' });
-    utils.set('.engage .host, .engage .node:not(.entry), .engage .finding, .engage .report, .engage .oos, .engage .scope-label', { opacity: 0 });
-    utils.set('.engage .fixed', { opacity: 0 });
-    const css = getComputedStyle(document.documentElement);
-    const CARD = css.getPropertyValue('--card').trim(), GREEN = css.getPropertyValue('--ok').trim(), RED = css.getPropertyValue('--accent').trim();
-    utils.set(dots, { fill: CARD });
-
-    const shots = [
-      frame(box([{ x: 80, y: 120 }, { x: 1580, y: 860 }], [10, 10])),
-      frame(box([{ x: 280, y: 130 }, { x: 1460, y: 820 }], [40, 40])),
-      frame(box([P.internet, P.login, P.api])),
-      frame(box([P.api, P.internal, P.dc])),
-      frame(box([{ x: 110, y: 140 }, { x: 1600, y: 760 }], [20, 30])),
-      frame(box([{ x: 110, y: 140 }, { x: 1600, y: 760 }], [20, 30])),
-    ];
-
-    tl = createTimeline({
-      defaults: { ease: 'inOutSine' },
-      autoplay: onScroll({ target: section, enter: 'start start', leave: 'end end', sync: 0.28 }),
-      onUpdate: (self) => {
-        const t = self.currentTime;
-        const i = t < 150 || t > 6050 ? -1 : Math.min(5, Math.floor(t / 1000));
-        steps.forEach((s, k) => { s.classList.toggle('on', k === i); s.classList.toggle('done', i > k || t > 6050); });
-      },
+  if (reduced) {
+    // no walkthrough: the map shows the finished engagement and every step reads as plain text
+    tl.progress(1);
+    steps.forEach((s) => s.classList.add('on'));
+    phN.textContent = '06 / 06'; phName.textContent = 'Done';
+    bars.forEach((b) => b.classList.add('done'));
+  } else {
+    steps.forEach((s, i) => {
+      ScrollTrigger.create({
+        trigger: s, start: 'top 60%', end: 'bottom 60%',
+        onToggle: (self) => { if (self.isActive) goTo(+s.dataset.step!); },
+      });
     });
-
-    shots.forEach((s, i) => tl!.add(view, { ...s, duration: 550, onUpdate: setView }, i * 1000));
-    cards.forEach((c, i) => {
-      tl!.add(c, { opacity: [0, 1], y: [30, 0], duration: 300 }, i * 1000 + 150);
-      tl!.add(c, { opacity: 0, y: -30, duration: 250 }, i * 1000 + 850);
-    });
-    tl!
-      // scope
-      .add(scope, { draw: ['0 0', '0 1'], duration: 600 }, 200)
-      .add('.engage .scope-label', { opacity: 1, duration: 200 }, 500)
-      .add('.engage .oos', { opacity: 1, duration: 250 }, 450)
-      .add(strike, { draw: ['0 0', '0 1'], duration: 200 }, 700)
-      // recon
-      .add('.engage .node:not(.entry), .engage .host', { opacity: [0, 1], duration: 250, delay: stagger(60) }, 1200)
-      .add(nets, { draw: ['0 0', '0 1'], duration: 450, delay: stagger(40) }, 1350)
-      // exploit + escalate: the path draws node to node
-      .add(dots[0], { fill: RED, duration: 150 }, 2250);
-    [[2300, 0], [2600, 1], [3300, 2], [3600, 3]].forEach(([t, k]) => {
-      tl!.add(attack[k], { draw: ['0 0', '0 1'], duration: 300 }, t)
-        .add(dots[k + 1], { fill: RED, duration: 120 }, t + 290)
-        .add(rings[k + 1], { opacity: [0.9, 0], r: [22, 56], duration: 350, ease: 'outQuad' }, t + 290);
-    });
-    tl!
-      // report
-      .add('.engage .report', { opacity: [0, 1], y: [12, 0], duration: 300 }, 4200)
-      .add('.engage .finding', { opacity: [0, 1], scale: [0.92, 1], duration: 300, delay: stagger(120) }, 4400)
-      // retest: every finding closed
-      .add(attack, { stroke: GREEN, duration: 400 }, 5300)
-      .add([...dots].slice(1), { fill: GREEN, duration: 300, delay: stagger(60) }, 5300)
-      .add(dots[0], { fill: CARD, duration: 300 }, 5300)
-      .add([...ticks].slice(1), { opacity: [0, 1], duration: 200, delay: stagger(60) }, 5450)
-      .add('.engage .fixed', { opacity: [0, 1], scale: [0.6, 1], duration: 250, delay: stagger(120) }, 5500)
-      // outro
-      .add(cards[5], { opacity: 0, y: -30, duration: 250 }, 6050)
-      .add(view, { ...frame(box([{ x: 100, y: 130 }, { x: 1600, y: 830 }], [10, 10]), 'outro'), duration: 450, onUpdate: setView }, 6050)
-      .add('.engage .outro', { opacity: [0, 1], y: [20, 0], duration: 300 }, 6150)
-      .add({ hold: 0 }, { hold: 1, duration: 650 }, 6450);
-  }
-
-  // the heading scrolls up past the step bar, so the heading fades first and the bar only
-  // arrives once it has gone; read straight from the scroll position so a fast flick can't overlap them
-  const intro = section.querySelector<HTMLElement>('.intro')!;
-  const bar = section.querySelector<HTMLElement>('.steps')!;
-  function handoff() {
-    const p = -section.getBoundingClientRect().top;
-    intro.style.opacity = String(Math.min(1, Math.max(0, 1 - p / 110)));
-    const k = Math.min(1, Math.max(0, (p - 130) / 70));
-    bar.style.opacity = String(k);
-    bar.style.transform = `translateY(${(1 - k) * -10}px)`;
-    bar.style.visibility = k === 0 ? 'hidden' : '';
-  }
-
-  if (!reduced) {
-    handoff();
-    addEventListener('scroll', handoff, { passive: true });
-    build();
-    // colours are read from the theme, so redraw when it changes
-    addEventListener('fh:theme', () => build());
-    let rz = 0, lastW = innerWidth;
-    const rebuild = () => { clearTimeout(rz); rz = window.setTimeout(build, 200); };
-    // phones fire resize when the address bar hides; only rebuild on a real width change
-    addEventListener('resize', () => {
-      if (innerWidth === lastW) return;
-      lastW = innerWidth;
-      rebuild();
-    });
-    // a height-only resize can still flip the stacked layout (the aspect-ratio part of the query)
-    STACKED.addEventListener('change', rebuild);
+    // above the first step, the map resets
+    ScrollTrigger.create({ trigger: steps[0], start: 'top 60%', onLeaveBack: () => goTo(-1) });
   }
 </script>
