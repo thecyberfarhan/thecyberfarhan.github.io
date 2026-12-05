@@ -20,7 +20,8 @@ function jump(hash: string) {
   const el = id ? document.getElementById(id) : null;
   if (!el) return false;
   // a padded section lands with its heading just under the nav, not its empty padding
-  const head = el.matches('.block, .contact') ? el.querySelector<HTMLElement>('.sec-head, .wrap > *') : null;
+  // the parts of the /ai/ page have no padding, so the part itself is the heading
+  const head = el.matches('.ai-part') ? el : el.matches('.block, .contact') ? el.querySelector<HTMLElement>('.sec-head, .wrap > *') : null;
   const nav = document.getElementById('nav')?.offsetHeight ?? -NAV_OFFSET;
   const y = head ? docTop(head) - nav - 28 : docTop(el) + NAV_OFFSET;
   if (lenis) lenis.scrollTo(Math.max(0, y), { duration: 1.1, easing: (t) => 1 - Math.pow(1 - t, 3) });

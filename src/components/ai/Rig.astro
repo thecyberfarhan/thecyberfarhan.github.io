@@ -1,0 +1,179 @@
+---
+// The rig: isometric slabs, one per layer a request passes through, drawn in a 560 x 700 box. A pulse
+// drops down the spine to the active layer and tokens rise back up. Used on the homepage and /ai/.
+import { RIG } from '../../data/ai';
+import '../../styles/ai.css';
+interface Props { label?: string }
+const { label = 'The rig' } = Astro.props;
+
+const W = 320, H = 160, T = 16, CX = 200;            // slab width, face height (2:1 iso), thickness, centre x
+const GAP = 120, TOP = 30;                             // exploded spacing, so each face centre clears the slab above
+const Y = RIG.map((_, i) => TOP + i * GAP);            // exploded positions
+const CY = RIG.map((_, i) => 210 + i * 22);            // collapsed, before it comes apart
+const SPINE = Y[Y.length - 1] + H / 2;
+const face = `M${CX} 0 L${CX + W / 2} ${H / 2} L${CX} ${H} L${CX - W / 2} ${H / 2} Z`;
+const left = `M${CX - W / 2} ${H / 2} L${CX} ${H} L${CX} ${H + T} L${CX - W / 2} ${H / 2 + T} Z`;
+const right = `M${CX} ${H} L${CX + W / 2} ${H / 2} L${CX + W / 2} ${H / 2 + T} L${CX} ${H + T} Z`;
+const inner = `M${CX} ${H * 0.2} L${CX + W * 0.3} ${H / 2} L${CX} ${H * 0.8} L${CX - W * 0.3} ${H / 2} Z`;
+// text lying flat on the top face: the face's own axes in 2:1 isometric
+const ISO = 'matrix(0.894 0.447 -0.894 0.447 0 0)';
+---
+<div class="ai-rig" data-scout="rig">
+  <div class="rig-art">
+    <svg class="iso" viewBox="0 0 560 700" role="img" aria-label="Five layers stacked: agents, automation, runtimes, weights, and my machine">
+      <line class="spine" x1={CX} y1="0" x2={CX} y2={SPINE} />
+      {[0, 1, 2, 3, 4, 5].map((k) => <circle class="tok" cx={CX} cy={SPINE} r="4" style={`--d:${-SPINE}px;--k:${k}`} />)}
+      <circle class="pulse" cx={CX} cy="-20" r="9" />
+      {RIG.map((_, i) => i).reverse().map((i) => (
+        <g class:list={['slab', { on: i === 0 }]} data-i={i} data-y={Y[i]} data-cy={CY[i]} transform={`translate(0 ${Y[i]})`} style={`--cy:${CY[i]}px`}>
+          <path class="side l" d={left} />
+          <path class="side r" d={right} />
+          <path class="top" d={face} />
+          <path class="die" d={inner} />
+          <circle class="ripple" cx={CX} cy={H / 2} r="16" />
+          <text class="etch" transform={`translate(${CX} ${H / 2 + 22}) ${ISO}`} text-anchor="middle">{RIG[i].name.toUpperCase()}</text>
+          <path class="lead" d={`M${CX + W / 2 + 6} ${H / 2} H${CX + W / 2 + 22}`} />
+          <text class="num" x={CX + W / 2 + 28} y={H / 2 - 14}>{String(i + 1).padStart(2, '0')}</text>
+          <text class="nm" x={CX + W / 2 + 28} y={H / 2 + 12}>{RIG[i].name}</text>
+          <rect class="hit" x={CX - W / 2} y="0" width={W + 200} height={H + T} />
+        </g>
+      ))}
+    </svg>
+  </div>
+
+  <div class="rig-panel">
+    <p class="label">{label}</p>
+    <h3>A request goes down, tokens come back up.</h3>
+    <ol class="layers" role="tablist" aria-label="Layers of the stack">
+      {RIG.map((l, i) => (
+        <li>
+          <button type="button" role="tab" id={`ai-tab-${l.id}`} aria-controls={`ai-pane-${l.id}`} aria-selected={i === 0 ? 'true' : 'false'} data-i={i}>
+            <span class="n">{String(i + 1).padStart(2, '0')}</span><b>{l.name}</b>
+          </button>
+          <div class="pane" id={`ai-pane-${l.id}`} role="tabpanel" aria-labelledby={`ai-tab-${l.id}`} hidden={i !== 0}>
+            <p>{l.body}</p>
+            {l.tools.length > 0 && <ul class="ai-chips">{l.tools.map((t) => <li>{t}</li>)}</ul>}
+          </div>
+        </li>
+      ))}
+    </ol>
+  </div>
+</div>
+
+<style>
+  .ai-rig { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr); gap: clamp(24px, 4vw, 60px); align-items: center; }
+  .rig-art { position: relative; border-radius: 18px; border: 1px solid var(--rule); padding: 18px 10px 10px; overflow: hidden; background:
+      radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--accent) 7%, transparent), transparent 60%),
+      radial-gradient(color-mix(in srgb, var(--ink) 14%, transparent) 1px, transparent 1.4px) 0 0 / 22px 22px,
+      var(--paper-2); }
+  .iso { width: 100%; height: auto; overflow: visible; }
+  .spine { stroke: var(--rule-strong); stroke-width: 2; stroke-dasharray: 3 7; }
+  .pulse { fill: var(--accent); filter: drop-shadow(0 0 8px var(--accent)); opacity: 0; }
+  .tok { fill: var(--accent); opacity: 0; }
+  .ai-rig.run .tok { animation: rise 3.6s calc(var(--k) * 0.6s) linear infinite; }
+  @keyframes rise { 0% { transform: translateY(0); opacity: 0; } 8% { opacity: 0.9; } 85% { opacity: 0.9; } 100% { transform: translateY(var(--d)); opacity: 0; } }
+
+  .slab { cursor: pointer; }
+  .slab .top { fill: var(--card); stroke: var(--rule-strong); stroke-width: 1.4; transition: fill 0.35s, stroke 0.35s; }
+  .slab .side.l { fill: color-mix(in srgb, var(--card) 86%, var(--ink)); stroke: var(--rule-strong); stroke-width: 1; }
+  .slab .side.r { fill: color-mix(in srgb, var(--card) 74%, var(--ink)); stroke: var(--rule-strong); stroke-width: 1; }
+  .slab .die { fill: none; stroke: var(--rule-strong); stroke-width: 1.2; stroke-dasharray: 5 6; transition: stroke 0.35s; }
+  .slab .etch { font: 600 15px var(--mono); letter-spacing: 0.22em; fill: var(--muted); transition: fill 0.35s; }
+  .slab .lead { stroke: var(--rule-strong); stroke-width: 1.2; }
+  .slab .num { font: 500 12px var(--mono); letter-spacing: 0.12em; fill: var(--muted); }
+  .slab .nm { font: 400 26px var(--serif); fill: var(--soft); letter-spacing: -0.01em; transition: fill 0.35s; }
+  .slab .hit { fill: transparent; }
+  .slab .ripple { fill: none; stroke: var(--accent); stroke-width: 2; opacity: 0; transform-box: fill-box; transform-origin: center; }
+  .slab:hover .top { stroke: var(--ink); }
+  .slab.on .top { fill: color-mix(in srgb, var(--accent) 12%, var(--card)); stroke: var(--accent); stroke-width: 2; }
+  .slab.on .side.l { fill: color-mix(in srgb, var(--accent) 22%, color-mix(in srgb, var(--card) 86%, var(--ink))); }
+  .slab.on .side.r { fill: color-mix(in srgb, var(--accent) 22%, color-mix(in srgb, var(--card) 74%, var(--ink))); }
+  .slab.on .die { stroke: var(--accent); animation: march 1.2s linear infinite; }
+  .slab.on .etch { fill: var(--accent); }
+  .slab.on .nm { fill: var(--ink); }
+  .slab.on .lead { stroke: var(--accent); }
+  .slab.hit-now .ripple { animation: ripple 0.9s var(--ease-out); }
+  @keyframes march { to { stroke-dashoffset: -22; } }
+  @keyframes ripple { 0% { opacity: 0.9; transform: scale(0.3, 0.15); } 100% { opacity: 0; transform: scale(5, 2.5); } }
+  /* before the rig comes apart the slabs sit close together; the script spreads them once it is in view */
+  :global(.js-motion) .slab { transform: translateY(var(--cy)); }
+
+  .rig-panel h3 { font-size: clamp(1.6rem, 2.6vw, 2.1rem); line-height: 1.1; margin: 12px 0 22px; max-width: 18ch; }
+  .layers { list-style: none; border-top: 1px solid var(--rule); }
+  .layers li { border-bottom: 1px solid var(--rule); }
+  .layers button { width: 100%; display: flex; align-items: baseline; gap: 14px; padding: 15px 4px; text-align: left; }
+  .layers .n { font: 500 11.5px var(--mono); letter-spacing: 0.12em; color: var(--muted); }
+  .layers b { font: 400 1.35rem/1.1 var(--serif); color: var(--soft); transition: color 0.25s; }
+  .layers button:hover b { color: var(--ink); }
+  .layers button[aria-selected='true'] .n { color: var(--accent); }
+  .layers button[aria-selected='true'] b { color: var(--ink); }
+  .pane { padding: 0 4px 18px 38px; }
+  .pane p { color: var(--soft); font-size: 15.5px; margin-bottom: 12px; }
+  .pane:not([hidden]) { animation: pane-in 0.4s var(--ease-out); }
+  @keyframes pane-in { from { opacity: 0; transform: translateY(-6px); } }
+
+  @media (max-width: 900px) {
+    .ai-rig { grid-template-columns: 1fr; }
+    .rig-art { max-width: 520px; width: 100%; margin: 0 auto; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ai-rig.run .tok, .slab.on .die { animation: none; }
+  }
+</style>
+
+<script>
+  import { animate, stagger } from 'animejs';
+  import { reduced } from '../../scripts/motion';
+
+  const rig = document.querySelector<HTMLElement>('.ai-rig');
+  if (rig) {
+    const slabs = [...rig.querySelectorAll<SVGGElement>('.slab')].sort((a, b) => +a.dataset.i! - +b.dataset.i!);
+    const tabs = [...rig.querySelectorAll<HTMLButtonElement>('.layers button')];
+    const panes = [...rig.querySelectorAll<HTMLElement>('.pane')];
+    const pulse = rig.querySelector<SVGCircleElement>('.pulse')!;
+    let cur = 0, auto = true, timer = 0, seen = false;
+
+    const setLayer = (i: number) => {
+      cur = i;
+      slabs.forEach((s, k) => s.classList.toggle('on', k === i));
+      tabs.forEach((t, k) => t.setAttribute('aria-selected', String(k === i)));
+      panes.forEach((p, k) => (p.hidden = k !== i));
+      if (reduced) return;
+      // the request drops down the spine to the layer, then that slab ripples
+      animate(pulse, {
+        cy: [-20, +slabs[i].dataset.y! + 80], opacity: [{ to: 1, duration: 120 }, { to: 1, duration: 420 }, { to: 0, duration: 160 }],
+        duration: 700, ease: 'inQuad',
+        onComplete: () => { slabs[i].classList.remove('hit-now'); void slabs[i].getBBox(); slabs[i].classList.add('hit-now'); },
+      });
+    };
+    const pick = (i: number) => { auto = false; clearInterval(timer); setLayer(i); };
+    tabs.forEach((t, i) => t.addEventListener('click', () => pick(i)));
+    slabs.forEach((s, i) => s.addEventListener('click', () => pick(i)));
+    // arrow keys move between the tabs, the usual tablist pattern
+    rig.querySelector('.layers')!.addEventListener('keydown', (e) => {
+      const k = (e as KeyboardEvent).key;
+      if (k !== 'ArrowDown' && k !== 'ArrowUp') return;
+      e.preventDefault();
+      const n = (cur + (k === 'ArrowDown' ? 1 : -1) + tabs.length) % tabs.length;
+      pick(n); tabs[n].focus();
+    });
+
+    const explode = () => {
+      if (reduced) { slabs.forEach((s) => (s.style.transform = `translateY(${s.dataset.y}px)`)); return; }
+      animate(slabs, {
+        translateY: (el: Element) => [+(el as SVGGElement).dataset.cy!, +(el as SVGGElement).dataset.y!],
+        duration: 1300, delay: stagger(90, { from: 'last' }), ease: 'outExpo',
+        onComplete: () => setLayer(cur),
+      });
+    };
+    new IntersectionObserver((es) => {
+      es.forEach((e) => {
+        rig.classList.toggle('run', e.isIntersecting && !reduced);
+        if (e.isIntersecting && !seen) { seen = true; explode(); }
+        clearInterval(timer);
+        // walk the layers on its own while it is on screen, until someone picks one
+        if (e.isIntersecting && auto && !reduced) timer = window.setInterval(() => auto && setLayer((cur + 1) % slabs.length), 3400);
+      });
+    }, { threshold: 0.35 }).observe(rig);
+  }
+</script>

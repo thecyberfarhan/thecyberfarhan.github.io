@@ -1,0 +1,73 @@
+---
+// Workflows built with n8n and with agents. Each card: an animated step chain, what it does, and the
+// stack it runs on pinned to the bottom so cards of different lengths still line up.
+import { FLOWS } from '../../data/ai';
+import '../../styles/ai.css';
+interface Props { label?: string }
+const { label = 'Built with it' } = Astro.props;
+---
+<div class="ai-flows">
+  <div class="ai-sub" data-reveal>
+    <div><p class="label">{label}</p><h3>Workflows I built.</h3></div>
+    <p>One in n8n on a local model, two with agents. Machines do the repetitive part; where a step matters, it waits for me.</p>
+  </div>
+  <ul class="flow-list" data-reveal="stagger">
+    {FLOWS.map((f) => (
+      <li class="flow">
+        <div class="chain" style={`--n:${f.steps.length}`} aria-label={f.steps.join(', then ')}>
+          <i class="wire" aria-hidden="true"><i class="bit"></i></i>
+          {f.steps.map((s, k) => <span class:list={['node', { me: s === f.human }]} style={`--k:${k}`}>{s}</span>)}
+        </div>
+        <div class="body">
+          <p class="label tag">{f.tag}</p>
+          <h4>{f.name}</h4>
+          <p>{f.what}</p>
+          {f.note && <p class="fnote">{f.note}</p>}
+          {f.link && <a class="link-arrow" href={f.link} target="_blank" rel="noopener">First repo it produced ↗</a>}
+        </div>
+        <ul class="stack" aria-label="Runs on">{f.stack.map((s) => <li>{s}</li>)}</ul>
+      </li>
+    ))}
+  </ul>
+</div>
+
+<style>
+  .flow-list { list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  .flow { display: flex; flex-direction: column; gap: 18px; padding: 22px; background: var(--card); border: 1px solid var(--rule); border-radius: 14px; }
+  /* equal columns, equal heights: every step pill is the same size whatever its label */
+  .chain { position: relative; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 6px; }
+  .wire { position: absolute; left: 8%; right: 8%; top: 50%; height: 2px; margin-top: -1px; background: repeating-linear-gradient(to right, var(--rule-strong) 0 5px, transparent 5px 9px); }
+  .bit { position: absolute; top: -4px; left: 0; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 10px var(--accent); opacity: 0; }
+  .ai-flows.run .bit { animation: travel 5s linear infinite; }
+  @keyframes travel { 0% { left: 0; opacity: 0; } 4% { opacity: 1; } 80% { left: 100%; opacity: 1; } 86%, 100% { left: 100%; opacity: 0; } }
+  /* sized so the longest single word ("Research", "Schedule") fits on one line, two-word labels wrap at the space, and every pill is the same height */
+  .node { position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; min-height: 40px; padding: 5px 2px; border-radius: 8px; background: var(--paper-2); border: 1px solid var(--rule-strong); font: 500 10px/1.2 var(--mono); color: var(--soft); text-align: center; }
+  .node.me { border-color: var(--accent); color: var(--accent-ink); background: color-mix(in srgb, var(--accent) 10%, var(--paper-2)); }
+  .ai-flows.run .node { animation: lightup 5s calc(var(--k) * 4s / (var(--n) - 1)) linear infinite; }
+  @keyframes lightup { 0% { border-color: var(--ink); color: var(--ink); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); } 12%, 100% { box-shadow: 0 0 0 0 transparent; } }
+  .tag { font-size: 10px; color: var(--accent); }
+  .flow h4 { font: 400 1.6rem/1.1 var(--serif); margin: 8px 0 10px; }
+  .body p:not(.label) { color: var(--soft); font-size: 15.5px; }
+  .fnote { margin-top: 12px; padding-left: 12px; border-left: 2px solid var(--rule-strong); font-size: 14px !important; color: var(--muted) !important; }
+  .body .link-arrow { display: inline-block; margin-top: 12px; }
+  .stack { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; padding-top: 14px; border-top: 1px solid var(--rule); }
+  .stack li { padding: 3px 9px; border-radius: 999px; background: var(--paper-2); font: 500 11.5px var(--mono); color: var(--soft); }
+
+  /* one card per row, content stacked top to bottom so nothing floats beside empty space */
+  @media (max-width: 1100px) {
+    .flow-list { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 700px) {
+    .node { font-size: 9.5px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .ai-flows.run :is(.bit, .node) { animation: none; } }
+</style>
+
+<script>
+  import { reduced, initReveals } from '../../scripts/motion';
+  const root = document.querySelector<HTMLElement>('.ai-flows');
+  if (root) {
+    new IntersectionObserver(([e]) => root.classList.toggle('run', e.isIntersecting && !reduced), { threshold: 0.2 }).observe(root);
+    initReveals(root);
+  }
+</script>

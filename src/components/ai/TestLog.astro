@@ -1,0 +1,143 @@
+---
+// The test log: every model with a specific result replays its checks like a test suite, then the
+// summary for all of them, the benched ones, and what the tests taught.
+import { MODELS, LOGGED, CHECKS, FINDINGS, VERDICT_LABEL, type Verdict } from '../../data/ai';
+import '../../styles/ai.css';
+interface Props { label?: string }
+const { label = 'The test log' } = Astro.props;
+
+const benched = MODELS.filter((m) => m.verdict === 'benched');
+const n = (v: Verdict) => MODELS.filter((m) => m.verdict === v).length;
+const SUMMARY: [Verdict, string][] = [['driver', 'daily drivers'], ['escalation', 'escalation tier'], ['pass', 'passed'], ['fail', 'failed'], ['rejected', 'rejected'], ['compare', 'comparison'], ['benched', 'benched']];
+---
+<div class="ai-log" data-scout="testlog">
+  <div class="ai-sub" data-reveal>
+    <div><p class="label">{label}</p><h3>Nothing runs until it passes.</h3></div>
+    <p>All {MODELS.length} models on my drive have been through it, each tested on my own hardware for the job I wanted it for. The verdict goes into the filename, so the folder is the logbook.</p>
+  </div>
+
+  <div class="matrix-wrap">
+    <table class="matrix">
+      <caption class="sr-only">Models with a specific test result, the checks each one went through, and the verdict</caption>
+      <thead><tr><th scope="col">Model</th>{CHECKS.map(([, l]) => <th scope="col">{l}</th>)}<th scope="col">Verdict</th></tr></thead>
+      <tbody>
+        {LOGGED.map((m, r) => (
+          <tr data-v={m.verdict} style={`--r:${r}`}>
+            <th scope="row"><b>{m.name}</b><small>{m.quant}{m.freed ? ` · ${m.freed.toLowerCase()}` : ''}</small></th>
+            {CHECKS.map(([c, l]) => {
+              const res = m.checks?.[c];
+              return res
+                ? <td class={res.ok ? 'ok' : 'no'} data-label={l}><span class="mk" aria-hidden="true"></span><span class="sr-only">{res.ok ? 'Pass' : 'Fail'}: </span><span class="why">{res.detail}</span></td>
+                : <td class="na" data-label={l}><span class="sr-only">Not part of its test</span></td>;
+            })}
+            <td class="out"><span class="vbadge">{m.verdict === 'driver' || m.verdict === 'escalation' ? VERDICT_LABEL[m.verdict] : m.outcome}</span></td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+
+    <div class="bench">
+      <p class="bench-head"><span class="vbadge" data-v="benched">Benched</span> <span>Tried, good, not good enough for me</span></p>
+      <ul>{benched.map((m) => <li><b>{m.name.replace(', lighter quant', '')}</b> <small>{m.quant}</small></li>)}</ul>
+    </div>
+
+    <p class="summary" aria-label="Test summary">
+      <span class="label">{MODELS.length} tested</span>
+      {SUMMARY.filter(([v]) => n(v) > 0).map(([v, l]) => <span data-v={v}><b>{n(v)}</b> {l}</span>)}
+    </p>
+  </div>
+
+  <ol class="findings" data-reveal="stagger">
+    {FINDINGS.map((f, i) => <li><span class="label">Finding {String(i + 1).padStart(2, '0')}</span><h4>{f.head}</h4><p>{f.body}</p></li>)}
+  </ol>
+</div>
+
+<style>
+  .matrix-wrap { border: 1px solid var(--rule); border-radius: 14px; background: var(--card); overflow: hidden; }
+  .matrix { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  .matrix th, .matrix td { padding: 14px 14px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--rule); }
+  .matrix thead th { font: 500 10.5px/1.3 var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); background: var(--paper-2); }
+  .matrix thead th:first-child { width: 21%; }
+  .matrix thead th:last-child { width: 16%; }
+  .matrix tbody th { font-weight: 400; }
+  .matrix tbody th b { display: block; font: 400 1.15rem/1.15 var(--serif); }
+  .matrix tbody th small { font: 500 11px var(--mono); color: var(--muted); }
+  .matrix tbody tr[data-v='driver'] th b { color: var(--ink); }
+  .matrix tbody tr[data-v='driver'] th { box-shadow: inset 3px 0 0 var(--accent); }
+  .matrix td { font-size: 13.5px; line-height: 1.4; color: var(--soft); }
+  .mk { display: inline-grid; place-items: center; width: 20px; height: 20px; margin: 0 8px 6px 0; border-radius: 50%; vertical-align: middle; }
+  .ok .mk { background: color-mix(in srgb, var(--ok) 18%, transparent); color: var(--ok); }
+  .no .mk { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
+  .ok .mk::after { content: '✓'; font: 700 12px/1 var(--sans); }
+  .no .mk::after { content: '✕'; font: 700 11px/1 var(--sans); }
+  .why { display: block; }
+  .na::before { content: ''; display: block; width: 14px; height: 1px; margin-top: 10px; background: var(--rule-strong); }
+  .out .vbadge { white-space: normal; }
+
+  .bench { padding: 18px 16px; border-top: 1px solid var(--rule); }
+  .bench-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; color: var(--soft); font-size: 14.5px; margin-bottom: 12px; }
+  .bench ul { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; }
+  .bench li { padding: 5px 11px; border-radius: 999px; border: 1px dashed var(--rule-strong); font-size: 13px; color: var(--soft); }
+  .bench li b { font-weight: 500; color: var(--ink); }
+  .bench li small { font: 500 10.5px var(--mono); color: var(--muted); }
+
+  .summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; padding: 14px 16px; background: var(--paper-2); border-top: 1px solid var(--rule); font-size: 14px; color: var(--soft); }
+  .summary b { font: 400 1.35rem/1 var(--serif); margin-right: 3px; color: var(--vc); }
+  .summary [data-v='benched'] b, .summary [data-v='compare'] b { color: var(--soft); }
+
+  /* the suite runs once: row by row, each check spins, then lands on its verdict */
+  :global(.js-motion) .matrix:not(.lit) :is(.mk, .why, .vbadge) { opacity: 0; }
+  :global(.js-motion) .matrix:not(.lit) .mk { scale: 0.3; }
+  :global(.js-motion) .matrix-wrap:not(.lit) :is(.summary, .bench) { opacity: 0; translate: 0 8px; }
+  :global(.js-motion) .matrix.lit :is(.ok, .no) { position: relative; }
+  :global(.js-motion) .matrix.lit :is(.ok, .no)::before { content: ''; position: absolute; left: 14px; top: 14px; width: 20px; height: 20px; box-sizing: border-box; border-radius: 50%; border: 2px solid var(--rule-strong); border-top-color: var(--accent); animation: spin 0.6s linear infinite, gone 0s calc(var(--r) * 220ms + 520ms) forwards; }
+  :global(.js-motion) .matrix.lit .mk { transition: scale 0.4s calc(var(--r) * 220ms + 520ms) cubic-bezier(0.3, 1.6, 0.5, 1), opacity 0.2s calc(var(--r) * 220ms + 520ms); }
+  :global(.js-motion) .matrix.lit .why { transition: opacity 0.5s calc(var(--r) * 220ms + 600ms); }
+  :global(.js-motion) .matrix.lit .vbadge { transition: opacity 0.4s calc(var(--r) * 220ms + 700ms); }
+  :global(.js-motion) .matrix.lit tbody tr > * { animation: scan 0.7s calc(var(--r) * 220ms) var(--ease-out) backwards; }
+  :global(.js-motion) .matrix-wrap.lit :is(.summary, .bench) { transition: opacity 0.6s 3.1s, translate 0.6s 3.1s var(--ease-out); }
+  @keyframes spin { to { rotate: 1turn; } }
+  @keyframes gone { to { opacity: 0; visibility: hidden; } }
+  @keyframes scan { from { background: color-mix(in srgb, var(--accent) 9%, transparent); } }
+
+  .findings { list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-top: 22px; }
+  .findings li { padding: 22px 4px 0; border-top: 2px solid var(--ink); }
+  .findings h4 { font: 400 1.4rem/1.15 var(--serif); margin: 10px 0 8px; }
+  .findings p { color: var(--soft); font-size: 15px; }
+
+  @media (max-width: 900px) { .findings { grid-template-columns: 1fr; gap: 6px; } .findings li { padding-bottom: 14px; } }
+  /* below 980px each model becomes a card: name, verdict, then only the checks it ran */
+  @media (max-width: 980px) {
+    .matrix, .matrix tbody, .matrix th, .matrix td { display: block; }
+    .matrix thead { display: none; }
+    .matrix tr { position: relative; display: flex; flex-direction: column; align-items: flex-start; padding: 14px 16px; border-bottom: 1px solid var(--rule); }
+    .matrix tbody th { order: -2; padding: 0; border: 0; box-shadow: none !important; }
+    .matrix tbody tr[data-v='driver'] { box-shadow: inset 3px 0 0 var(--accent); }
+    .matrix td { padding: 0; border: 0; }
+    .matrix td.na { display: none; }
+    .matrix td.out { order: -1; margin-top: 8px; }
+    .matrix td.ok, .matrix td.no { position: relative; display: flex; flex-wrap: wrap; align-items: center; align-self: stretch; margin-top: 12px; }
+    .matrix td.ok::after, .matrix td.no::after { content: attr(data-label); order: 1; font: 500 10.5px var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+    .mk { order: 0; margin: 0 8px 0 0; }
+    .why { order: 2; flex-basis: 100%; margin-top: 4px; }
+    :global(.js-motion) .matrix.lit :is(.ok, .no)::before { left: 0; top: 0; }
+  }
+  @media (prefers-reduced-motion: reduce) { .matrix :is(.ok, .no)::before { display: none; } }
+</style>
+
+<script>
+  import { initReveals } from '../../scripts/motion';
+  const root = document.querySelector<HTMLElement>('.ai-log');
+  if (root) {
+    const wrap = root.querySelector<HTMLElement>('.matrix-wrap')!;
+    // the suite runs once, when a quarter of it is on screen
+    const io = new IntersectionObserver(([e]) => {
+      if (!e.isIntersecting) return;
+      io.disconnect();
+      wrap.classList.add('lit');
+      wrap.querySelector('.matrix')!.classList.add('lit');
+    }, { threshold: 0.25 });
+    io.observe(wrap);
+    initReveals(root);
+  }
+</script>

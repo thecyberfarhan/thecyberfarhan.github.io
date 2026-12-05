@@ -1,0 +1,78 @@
+---
+import Base from '../../layouts/Base.astro';
+import Contact from '../../components/Contact.astro';
+import Rig from '../../components/ai/Rig.astro';
+import TestLog from '../../components/ai/TestLog.astro';
+import Shelf from '../../components/ai/Shelf.astro';
+import Harness from '../../components/ai/Harness.astro';
+import Flows from '../../components/ai/Flows.astro';
+import RunNotes from '../../components/ai/RunNotes.astro';
+import { MODELS, DRIVERS, FLOWS, VRAM } from '../../data/ai';
+import '../../styles/ai.css';
+
+const description = `How Farhan Hussain runs AI on his own machine: ${MODELS.length} open models tested on an RX 6800 for tool calling and real security tasks, llama.cpp built with ROCm, and workflows in n8n and with agents.`;
+const PARTS: [string, string][] = [['rig', 'The rig'], ['run', 'Run notes'], ['tests', 'Test log'], ['shelf', 'The shelf'], ['harnesses', 'Harnesses'], ['workflows', 'Workflows']];
+---
+<Base title="AI workbench | Farhan Hussain" description={description} path="/ai/">
+  <section class="hub wrap" id="ai-hub" aria-labelledby="ai-h1">
+    <header class="head">
+      <p class="label accent">AI workbench</p>
+      <h1 id="ai-h1">I run the models <em>myself.</em></h1>
+      <p class="lead">AI is the reason I left front-end and design. Now it runs on my own machine. This is the whole setup: the stack, how I test, every model on the drive, and what I built with it.</p>
+    </header>
+
+    <div class="intro">
+    <dl class="stats" data-count data-reveal="stagger">
+      <div><dt>Models tested</dt><dd data-to={MODELS.length}>{MODELS.length}</dd></div>
+      <div><dt>Daily drivers</dt><dd data-to={DRIVERS.length}>{DRIVERS.length}</dd></div>
+      <div><dt>GB of VRAM on the RX 6800</dt><dd data-to={VRAM}>{VRAM}</dd></div>
+      <div><dt>Workflows built</dt><dd data-to={FLOWS.length}>{FLOWS.length}</dd></div>
+    </dl>
+
+    <nav class="toc" aria-label="On this page">
+      {PARTS.map(([id, name], i) => <a href={`#${id}`}><span>{String(i + 1).padStart(2, '0')}</span>{name}</a>)}
+    </nav>
+    </div>
+
+    <div class="ai-part" id="rig"><Rig label="01 · The rig" /></div>
+
+    <div class="ai-part" id="run"><RunNotes label="02 · Run notes" /></div>
+    <div class="ai-part" id="tests"><TestLog label="03 · The test log" /></div>
+    <div class="ai-part" id="shelf"><Shelf label="04 · The shelf" /></div>
+    <div class="ai-part" id="harnesses"><Harness label="05 · Harnesses" /></div>
+    <div class="ai-part" id="workflows"><Flows label="06 · Built with it" /></div>
+  </section>
+  <Contact slot="after" />
+</Base>
+
+<style>
+  .hub { padding-top: clamp(120px, 14vw, 170px); padding-bottom: 110px; }
+  .head h1 { font-size: clamp(3rem, 7.5vw, 6rem); line-height: 0.98; letter-spacing: -0.035em; margin: 16px 0 18px; }
+  .head h1 em { color: var(--accent); }
+  .lead { font: 300 clamp(1.15rem, 2vw, 1.45rem)/1.5 var(--serif); color: var(--soft); max-width: 46ch; }
+
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); margin-top: 52px; border-top: 1px solid var(--ink); }
+  .stats div { display: flex; flex-direction: column-reverse; padding: 16px 16px 0 0; }
+  .stats div + div { padding-left: 16px; border-left: 1px solid var(--rule); }
+  .stats dd { font: 400 clamp(2.2rem, 4.2vw, 3.3rem)/1 var(--serif); }
+  .stats dt { margin-top: 8px; font-size: 13.5px; color: var(--muted); }
+
+  .toc { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 40px; }
+  .toc a { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--rule-strong); font-size: 14px; color: var(--soft); text-decoration: none; transition: border-color 0.2s, color 0.2s; }
+  .toc a span { font: 500 11px var(--mono); color: var(--accent); }
+  .toc a:hover { border-color: var(--ink); color: var(--ink); }
+
+
+  @media (max-width: 700px) {
+    .stats { grid-template-columns: 1fr 1fr; }
+    .stats div:nth-child(3) { padding-left: 0; border-left: 0; }
+    .stats div:nth-child(n + 3) { margin-top: 14px; border-top: 1px solid var(--rule); }
+  }
+</style>
+
+<script>
+  import { initReveals, countOnView } from '../../scripts/motion';
+  // only this page's own blocks: each part component reveals its own contents
+  const intro = document.querySelector<HTMLElement>('#ai-hub .intro');
+  if (intro) { initReveals(intro); countOnView(intro); }
+</script>

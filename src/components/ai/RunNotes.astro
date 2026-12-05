@@ -1,0 +1,31 @@
+---
+// How the runtime is set up: the llama.cpp build and the flags it runs with.
+import { RUN_NOTES } from '../../data/ai';
+import '../../styles/ai.css';
+interface Props { label?: string }
+const { label = 'Run notes' } = Astro.props;
+---
+<div class="ai-run">
+  <div class="ai-sub" data-reveal>
+    <div><p class="label">{label}</p><h3>How it runs on an AMD card.</h3></div>
+    <p>llama.cpp, compiled for the RX 6800 and started with the flags below. KoboldCpp and LM Studio sit beside it for the jobs that suit them.</p>
+  </div>
+  <ul class="notes" data-reveal="stagger">
+    {RUN_NOTES.map((n) => <li><span class="label">{n.k}</span><code>{n.v}</code><p>{n.body}</p></li>)}
+  </ul>
+</div>
+
+<style>
+  .notes { list-style: none; display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+  .notes li { display: flex; flex-direction: column; gap: 8px; padding: 20px; background: var(--card); border: 1px solid var(--rule); border-radius: 14px; }
+  .notes code { font: 600 15px var(--mono); color: var(--ink); }
+  .notes p { color: var(--soft); font-size: 14.5px; line-height: 1.5; }
+  @media (max-width: 1000px) { .notes { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 700px) { .notes { grid-template-columns: 1fr; } }
+</style>
+
+<script>
+  import { initReveals } from '../../scripts/motion';
+  const root = document.querySelector<HTMLElement>('.ai-run');
+  if (root) initReveals(root);
+</script>

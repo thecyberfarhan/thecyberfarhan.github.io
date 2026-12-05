@@ -13,6 +13,7 @@ export function GET() {
 - [Sample penetration test report (PDF)](${SITE.url}${SITE.report}): fictional company, written in plain language for executives and managers.
 - [Technical appendix to the sample report (PDF)](${SITE.url}${SITE.appendix}): evidence, reproduction steps and fix examples for the IT team.
 - [All writeups](${SITE.url}/writeups/): ${STATS.writeups} structured writeups from TryHackMe and Hack The Box, searchable and filterable.
+- [AI workbench](${SITE.url}/ai/): how he runs open models locally on an AMD RX 6800 with a ROCm build of llama.cpp, the test log behind each model's verdict, every model on the drive, and the n8n and agent workflows he built.
 
 ## Recent writeups
 ${recent.join('\n')}

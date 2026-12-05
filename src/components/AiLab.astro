@@ -1,42 +1,16 @@
 ---
-import { MODELS, RIG, CHECKS, FINDINGS, HARNESS_ENDS, HARNESS_GROUPS, FLOWS, bpw, sizeGB, type Model } from '../data/ai';
+// The homepage's AI section: the rig and the three daily drivers, with the full workbench on /ai/.
+import Rig from './ai/Rig.astro';
+import { MODELS, DRIVERS, FLOWS, VRAM, sizeGB, type Model } from '../data/ai';
+import '../styles/ai.css';
 
-// ---------- the rig: isometric slabs, one per layer, drawn in a 560 x 700 box ----------
-const W = 320, H = 160, T = 16, CX = 200;            // slab width, face height (2:1 iso), thickness, centre x
-const GAP = 120, TOP = 30;                             // exploded spacing, so each face centre clears the slab above
-const Y = RIG.map((_, i) => TOP + i * GAP);            // exploded positions
-const CY = RIG.map((_, i) => 210 + i * 22);            // collapsed, before it comes apart
-const SPINE = Y[Y.length - 1] + H / 2;
-const face = `M${CX} 0 L${CX + W / 2} ${H / 2} L${CX} ${H} L${CX - W / 2} ${H / 2} Z`;
-const left = `M${CX - W / 2} ${H / 2} L${CX} ${H} L${CX} ${H + T} L${CX - W / 2} ${H / 2 + T} Z`;
-const right = `M${CX} ${H} L${CX + W / 2} ${H / 2} L${CX + W / 2} ${H / 2 + T} L${CX} ${H + T} Z`;
-const inner = `M${CX} ${H * 0.2} L${CX + W * 0.3} ${H / 2} L${CX} ${H * 0.8} L${CX - W * 0.3} ${H / 2} Z`;
-// text lying flat on the top face: the face's own axes in 2:1 isometric
-const ISO = 'matrix(0.894 0.447 -0.894 0.447 0 0)';
-
-// ---------- the test log ----------
-const tested = MODELS.filter((m) => m.verdict);
-const tally = (v: string[]) => tested.filter((m) => v.includes(m.verdict!)).length;
-const SUMMARY: [string, number, string][] = [['passed', tally(['active', 'pass']), 'ok'], ['failed', tally(['fail']), 'no'], ['rejected', tally(['rejected']), 'rej'], ['benchmark only', tally(['bench']), 'na']];
-
-// ---------- the shelf: tested models first, in test-log order, then the rest by size ----------
-const shelf = [...tested, ...MODELS.filter((m) => !m.verdict).sort((a, b) => b.params - a.params)];
-const VERDICT: Record<string, string> = { active: 'Daily driver', pass: 'Passed', fail: 'Failed', rejected: 'Rejected', bench: 'Benchmark' };
-const MODE: Record<string, string> = { text: 'Text', code: 'Code', vision: 'Vision', image: 'Image' };
-const FILTERS: [string, string][] = [['all', 'All'], ['text', 'Text'], ['code', 'Code'], ['vision', 'Vision'], ['image', 'Image'], ['freed', 'Abliterated'], ['tagged', 'Tested']];
-const has = (m: Model, f: string) => f === 'all' || (f === 'freed' ? !!m.freed : f === 'tagged' ? !!m.verdict : m.modes.includes(f as Model['modes'][number]));
-const count = (f: string) => MODELS.filter((m) => has(m, f)).length;
-const sees = MODELS.filter((m) => m.modes.includes('vision')).length;
-const draws = MODELS.filter((m) => m.modes.includes('image')).length;
-// the quant ruler runs from 2.5 to 8.5 bits per weight; models on the same value stack up
-const LO = 2.5, HI = 8.5;
-const at = (b: number) => ((b - LO) / (HI - LO)) * 100;
-const stacks = new Map<number, number>();
-const dots = shelf.map((m, i) => { const b = bpw(m); const k = stacks.get(b) ?? 0; stacks.set(b, k + 1); return { i, b, k, m }; });
-const tallest = Math.max(...stacks.values());
-const TICKS: [string, number][] = [['IQ2_M', 2.7], ['IQ3_XXS', 3.06], ['Q4_K_M', 4.89], ['Q5_K_M', 5.69], ['Q6_K', 6.6], ['Q8_0', 8.5]];
-const band = MODELS.filter((m) => bpw(m) >= 4.5 && bpw(m) <= 5.7).length;
-const id = (m: Model) => m.file.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+// one real line per driver: what it passed, or what it can do
+const line = (m: Model) => {
+  const hit = (['tool', 'security', 'scripting'] as const).map((c) => m.checks?.[c]).find((r) => r?.ok);
+  if (hit) return hit.detail;
+  return m.modes.includes('vision') ? `Text and vision, mmproj ${m.proj}` : 'In my daily rotation';
+};
+const gb = (m: Model) => sizeGB(m).toFixed(1);
 ---
 <section class="block ai" id="ai" aria-labelledby="ai-title">
   <div class="wrap">
@@ -45,573 +19,54 @@ const id = (m: Model) => m.file.toLowerCase().replace(/[^a-z0-9]+/g, '-');
       <p>AI is the reason I left front-end and design. Now it runs on my own machine: open models I pick by size and quant, then test for tool calling and real security tasks before I trust them, and cloud agents when I am building.</p>
     </div>
 
-    <!-- 01 · the rig -->
-    <div class="rig" data-scout="rig">
-      <div class="rig-art">
-        <svg class="iso" viewBox="0 0 560 700" role="img" aria-label="Five layers stacked: agents, automation, runtimes, weights, and my machine">
-          <line class="spine" x1={CX} y1="0" x2={CX} y2={SPINE} />
-          {[0, 1, 2, 3, 4, 5].map((k) => <circle class="tok" cx={CX} cy={SPINE} r="4" style={`--d:${-SPINE}px;--k:${k}`} />)}
-          <circle class="pulse" cx={CX} cy="-20" r="9" />
-          {RIG.map((l, i) => i).reverse().map((i) => (
-            <g class:list={['slab', `s-${RIG[i].id}`, { on: i === 0 }]} data-i={i} data-y={Y[i]} data-cy={CY[i]} transform={`translate(0 ${Y[i]})`} style={`--cy:${CY[i]}px`}>
-              <path class="side l" d={left} />
-              <path class="side r" d={right} />
-              <path class="top" d={face} />
-              <path class="die" d={inner} />
-              <circle class="ripple" cx={CX} cy={H / 2} r="16" />
-              <text class="etch" transform={`translate(${CX} ${H / 2 + 22}) ${ISO}`} text-anchor="middle">{RIG[i].name.toUpperCase()}</text>
-              <path class="lead" d={`M${CX + W / 2 + 6} ${H / 2} H${CX + W / 2 + 22}`} />
-              <text class="num" x={CX + W / 2 + 28} y={H / 2 - 14}>{String(i + 1).padStart(2, '0')}</text>
-              <text class="nm" x={CX + W / 2 + 28} y={H / 2 + 12}>{RIG[i].name}</text>
-              <rect class="hit" x={CX - W / 2} y="0" width={W + 200} height={H + T} />
-            </g>
-          ))}
-        </svg>
-      </div>
+    <Rig />
 
-      <div class="rig-panel">
-        <p class="label">01 · The rig</p>
-        <h3>A request goes down, tokens come back up.</h3>
-        <ol class="layers" role="tablist" aria-label="Layers of the stack">
-          {RIG.map((l, i) => (
-            <li>
-              <button type="button" role="tab" id={`ai-tab-${l.id}`} aria-controls={`ai-pane-${l.id}`} aria-selected={i === 0 ? 'true' : 'false'} data-i={i}>
-                <span class="n">{String(i + 1).padStart(2, '0')}</span><b>{l.name}</b>
-              </button>
-              <div class="pane" id={`ai-pane-${l.id}`} role="tabpanel" aria-labelledby={`ai-tab-${l.id}`} hidden={i !== 0}>
-                <p>{l.body}</p>
-                {l.tools.length > 0 && <ul class="chips">{l.tools.map((t) => <li>{t}</li>)}</ul>}
-              </div>
-            </li>
-          ))}
-        </ol>
+    <div class="tease">
+      <div class="tease-head" data-reveal>
+        <p class="label">Daily drivers</p>
+        <p>Three that made it, out of {MODELS.length} models tested on my RX 6800.</p>
       </div>
-    </div>
-
-    <!-- 02 · the test log -->
-    <div class="log" data-scout="testlog">
-      <div class="sub-head" data-reveal>
-        <div><p class="label">02 · The test log</p><h3>Nothing runs until it passes.</h3></div>
-        <p>Each model I try gets tested on my own hardware for the job I want it for, and the verdict goes into its filename. These are the {tested.length} that have been through it so far.</p>
-      </div>
-      <div class="matrix-wrap">
-        <table class="matrix">
-          <caption class="sr-only">Models tested, the checks each one went through, and the verdict</caption>
-          <thead><tr><th scope="col">Model</th>{CHECKS.map(([, l]) => <th scope="col">{l}</th>)}<th scope="col">Verdict</th></tr></thead>
-          <tbody>
-            {tested.map((m, r) => (
-              <tr class={`v-${m.verdict}`} style={`--r:${r}`}>
-                <th scope="row"><b>{m.name}</b><small>{m.quant}{m.freed ? ' · abliterated' : ''}</small></th>
-                {CHECKS.map(([c, l]) => {
-                  const res = m.checks?.[c];
-                  return res
-                    ? <td class={res.ok ? 'ok' : 'no'} data-label={l}><span class="mk" aria-hidden="true"></span><span class="sr-only">{res.ok ? 'Pass' : 'Fail'}: </span><span class="why">{res.detail}</span></td>
-                    : <td class="na" data-label={l}><span class="sr-only">Not tested</span></td>;
-                })}
-                <td class="out"><span class="badge">{m.outcome}</span></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        <p class="summary" aria-label="Test summary">
-          <span class="label">{tested.length} run</span>
-          {SUMMARY.filter(([, n]) => n > 0).map(([l, n, k]) => <span class={`s-${k}`}><b>{n}</b> {l}</span>)}
-        </p>
-      </div>
-      <ol class="findings" data-reveal="stagger">
-        {FINDINGS.map((f, i) => <li><span class="label">Finding {String(i + 1).padStart(2, '0')}</span><h4>{f.head}</h4><p>{f.body}</p></li>)}
-      </ol>
-    </div>
-
-    <!-- 03 · the shelf -->
-    <div class="shelf" data-scout="shelf">
-      <div class="sub-head" data-reveal>
-        <div><p class="label">03 · The shelf</p><h3>Every model on my drive.</h3></div>
-        <p>Read straight from the folder on my machine, tested ones first. The rest are waiting their turn.</p>
-      </div>
-
-      <dl class="tally" data-count data-reveal="stagger">
-        <div><dt>Models</dt><dd data-to={MODELS.length}>{MODELS.length}</dd></div>
-        <div><dt>Tested on my tasks</dt><dd data-to={tested.length}>{tested.length}</dd></div>
-        <div><dt>Can read images</dt><dd data-to={sees}>{sees}</dd></div>
-        <div><dt>Make images</dt><dd data-to={draws}>{draws}</dd></div>
-      </dl>
-
-      <figure class="ruler" data-reveal>
-        <div class="track" aria-hidden="true" style={`--rows:${tallest}`}>
-          {dots.map((d) => <button type="button" tabindex="-1" class:list={['dot', d.m.verdict && `v-${d.m.verdict}`]} style={`--x:${at(d.b)};--k:${d.k};--i:${d.i}`} data-for={id(d.m)} title={`${d.m.name} · ${d.m.quant}`}></button>)}
-          <i class="base"></i>
-          {TICKS.map(([q, b]) => <span class="tick" style={`--x:${at(b)}`}><b>{q}</b><small>{b}</small></span>)}
-        </div>
-        <figcaption><span class="label">Bits per weight</span> {band} of {MODELS.length} sit between 4.5 and 5.7: small enough to run here, close enough to the original to trust.</figcaption>
-      </figure>
-
-      <div class="filters" role="group" aria-label="Filter models">
-        {FILTERS.map(([v, l], i) => <button type="button" data-filter={v} aria-pressed={i === 0 ? 'true' : 'false'}>{l}<span class="c">{count(v)}</span></button>)}
-      </div>
-      <p class="aside"><b>Abliterated</b> means the refusals are removed, so a security question gets an answer instead of a lecture.</p>
-
-      <ul class="carts" data-reveal="stagger">
-        {shelf.map((m) => {
-          const b = bpw(m), gb = m.params ? sizeGB(m) : 0;
-          return (
-            <li class:list={['cart', m.verdict && `v-${m.verdict}`]} id={`m-${id(m)}`} data-modes={m.modes.join(' ')} data-freed={m.freed ? '' : undefined} data-tagged={m.verdict ? '' : undefined} style={`--b:${(b / HI).toFixed(3)}`}>
-              <div class="cart-top">
-                <span class="label fam">{m.family}</span>
-                {m.verdict && <span class="verdict">{VERDICT[m.verdict]}{m.note && <small> · {m.note}</small>}</span>}
-              </div>
-              <h4>{m.name}</h4>
-              <p class="file" title={`${m.file}.gguf`}>{m.file}.gguf</p>
-              <div class="q">
-                <span class="qt">{m.quant}</span>
-                <span class="meter" aria-label={`${b} bits per weight`}><i></i></span>
-                <span class="sz">{gb ? `≈ ${gb < 10 ? gb.toFixed(1) : Math.round(gb)} GB` : ''}</span>
-              </div>
-              <ul class="modes">
-                {m.modes.map((x) => <li>{MODE[x]}</li>)}
-                {m.active && <li>MoE · {m.active}B active</li>}
-                {m.freed && <li class="freed">Abliterated</li>}
-              </ul>
-              <span class="pins" aria-hidden="true"></span>
-            </li>
-          );
-        })}
-      </ul>
-    </div>
-
-    <!-- 04 · harnesses -->
-    <div class="harness">
-      <div class="sub-head" data-reveal>
-        <div><p class="label">04 · Harnesses</p><h3>How much the harness does for you.</h3></div>
-        <p>I have worked with six, open source and industry grade. Two of them sit at the ends of the scale, in my own words.</p>
-      </div>
-      <div class="spectrum">
-        <div class="axis" aria-hidden="true"><i class="line"></i><span class="end l">Minimal, build on top</span><span class="end r">Everything built in</span></div>
-        {HARNESS_ENDS.map((h) => (
-          <figure class:list={['pin', h.at]}>
-            <span class="mark" aria-hidden="true"></span>
-            <figcaption><b>{h.name}</b><blockquote>{h.quote}</blockquote></figcaption>
-          </figure>
-        ))}
-      </div>
-      <div class="groups">
-        {HARNESS_GROUPS.map((g) => (
-          <div class="grp">
-            <p class="label">{g.name}</p>
-            <ul>{g.items.map((h) => <li class:list={{ pick: h === g.pick }}>{h}{h === g.pick && <span class="star">My pick</span>}</li>)}</ul>
-            {g.why && <p class="why">{g.why}</p>}
-          </div>
-        ))}
-      </div>
-    </div>
-
-    <!-- 05 · flows -->
-    <div class="flows">
-      <div class="sub-head" data-reveal>
-        <div><p class="label">05 · Built with it</p><h3>Workflows I built.</h3></div>
-        <p>One in n8n on a local model, two with agents. Machines do the repetitive part; where a step matters, it waits for me.</p>
-      </div>
-      <ul class="flow-list" data-reveal="stagger">
-        {FLOWS.map((f) => (
-          <li class="flow">
-            <span class="label tag">{f.tag}</span>
-            <div class="chain" style={`--n:${f.steps.length}`} aria-label={f.steps.join(', then ')}>
-              <i class="wire" aria-hidden="true"><i class="bit"></i></i>
-              {f.steps.map((s, k) => <span class:list={['node', { me: s === 'My approval' }]} style={`--k:${k}`}>{s}</span>)}
-            </div>
-            <h4>{f.name}</h4>
-            <p>{f.what}</p>
-            {f.note && <p class="fnote">{f.note}</p>}
-            {f.link && <a class="link-arrow" href={f.link} target="_blank" rel="noopener">First repo it produced ↗</a>}
+      <ul class="drivers" data-reveal="stagger">
+        {DRIVERS.map((m) => (
+          <li data-v={m.verdict}>
+            <span class="label">{m.family}</span>
+            <h3>{m.name}</h3>
+            <p class="spec">{m.quant} · ≈ {gb(m)} GB of {VRAM}</p>
+            <p class="what">{line(m)}</p>
           </li>
         ))}
       </ul>
+      <div class="more" data-reveal>
+        <p class="label">Test log · every model · harnesses · {FLOWS.length} workflows</p>
+        <a class="btn solid" href="/ai/">Open the AI workbench <span aria-hidden="true">→</span></a>
+      </div>
     </div>
   </div>
 </section>
 
 <style>
   .ai h2 em { color: var(--accent); }
-  .ai h3 { font-size: clamp(1.6rem, 2.6vw, 2.1rem); line-height: 1.1; }
-  .sub-head { display: grid; grid-template-columns: 1fr 1.3fr; gap: 32px; align-items: end; margin-bottom: 34px; }
-  .sub-head .label { margin-bottom: 10px; }
-  .sub-head p { color: var(--soft); max-width: 50ch; }
-  .log, .shelf, .harness, .flows { margin-top: clamp(90px, 10vw, 130px); }
+  .tease { margin-top: clamp(56px, 7vw, 84px); }
+  .tease-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 24px; padding-bottom: 16px; border-bottom: 1px solid var(--ink); }
+  .tease-head p:not(.label) { color: var(--soft); }
+  .drivers { list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); }
+  .drivers li { display: flex; flex-direction: column; gap: 6px; padding: 22px 22px 22px 0; }
+  .drivers li + li { padding-left: 22px; border-left: 1px solid var(--rule); }
+  .drivers h3 { font: 400 clamp(1.5rem, 2.4vw, 1.9rem)/1.1 var(--serif); }
+  .spec { font: 500 12px var(--mono); color: var(--accent-ink); }
+  .what { color: var(--soft); font-size: 15px; }
+  .more { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px; padding-top: 22px; border-top: 1px solid var(--rule); }
 
-  /* ---------- 01 the rig ---------- */
-  .rig { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr); gap: clamp(24px, 4vw, 60px); align-items: center; }
-  .rig-art { position: relative; border-radius: 18px; border: 1px solid var(--rule); background:
-      radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--accent) 7%, transparent), transparent 60%),
-      radial-gradient(color-mix(in srgb, var(--ink) 14%, transparent) 1px, transparent 1.4px) 0 0 / 22px 22px,
-      var(--paper-2); padding: 18px 10px 10px; overflow: hidden; }
-  .iso { width: 100%; height: auto; overflow: visible; }
-  .spine { stroke: var(--rule-strong); stroke-width: 2; stroke-dasharray: 3 7; }
-  .pulse { fill: var(--accent); filter: drop-shadow(0 0 8px var(--accent)); opacity: 0; }
-  .tok { fill: var(--accent); opacity: 0; }
-  .rig.run .tok { animation: rise 3.6s calc(var(--k) * 0.6s) linear infinite; }
-  @keyframes rise { 0% { transform: translateY(0); opacity: 0; } 8% { opacity: 0.9; } 85% { opacity: 0.9; } 100% { transform: translateY(var(--d)); opacity: 0; } }
-
-  .slab { cursor: pointer; }
-  .slab .top { fill: var(--card); stroke: var(--rule-strong); stroke-width: 1.4; transition: fill 0.35s, stroke 0.35s; }
-  .slab .side.l { fill: color-mix(in srgb, var(--card) 86%, var(--ink)); stroke: var(--rule-strong); stroke-width: 1; }
-  .slab .side.r { fill: color-mix(in srgb, var(--card) 74%, var(--ink)); stroke: var(--rule-strong); stroke-width: 1; }
-  .slab .die { fill: none; stroke: var(--rule-strong); stroke-width: 1.2; stroke-dasharray: 5 6; transition: stroke 0.35s; }
-  .slab .etch { font: 600 15px var(--mono); letter-spacing: 0.22em; fill: var(--muted); transition: fill 0.35s; }
-  .slab .lead { stroke: var(--rule-strong); stroke-width: 1.2; }
-  .slab .num { font: 500 12px var(--mono); letter-spacing: 0.12em; fill: var(--muted); }
-  .slab .nm { font: 400 26px var(--serif); fill: var(--soft); letter-spacing: -0.01em; transition: fill 0.35s; }
-  .slab .hit { fill: transparent; }
-  .slab .ripple { fill: none; stroke: var(--accent); stroke-width: 2; opacity: 0; transform-box: fill-box; transform-origin: center; }
-  .slab:hover .top { stroke: var(--ink); }
-  .slab.on .top { fill: color-mix(in srgb, var(--accent) 12%, var(--card)); stroke: var(--accent); stroke-width: 2; }
-  .slab.on .side.l { fill: color-mix(in srgb, var(--accent) 22%, color-mix(in srgb, var(--card) 86%, var(--ink))); }
-  .slab.on .side.r { fill: color-mix(in srgb, var(--accent) 22%, color-mix(in srgb, var(--card) 74%, var(--ink))); }
-  .slab.on .die { stroke: var(--accent); animation: march 1.2s linear infinite; }
-  .slab.on .etch { fill: var(--accent); }
-  .slab.on .nm { fill: var(--ink); }
-  .slab.on .lead { stroke: var(--accent); }
-  .slab.hit-now .ripple { animation: ripple 0.9s var(--ease-out); }
-  @keyframes march { to { stroke-dashoffset: -22; } }
-  @keyframes ripple { 0% { opacity: 0.9; transform: scale(0.3, 0.15); } 100% { opacity: 0; transform: scale(5, 2.5); } }
-  /* before the rig comes apart, the slabs sit close together; JS spreads them once it is in view */
-  :global(.js-motion) .slab { transform: translateY(var(--cy)); }
-
-  .rig-panel h3 { margin: 12px 0 22px; max-width: 18ch; }
-  .layers { list-style: none; border-top: 1px solid var(--rule); }
-  .layers li { border-bottom: 1px solid var(--rule); }
-  .layers button { width: 100%; display: flex; align-items: baseline; gap: 14px; padding: 15px 4px; text-align: left; }
-  .layers .n { font: 500 11.5px var(--mono); letter-spacing: 0.12em; color: var(--muted); }
-  .layers b { font: 400 1.35rem/1.1 var(--serif); color: var(--soft); transition: color 0.25s; }
-  .layers button:hover b { color: var(--ink); }
-  .layers button[aria-selected='true'] .n { color: var(--accent); }
-  .layers button[aria-selected='true'] b { color: var(--ink); }
-  .pane { padding: 0 4px 18px 38px; }
-  .pane p { color: var(--soft); font-size: 15.5px; margin-bottom: 12px; }
-  .pane:not([hidden]) { animation: pane-in 0.4s var(--ease-out); }
-  @keyframes pane-in { from { opacity: 0; transform: translateY(-6px); } }
-  .chips { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; }
-  .chips li, .chip { padding: 5px 11px; border-radius: 999px; border: 1px solid var(--rule-strong); background: var(--card); font: 500 12.5px var(--mono); color: var(--soft); }
-
-  /* ---------- 02 the shelf ---------- */
-  .tally { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--ink); margin-bottom: 34px; }
-  .tally div { display: flex; flex-direction: column-reverse; padding: 16px 16px 0 0; }
-  .tally div + div { padding-left: 16px; border-left: 1px solid var(--rule); }
-  .tally dd { font: 400 clamp(2rem, 3.6vw, 2.8rem)/1 var(--serif); }
-  .tally dt { margin-top: 6px; font-size: 13.5px; color: var(--muted); }
-
-  .ruler { margin: 0 0 40px; }
-  /* tall enough for the biggest stack of models on one quant, plus the tick labels */
-  .track { position: relative; height: calc(56px + var(--rows) * 15px); margin: 0 14px; }
-  .track .base { position: absolute; left: 0; right: 0; bottom: 34px; height: 2px; background: linear-gradient(to right, var(--rule-strong), var(--ink)); }
-  .dot { position: absolute; left: calc(var(--x) * 1%); bottom: calc(44px + var(--k) * 15px); width: 11px; height: 11px; margin-left: -5.5px; border-radius: 3px; background: var(--rule-strong); transform: rotate(45deg); transition: background 0.2s, scale 0.2s; }
-  .dot.v-pass { background: var(--ok); }
-  .dot.v-active { background: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent); }
-  .dot.v-fail { background: transparent; box-shadow: inset 0 0 0 2px var(--accent); }
-  .dot.v-rejected { background: var(--warn); }
-  .dot.v-bench { background: transparent; box-shadow: inset 0 0 0 2px var(--muted); }
-  .dot:hover, .dot.hl { scale: 1.6; background: var(--ink); }
-  /* the dots drop onto the ruler one by one the first time it scrolls in */
-  :global(.js-motion) .ruler:not(.lit) .dot { scale: 0; opacity: 0; }
-  :global(.js-motion) .ruler.lit .dot { transition: scale 0.5s calc(var(--i) * 40ms) cubic-bezier(0.3, 1.6, 0.5, 1), opacity 0.3s calc(var(--i) * 40ms), background 0.2s; }
-  .tick { position: absolute; left: calc(var(--x) * 1%); bottom: 0; translate: -50% 0; display: flex; flex-direction: column; align-items: center; font: 500 10.5px var(--mono); color: var(--muted); white-space: nowrap; }
-  .tick::before { content: ''; width: 1px; height: 8px; margin-bottom: 4px; background: var(--rule-strong); translate: 0 -2px; }
-  .tick b { font-weight: 600; color: var(--soft); }
-  .ruler figcaption { margin-top: 14px; color: var(--soft); font-size: 15px; }
-  .ruler figcaption .label { margin-right: 10px; color: var(--accent); }
-
-  .filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
-  .filters button { display: inline-flex; align-items: center; gap: 8px; padding: 8px 10px 8px 16px; border-radius: 999px; border: 1px solid var(--rule-strong); font-size: 14px; color: var(--soft); transition: background 0.2s, color 0.2s, border-color 0.2s; }
-  .filters .c { min-width: 22px; padding: 1px 6px; border-radius: 999px; background: var(--paper-2); font: 500 11px/1.6 var(--mono); color: var(--muted); text-align: center; }
-  .filters button:hover { border-color: var(--ink); color: var(--ink); }
-  .filters button[aria-pressed='true'] { background: var(--ink); border-color: var(--ink); color: var(--paper); }
-  .filters button[aria-pressed='true'] .c { background: color-mix(in srgb, var(--paper) 18%, transparent); color: var(--paper); }
-  .aside { font-size: 14px; color: var(--muted); margin-bottom: 26px; }
-  .aside b { color: var(--soft); font-weight: 600; }
-
-  /* each model is a cartridge: a cut corner, contact pins along the bottom */
-  .carts { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(236px, 1fr)); gap: 16px; }
-  .cart { --cut: 22px; position: relative; display: flex; flex-direction: column; gap: 6px; padding: 16px 18px 30px; background: var(--card);
-    clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, 0 100%);
-    box-shadow: inset 0 0 0 1px var(--rule); transition: box-shadow 0.25s, translate 0.25s var(--ease-out); }
-  .cart::before { content: ''; position: absolute; top: 0; right: 0; width: calc(var(--cut) * 1.414); height: 1px; background: var(--rule); transform-origin: 100% 0; rotate: -45deg; translate: 0 0; }
-  .cart:hover, .cart.hl { box-shadow: inset 0 0 0 1px var(--ink); translate: 0 -3px; }
-  .cart.hide { display: none; }
-  .cart-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 22px; padding-right: 14px; }
-  .fam { font-size: 10.5px; }
-  .verdict { font: 600 10.5px var(--mono); letter-spacing: 0.1em; text-transform: uppercase; padding: 3px 8px; border-radius: 4px; border: 1px solid currentColor; }
-  .verdict small { font-weight: 500; letter-spacing: 0.04em; text-transform: none; }
-  .v-pass .verdict { color: var(--ok); }
-  .v-active .verdict { color: var(--on-accent); background: var(--accent); border-color: var(--accent); }
-  .v-fail .verdict { color: var(--accent); }
-  .v-rejected .verdict { color: var(--warn); }
-  .v-bench .verdict { color: var(--muted); }
-  .v-active .verdict::before { content: ''; display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%; background: currentColor; animation: blinkv 1.4s steps(1) infinite; translate: 0 -1px; }
-  @keyframes blinkv { 50% { opacity: 0.2; } }
-  .cart h4 { font: 400 1.45rem/1.1 var(--serif); letter-spacing: -0.01em; margin-top: 4px; }
-  .file { font: 400 11px/1.4 var(--mono); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .q { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; margin-top: 8px; }
-  .qt { font: 600 11.5px var(--mono); color: var(--ink); }
-  .meter { position: relative; height: 8px; border-radius: 2px; background: repeating-linear-gradient(to right, var(--paper-2) 0 calc(100% / 8.5 - 2px), transparent calc(100% / 8.5 - 2px) calc(100% / 8.5)); overflow: hidden; }
-  .meter i { position: absolute; inset: 0 auto 0 0; width: calc(var(--b) * 100%); background: repeating-linear-gradient(to right, var(--ink) 0 calc(100% / (var(--b) * 8.5) - 2px), transparent calc(100% / (var(--b) * 8.5) - 2px) calc(100% / (var(--b) * 8.5))); }
-  :global(.js-motion) .carts:not(.lit) .meter i { width: 0; }
-  .meter i { transition: width 1.1s var(--ease-out); }
-  .sz { font: 500 11px var(--mono); color: var(--muted); }
-  .modes { list-style: none; display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
-  .modes li { padding: 2px 8px; border-radius: 999px; background: var(--paper-2); font: 500 11px var(--mono); color: var(--soft); }
-  .modes .freed { background: color-mix(in srgb, var(--accent) 14%, var(--paper-2)); color: var(--accent-ink); }
-  .pins { position: absolute; left: 18px; right: 18px; bottom: 9px; height: 10px; background: repeating-linear-gradient(to right, var(--rule-strong) 0 7px, transparent 7px 12px); opacity: 0.55; -webkit-mask-image: linear-gradient(to bottom, #000, #0008); mask-image: linear-gradient(to bottom, #000, #0008); }
-  .cart.v-active .pins, .cart.v-pass .pins { background: repeating-linear-gradient(to right, var(--pin) 0 7px, transparent 7px 12px); opacity: 0.8; }
-  .cart.v-active { --pin: var(--accent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 55%, var(--rule)); }
-  .cart.v-pass { --pin: var(--ok); }
-
-  /* ---------- 02 the test log ---------- */
-  .matrix-wrap { border: 1px solid var(--rule); border-radius: 14px; background: var(--card); overflow: hidden; }
-  .matrix { width: 100%; border-collapse: collapse; table-layout: fixed; }
-  .matrix th, .matrix td { padding: 14px 16px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--rule); }
-  .matrix thead th { font: 500 11px/1.3 var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); background: var(--paper-2); }
-  .matrix thead th:first-child { width: 24%; }
-  .matrix thead th:last-child { width: 17%; }
-  .matrix tbody th { font-weight: 400; }
-  .matrix tbody th b { display: block; font: 400 1.18rem/1.15 var(--serif); }
-  .matrix tbody th small { font: 500 11px var(--mono); color: var(--muted); }
-  .matrix tbody tr:last-child > * { border-bottom: 0; }
-  .matrix td { font-size: 13.5px; line-height: 1.4; color: var(--soft); }
-  .mk { display: inline-grid; place-items: center; width: 20px; height: 20px; margin: 0 8px 6px 0; border-radius: 50%; vertical-align: middle; }
-  .ok .mk { background: color-mix(in srgb, var(--ok) 18%, transparent); color: var(--ok); }
-  .no .mk { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
-  .ok .mk::after { content: '✓'; font: 700 12px/1 var(--sans); }
-  .no .mk::after { content: '✕'; font: 700 11px/1 var(--sans); }
-  .why { display: block; }
-  .na::before { content: ''; display: block; width: 14px; height: 1px; margin-top: 10px; background: var(--rule-strong); }
-  .badge { display: inline-block; padding: 4px 9px; border-radius: 5px; font: 600 11px/1.35 var(--mono); letter-spacing: 0.04em; border: 1px solid currentColor; }
-  .v-active .badge { color: var(--on-accent); background: var(--accent); border-color: var(--accent); }
-  .v-pass .badge { color: var(--ok); }
-  .v-fail .badge { color: var(--accent); }
-  .v-rejected .badge { color: var(--warn); }
-  .v-bench .badge { color: var(--muted); }
-  .summary { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; padding: 14px 16px; background: var(--paper-2); border-top: 1px solid var(--rule); font-size: 14px; color: var(--soft); }
-  .summary b { font: 400 1.35rem/1 var(--serif); margin-right: 4px; }
-  .s-ok b { color: var(--ok); }
-  .s-no b { color: var(--accent); }
-  .s-rej b { color: var(--warn); }
-
-  /* the suite runs once: row by row, each check spins, then lands on its verdict */
-  :global(.js-motion) .matrix:not(.lit) :is(.mk, .why, .badge) { opacity: 0; }
-  :global(.js-motion) .matrix:not(.lit) .mk { scale: 0.3; }
-  :global(.js-motion) .matrix-wrap:not(.lit) .summary { opacity: 0; translate: 0 8px; }
-  :global(.js-motion) .matrix.lit :is(.ok, .no) { position: relative; }
-  :global(.js-motion) .matrix.lit :is(.ok, .no)::before { content: ''; position: absolute; left: 16px; top: 14px; width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--rule-strong); border-top-color: var(--accent); animation: spin 0.6s linear infinite, gone 0s calc(var(--r) * 240ms + 520ms) forwards; }
-  :global(.js-motion) .matrix.lit .mk { transition: scale 0.4s calc(var(--r) * 240ms + 520ms) cubic-bezier(0.3, 1.6, 0.5, 1), opacity 0.2s calc(var(--r) * 240ms + 520ms); }
-  :global(.js-motion) .matrix.lit .why { transition: opacity 0.5s calc(var(--r) * 240ms + 600ms); }
-  :global(.js-motion) .matrix.lit .badge { transition: opacity 0.4s calc(var(--r) * 240ms + 700ms); }
-  :global(.js-motion) .matrix.lit tbody tr > * { animation: scan 0.7s calc(var(--r) * 240ms) var(--ease-out) backwards; }
-  :global(.js-motion) .matrix-wrap.lit .summary { transition: opacity 0.6s 3.1s, translate 0.6s 3.1s var(--ease-out); }
-  @keyframes spin { to { rotate: 1turn; } }
-  @keyframes gone { to { opacity: 0; visibility: hidden; } }
-  @keyframes scan { from { background: color-mix(in srgb, var(--accent) 9%, transparent); } }
-
-  .findings { list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-top: 22px; }
-  .findings li { padding: 22px 22px 20px; border-top: 2px solid var(--ink); }
-  .findings h4 { font: 400 1.4rem/1.15 var(--serif); margin: 10px 0 8px; }
-  .findings p { color: var(--soft); font-size: 15px; }
-
-  /* ---------- 03 harnesses ---------- */
-  .spectrum { position: relative; padding: 70px 0 0; }
-  .axis { position: relative; height: 40px; }
-  .axis .line { position: absolute; left: 0; right: 0; top: 0; height: 3px; border-radius: 3px; background: linear-gradient(to right, var(--rule-strong), var(--accent)); transform-origin: 0 50%; }
-  :global(.js-motion) .spectrum:not(.lit) .axis .line { transform: scaleX(0); }
-  .axis .line { transition: transform 1.2s var(--ease-out); }
-  .axis .end { position: absolute; top: 14px; font: 500 11.5px var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
-  .axis .end.r { right: 0; }
-  .pin { position: absolute; top: 0; width: min(420px, 46%); margin: 0; }
-  .pin.minimal { left: 0; }
-  .pin.complete { right: 0; text-align: right; }
-  .pin .mark { position: absolute; top: 59px; width: 16px; height: 16px; border-radius: 50%; background: var(--paper); border: 3px solid var(--ink); }
-  .pin.minimal .mark { left: 4%; }
-  .pin.complete .mark { right: 4%; border-color: var(--accent); }
-  .pin figcaption { position: relative; top: 120px; }
-  .pin b { display: block; font: 400 1.6rem/1.1 var(--serif); margin-bottom: 8px; }
-  .pin blockquote { color: var(--soft); font: 400 1.12rem/1.45 var(--serif); font-style: italic; }
-  .pin blockquote::before { content: '“'; }
-  .pin blockquote::after { content: '”'; }
-  :global(.js-motion) .spectrum:not(.lit) .pin .mark { translate: 0 -46px; opacity: 0; }
-  :global(.js-motion) .spectrum:not(.lit) .pin figcaption { opacity: 0; translate: 0 10px; }
-  .pin .mark { transition: translate 0.7s 0.9s cubic-bezier(0.3, 1.6, 0.5, 1), opacity 0.3s 0.9s; }
-  .pin figcaption { transition: opacity 0.6s 1.2s, translate 0.6s 1.2s var(--ease-out); }
-  .groups { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 220px; }
-  .grp { padding: 22px 24px; border: 1px solid var(--rule); border-radius: 14px; background: var(--card); }
-  .grp ul { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
-  .grp li { display: inline-flex; align-items: center; gap: 8px; padding: 7px 13px; border-radius: 999px; border: 1px solid var(--rule-strong); font: 500 13px var(--mono); color: var(--soft); }
-  .grp li.pick { border-color: var(--accent); color: var(--ink); background: color-mix(in srgb, var(--accent) 9%, transparent); }
-  .star { font: 600 9.5px var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--on-accent); background: var(--accent); padding: 2px 6px; border-radius: 4px; }
-  .grp .why { margin-top: 14px; color: var(--soft); font: italic 400 1.05rem/1.4 var(--serif); }
-
-  /* ---------- 04 flows ---------- */
-  .flow-list { list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
-  .flow { position: relative; padding: 26px 22px 22px; background: var(--card); border: 1px solid var(--rule); border-radius: 14px; }
-  .flow .tag { position: absolute; top: 12px; right: 16px; font-size: 10px; color: var(--accent); }
-  .fnote { padding-left: 12px; border-left: 2px solid var(--rule-strong); font-size: 14px !important; color: var(--muted) !important; }
-  .flow h4 { font: 400 1.6rem/1.1 var(--serif); margin: 26px 0 10px; }
-  .flow p { color: var(--soft); font-size: 15.5px; margin-bottom: 14px; }
-  .chain { position: relative; display: flex; justify-content: space-between; gap: 4px; padding: 18px 0 6px; }
-  .wire { position: absolute; left: 6%; right: 6%; top: 32px; height: 2px; background: repeating-linear-gradient(to right, var(--rule-strong) 0 5px, transparent 5px 9px); }
-  .bit { position: absolute; top: -4px; left: 0; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 10px var(--accent); opacity: 0; }
-  .flows.run .bit { animation: travel 5s linear infinite; }
-  @keyframes travel { 0% { left: 0; opacity: 0; } 4% { opacity: 1; } 80% { left: 100%; opacity: 1; } 86%, 100% { left: 100%; opacity: 0; } }
-  .node { position: relative; z-index: 1; flex: 1 1 0; min-width: 0; padding: 6px 2px; border-radius: 8px; background: var(--paper-2); border: 1px solid var(--rule-strong); font: 500 10px/1.25 var(--mono); color: var(--soft); text-align: center; }
-  .node.me { border-color: var(--accent); color: var(--accent-ink); background: color-mix(in srgb, var(--accent) 10%, var(--paper-2)); }
-  .flows.run .node { animation: lightup 5s calc(var(--k) * 4s / (var(--n) - 1)) linear infinite; }
-  @keyframes lightup { 0% { border-color: var(--ink); color: var(--ink); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); } 12%, 100% { box-shadow: 0 0 0 0 transparent; } }
-
-  /* ---------- small screens ---------- */
-  @media (max-width: 1180px) {
-    .flow-list { grid-template-columns: 1fr; max-width: 620px; }
-  }
-  @media (max-width: 900px) {
-    .rig { grid-template-columns: 1fr; }
-    .rig-art { max-width: 520px; width: 100%; margin: 0 auto; }
-    .sub-head { grid-template-columns: 1fr; gap: 12px; }
-    .findings { grid-template-columns: 1fr; gap: 6px; }
-  }
-  /* the test log becomes one card per model: name and verdict on top, then only the checks it ran */
-  @media (max-width: 980px) {
-    .matrix, .matrix tbody, .matrix tr, .matrix th, .matrix td { display: block; }
-    .matrix thead { display: none; }
-    .matrix tr { position: relative; display: flex; flex-direction: column; align-items: flex-start; padding: 14px 16px; border-bottom: 1px solid var(--rule); }
-    .matrix tbody th { order: -2; }
-    .matrix td.ok, .matrix td.no { align-self: stretch; }
-    .matrix tbody tr:last-child { border-bottom: 0; }
-    .matrix th, .matrix td { padding: 0; border: 0; }
-    .matrix tbody th { padding-right: 0; }
-    .matrix td.na { display: none; }
-    .matrix td.ok, .matrix td.no { position: relative; display: flex; flex-wrap: wrap; align-items: center; margin-top: 12px; }
-    .matrix td.ok::after, .matrix td.no::after { content: attr(data-label); order: 1; font: 500 10.5px var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
-    .mk { order: 0; margin: 0 8px 0 0; }
-    .why { order: 2; flex-basis: 100%; margin-top: 4px; }
-    .matrix td.out { order: -1; margin-top: 8px; }
-    :global(.js-motion) .matrix.lit :is(.ok, .no)::before { left: 0; top: 0; }
-  }
-  @media (max-width: 700px) {
-    .tally { grid-template-columns: 1fr 1fr; }
-    .tally div:nth-child(3) { padding-left: 0; border-left: 0; }
-    .tally div:nth-child(n + 3) { border-top: 1px solid var(--rule); margin-top: 12px; }
-    .tick:nth-child(odd of .tick) small { display: none; }
-    .track { margin: 0 22px; }
-    .tick b { font-size: 9.5px; }
-    .spectrum { padding-top: 30px; }
-    .axis .end { max-width: 46%; font-size: 9.5px; letter-spacing: 0.06em; line-height: 1.35; }
-    .axis .end.r { text-align: right; }
-    .pin { position: relative; width: auto; text-align: left !important; }
-    .pin .mark { display: none; }
-    .pin figcaption { top: 0; margin-top: 26px; padding-left: 16px; border-left: 2px solid var(--rule-strong); }
-    .pin.complete figcaption { border-left-color: var(--accent); }
-    .groups { grid-template-columns: 1fr; margin-top: 34px; }
-    .node { font-size: 9.5px; padding: 6px 3px; }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .rig.run .tok, .flows.run .bit, .flows.run .node, .slab.on .die, .v-active .verdict::before { animation: none; }
+  @media (max-width: 800px) {
+    .drivers { grid-template-columns: 1fr; }
+    .drivers li, .drivers li + li { padding: 18px 0; border-left: 0; }
+    .drivers li + li { border-top: 1px solid var(--rule); }
   }
 </style>
 
 <script>
-  import { animate, stagger } from 'animejs';
-  import { reduced, countOnView, initReveals } from '../scripts/motion';
-
-  const sec = document.getElementById('ai')!;
-
-  // ---------- rig ----------
-  const rig = sec.querySelector<HTMLElement>('.rig')!;
-  const slabs = [...rig.querySelectorAll<SVGGElement>('.slab')].sort((a, b) => +a.dataset.i! - +b.dataset.i!);
-  const tabs = [...rig.querySelectorAll<HTMLButtonElement>('.layers button')];
-  const panes = [...rig.querySelectorAll<HTMLElement>('.pane')];
-  const pulse = rig.querySelector<SVGCircleElement>('.pulse')!;
-  let cur = 0, auto = true, timer = 0, seen = false;
-
-  function setLayer(i: number) {
-    cur = i;
-    slabs.forEach((s, k) => s.classList.toggle('on', k === i));
-    tabs.forEach((t, k) => t.setAttribute('aria-selected', String(k === i)));
-    panes.forEach((p, k) => (p.hidden = k !== i));
-    if (reduced) return;
-    // the request drops down the spine to the layer, then that slab ripples
-    const target = +slabs[i].dataset.y! + 80;
-    animate(pulse, {
-      cy: [-20, target], opacity: [{ to: 1, duration: 120 }, { to: 1, duration: 420 }, { to: 0, duration: 160 }],
-      duration: 700, ease: 'inQuad',
-      onComplete: () => { slabs[i].classList.remove('hit-now'); void slabs[i].getBBox(); slabs[i].classList.add('hit-now'); },
-    });
-  }
-  const pick = (i: number) => { auto = false; clearInterval(timer); setLayer(i); };
-  tabs.forEach((t, i) => t.addEventListener('click', () => pick(i)));
-  slabs.forEach((s, i) => s.addEventListener('click', () => pick(i)));
-  // arrow keys move between the tabs, the usual tablist pattern
-  rig.querySelector('.layers')!.addEventListener('keydown', (e) => {
-    const k = (e as KeyboardEvent).key;
-    if (k !== 'ArrowDown' && k !== 'ArrowUp') return;
-    e.preventDefault();
-    const n = (cur + (k === 'ArrowDown' ? 1 : -1) + tabs.length) % tabs.length;
-    pick(n); tabs[n].focus();
-  });
-
-  function explode() {
-    if (reduced) { slabs.forEach((s) => (s.style.transform = `translateY(${s.dataset.y}px)`)); return; }
-    animate(slabs, {
-      translateY: (el: Element) => [+(el as SVGGElement).dataset.cy!, +(el as SVGGElement).dataset.y!],
-      duration: 1300, delay: stagger(90, { from: 'last' }), ease: 'outExpo',
-      onComplete: () => setLayer(cur),
-    });
-  }
-  const io = new IntersectionObserver((es) => {
-    es.forEach((e) => {
-      rig.classList.toggle('run', e.isIntersecting && !reduced);
-      if (e.isIntersecting && !seen) { seen = true; explode(); }
-      clearInterval(timer);
-      // walk the layers on its own while it is on screen, until someone picks one
-      if (e.isIntersecting && auto && !reduced) timer = window.setInterval(() => auto && setLayer((cur + 1) % slabs.length), 3400);
-    });
-  }, { threshold: 0.35 });
-  io.observe(rig);
-
-  // ---------- shelf ----------
-  const carts = sec.querySelector<HTMLElement>('.carts')!;
-  const items = [...carts.querySelectorAll<HTMLElement>('.cart')];
-  const fbtns = [...sec.querySelectorAll<HTMLButtonElement>('.filters button')];
-  fbtns.forEach((b) => b.addEventListener('click', () => {
-    const f = b.dataset.filter!;
-    fbtns.forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
-    const show = items.filter((c) => f === 'all' || (f === 'freed' ? c.hasAttribute('data-freed') : f === 'tagged' ? c.hasAttribute('data-tagged') : c.dataset.modes!.split(' ').includes(f)));
-    items.forEach((c) => c.classList.toggle('hide', !show.includes(c)));
-    if (!reduced) animate(show, { opacity: [0, 1], y: [12, 0], duration: 450, delay: stagger(30), ease: 'outQuart' });
-  }));
-  // pointing at a dot on the ruler lights its cartridge, and the other way round
-  sec.querySelectorAll<HTMLElement>('.dot').forEach((d) => {
-    const c = document.getElementById(`m-${d.dataset.for}`);
-    if (!c) return;
-    const on = (v: boolean) => { d.classList.toggle('hl', v); c.classList.toggle('hl', v); };
-    d.addEventListener('mouseenter', () => on(true)); d.addEventListener('mouseleave', () => on(false));
-    c.addEventListener('mouseenter', () => d.classList.add('hl')); c.addEventListener('mouseleave', () => d.classList.remove('hl'));
-  });
-  const lightOnce = (el: Element, cls = 'lit', threshold = 0.2) => {
-    const o = new IntersectionObserver(([e]) => { if (e.isIntersecting) { el.classList.add(cls); o.disconnect(); } }, { threshold });
-    o.observe(el);
-  };
-  // the test log runs once, when a quarter of it is on screen
-  const mwrap = sec.querySelector<HTMLElement>('.matrix-wrap')!;
-  const mo = new IntersectionObserver(([e]) => {
-    if (!e.isIntersecting) return;
-    mo.disconnect();
-    mwrap.classList.add('lit');
-    mwrap.querySelector('.matrix')!.classList.add('lit');
-  }, { threshold: 0.25 });
-  mo.observe(mwrap);
-  lightOnce(carts, 'lit', 0.1);
-  lightOnce(sec.querySelector('.ruler')!, 'lit', 0.3);
-  initReveals(sec);
-  countOnView(sec);
-
-  // ---------- harness spectrum and flows ----------
-  lightOnce(sec.querySelector('.spectrum')!, 'lit', 0.4);
-  const flows = sec.querySelector<HTMLElement>('.flows')!;
-  new IntersectionObserver(([e]) => flows.classList.toggle('run', e.isIntersecting && !reduced), { threshold: 0.2 }).observe(flows);
+  import { initReveals } from '../scripts/motion';
+  // the rig has no reveal elements of its own, so the whole section can be revealed in one go
+  const root = document.getElementById('ai');
+  if (root) initReveals(root);
 </script>

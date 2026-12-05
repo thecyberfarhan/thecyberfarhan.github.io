@@ -287,7 +287,7 @@ function currentSection() {
   const page = pageKind();
   if (page !== 'home') return page;
   const id = sec?.id ?? 'top';
-  return ({ top: 'top', engage: 'engage', about: 'about', record: 'record', projects: 'projects', 'lab-invite': 'lab', toolkit: 'toolkit', ai: 'ai', journey: 'journey', contact: 'contact' } as Record<string, string>)[id] ?? 'default';
+  return ({ top: 'top', engage: 'engage', about: 'about', record: 'record', projects: 'projects', 'lab-invite': 'lab', toolkit: 'toolkit', ai: 'ai', 'ai-hub': 'ai', journey: 'journey', contact: 'contact' } as Record<string, string>)[id] ?? 'default';
 }
 function armLinger() {
   lingerT.forEach(clearTimeout);

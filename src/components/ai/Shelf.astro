@@ -1,0 +1,241 @@
+---
+// The shelf: every model on the drive. A chart of estimated size against quant, with the 16 GB the
+// RX 6800 has drawn across it, then one detailed cartridge per model.
+import { MODELS, VERDICT_LABEL, VRAM, bpw, sizeGB, type Model } from '../../data/ai';
+import '../../styles/ai.css';
+interface Props { label?: string }
+const { label = 'The shelf' } = Astro.props;
+
+const MODE: Record<string, string> = { text: 'Text', code: 'Code', vision: 'Vision', image: 'Image' };
+const FILTERS: [string, string][] = [['all', 'All'], ['driver', 'Daily drivers'], ['code', 'Code'], ['vision', 'Vision'], ['image', 'Image'], ['freed', 'Refusals removed'], ['benched', 'Benched']];
+const has = (m: Model, f: string) =>
+  f === 'all' || (f === 'freed' ? !!m.freed : f === 'driver' || f === 'benched' ? m.verdict === f : m.modes.includes(f as Model['modes'][number]));
+const count = (f: string) => MODELS.filter((m) => has(m, f)).length;
+const id = (m: Model) => m.file.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+const gb = (m: Model) => { const s = sizeGB(m); return s < 10 ? s.toFixed(1) : String(Math.round(s)); };
+
+// chart space: bits per weight across, gigabytes up
+const XLO = 2.4, XHI = 8.8, YMAX = 20;
+const px = (b: number) => ((b - XLO) / (XHI - XLO)) * 100;
+const py = (g: number) => (g / YMAX) * 100;
+const plotted = MODELS.filter((m) => m.params > 0);
+const groups = new Map<string, number>();
+const points = plotted.map((m) => {
+  const key = `${bpw(m)}|${sizeGB(m).toFixed(1)}`;
+  const k = groups.get(key) ?? 0;
+  groups.set(key, k + 1);
+  return { m, key, k, x: px(bpw(m)), y: py(sizeGB(m)) };
+});
+// points on the same spot fan out sideways instead of hiding each other
+const spread = points.map((p) => ({ ...p, n: groups.get(p.key)! }));
+const XT: [string, number][] = [['IQ2_M', 2.7], ['IQ3_XXS', 3.06], ['Q4_K_M', 4.89], ['Q5_K_M', 5.69], ['Q6_K', 6.6], ['Q8_0', 8.5]];
+const YT = [0, 4, 8, 12, 16, 20];
+const fits = MODELS.filter((m) => m.params > 0 && sizeGB(m) <= VRAM).length;
+---
+<div class="ai-shelf" data-scout="shelf">
+  <div class="ai-sub" data-reveal>
+    <div><p class="label">{label}</p><h3>Every model on my drive.</h3></div>
+    <p>Read straight from the folder on my machine. {fits} of {plotted.length} fit in the RX 6800's {VRAM} GB on their own; the one that does not is the escalation tier, which is why it runs with experts on the CPU.</p>
+  </div>
+
+  <figure class="chart">
+    <div class="plot" aria-hidden="true">
+      <div class="over" style={`--y:${py(VRAM)}`}><span class="label">Needs CPU offload</span></div>
+      {YT.map((t) => <i class="grid" style={`--y:${py(t)}`}></i>)}
+      <div class="vram" style={`--y:${py(VRAM)}`}><span class="label">RX 6800 · {VRAM} GB VRAM</span></div>
+      {YT.map((t) => <span class="yt" style={`--y:${py(t)}`}>{t} GB</span>)}
+      {XT.map(([q, b], i) => <span class:list={['xt', { minor: i === 1 || i === 3 }]} style={`--x:${px(b)}`}><b>{q}</b>{b}</span>)}
+      {spread.map((p, i) => (
+        <button type="button" tabindex="-1" class:list={['pt', { flip: p.x > 75 }]} data-v={p.m.verdict} data-for={id(p.m)} style={`--x:${p.x};--y:${p.y};--o:${p.k - (p.n - 1) / 2};--i:${i}`}
+          data-tip={`${p.m.name} · ${p.m.quant} · ≈ ${gb(p.m)} GB · ${VERDICT_LABEL[p.m.verdict]}`}>
+          {p.m.verdict === 'driver' && <span class="tag">{p.m.name}</span>}
+        </button>
+      ))}
+      <span class="tip" hidden></span>
+    </div>
+    <figcaption>
+      <span class="key"><i data-v="driver"></i>Daily driver</span>
+      <span class="key"><i data-v="escalation"></i>Escalation</span>
+      <span class="key"><i data-v="pass"></i>Passed</span>
+      <span class="key"><i data-v="fail"></i>Failed</span>
+      <span class="key"><i data-v="rejected"></i>Rejected</span>
+      <span class="key"><i data-v="benched"></i>Benched</span>
+      <span class="note">Size is estimated from parameters × bits per weight, weights only. Inkling 2 Mini is left off: its parameter count is not in the name.</span>
+    </figcaption>
+  </figure>
+
+  <div class="filters" role="group" aria-label="Filter models">
+    {FILTERS.map(([v, l], i) => <button type="button" data-filter={v} aria-pressed={i === 0 ? 'true' : 'false'}>{l}<span class="c">{count(v)}</span></button>)}
+  </div>
+  <p class="aside"><b>Refusals removed</b> covers abliterated, heretic and uncensored builds: a security question gets an answer instead of a lecture.</p>
+
+  <ul class="carts" data-reveal="stagger">
+    {MODELS.map((m) => {
+      const size = sizeGB(m), over = size > VRAM;
+      return (
+        <li class="cart" id={`m-${id(m)}`} data-v={m.verdict} data-modes={m.modes.join(' ')} data-freed={m.freed ? '' : undefined}>
+          <div class="top"><span class="label fam">{m.family}</span><span class="vbadge">{VERDICT_LABEL[m.verdict]}</span></div>
+          <h4>{m.name}</h4>
+          <p class="file" title={`${m.file}.gguf`}>{m.file}.gguf</p>
+          <dl class="spec">
+            <div><dt>Params</dt><dd>{m.params ? `${m.params}B` : 'n/a'}{m.active && <small> · {m.active}B active</small>}</dd></div>
+            <div><dt>Quant</dt><dd>{m.quant}<small> · {bpw(m)} bpw</small></dd></div>
+            <div><dt>Size</dt><dd>{m.params ? `≈ ${gb(m)} GB` : 'n/a'}</dd></div>
+          </dl>
+          {m.params > 0 && (
+            <div class:list={['fit', { over }]} style={`--f:${Math.min(size / VRAM, 1).toFixed(3)}`}>
+              <span class="bar" aria-hidden="true"><i></i></span>
+              <span class="lbl">{over ? `Over ${VRAM} GB, needs CPU offload` : `Fits in ${VRAM} GB VRAM`}</span>
+            </div>
+          )}
+          <ul class="tags">
+            {m.modes.map((x) => <li>{MODE[x]}</li>)}
+            {m.proj && <li>mmproj {m.proj}</li>}
+            {m.active && <li>MoE</li>}
+            {m.extras?.map((x) => <li>{x}</li>)}
+            {m.freed && <li class="freed">{m.freed}</li>}
+          </ul>
+          <p class="outcome">{m.outcome}</p>
+          <span class="pins" aria-hidden="true"></span>
+        </li>
+      );
+    })}
+  </ul>
+</div>
+
+<style>
+  /* ---------- the chart ---------- */
+  .chart { margin: 0 0 40px; padding: 22px 22px 16px 22px; border: 1px solid var(--rule); border-radius: 14px; background: var(--card); }
+  .plot { position: relative; height: clamp(260px, 32vw, 380px); margin: 10px 8px 34px 52px; border-left: 1px solid var(--rule-strong); border-bottom: 1px solid var(--rule-strong); }
+  .over { position: absolute; left: 0; right: 0; top: 0; height: calc(100% - var(--y) * 1%); background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--accent) 10%, transparent) 0 6px, transparent 6px 13px); }
+  .over .label { position: absolute; right: 8px; top: 6px; font-size: 10px; color: var(--accent); }
+  .vram { position: absolute; left: 0; right: 0; bottom: calc(var(--y) * 1%); border-top: 2px dashed var(--accent); }
+  .vram .label { position: absolute; left: 8px; top: 4px; font-size: 10px; color: var(--accent-ink); }
+  .yt { position: absolute; left: -52px; bottom: calc(var(--y) * 1%); width: 44px; translate: 0 50%; text-align: right; font: 500 10.5px var(--mono); color: var(--muted); }
+  .grid { position: absolute; left: 0; right: 0; bottom: calc(var(--y) * 1%); height: 1px; background: color-mix(in srgb, var(--rule) 70%, transparent); }
+  .xt { position: absolute; bottom: -32px; left: calc(var(--x) * 1%); translate: -50% 0; display: flex; flex-direction: column; align-items: center; font: 500 10px/1.25 var(--mono); color: var(--muted); white-space: nowrap; }
+  .xt b { font-weight: 600; color: var(--soft); }
+  .pt { position: absolute; left: calc(var(--x) * 1%); bottom: calc(var(--y) * 1%); width: 13px; height: 13px; margin: 0 0 -6.5px -6.5px; translate: calc(var(--o) * 15px) 0; border-radius: 50%; background: var(--vc); border: 2px solid var(--card); transition: scale 0.2s; z-index: 1; }
+  .pt[data-v='fail'] { background: var(--card); border-color: var(--accent); }
+  .pt[data-v='benched'], .pt[data-v='compare'] { background: var(--card); border-color: var(--rule-strong); box-shadow: inset 0 0 0 2px var(--muted); }
+  .pt[data-v='driver'] { width: 17px; height: 17px; margin: 0 0 -8.5px -8.5px; box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 25%, transparent); z-index: 2; }
+  .pt:hover, .pt.hl { scale: 1.5; z-index: 3; }
+  /* near the right edge the label sits on the dot's left instead of running off the chart */
+  .pt.flip .tag { left: auto; right: 22px; }
+  .pt .tag { position: absolute; left: 22px; top: 50%; translate: 0 -50%; white-space: nowrap; font: 600 11px var(--mono); color: var(--ink); background: color-mix(in srgb, var(--card) 85%, transparent); padding: 1px 5px; border-radius: 4px; pointer-events: none; }
+  .tip { position: absolute; z-index: 5; translate: -50% calc(-100% - 14px); padding: 7px 10px; border-radius: 8px; background: var(--ink); color: var(--paper); font: 500 12px/1.3 var(--mono); white-space: nowrap; pointer-events: none; }
+  figcaption { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding-top: 6px; font-size: 13px; color: var(--soft); }
+  .key { display: inline-flex; align-items: center; gap: 6px; }
+  .key i { width: 10px; height: 10px; border-radius: 50%; background: var(--vc); }
+  .key i[data-v='fail'] { background: transparent; box-shadow: inset 0 0 0 2px var(--accent); }
+  .key i[data-v='benched'] { background: transparent; box-shadow: inset 0 0 0 2px var(--muted); }
+  .note { flex-basis: 100%; font-size: 12.5px; color: var(--muted); }
+  /* the points drop in one by one the first time the chart scrolls in */
+  :global(.js-motion) .chart:not(.lit) .pt { scale: 0; opacity: 0; }
+  :global(.js-motion) .chart.lit .pt { transition: scale 0.5s calc(var(--i) * 35ms) cubic-bezier(0.3, 1.6, 0.5, 1), opacity 0.3s calc(var(--i) * 35ms); }
+  :global(.js-motion) .chart:not(.lit) .vram { transform: scaleX(0); transform-origin: 0 50%; }
+  :global(.js-motion) .chart.lit .vram { transition: transform 1s 0.2s var(--ease-out); transform-origin: 0 50%; }
+
+  /* ---------- filters ---------- */
+  .filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  .filters button { display: inline-flex; align-items: center; gap: 8px; padding: 8px 10px 8px 16px; border-radius: 999px; border: 1px solid var(--rule-strong); font-size: 14px; color: var(--soft); transition: background 0.2s, color 0.2s, border-color 0.2s; }
+  .filters .c { min-width: 22px; padding: 1px 6px; border-radius: 999px; background: var(--paper-2); font: 500 11px/1.6 var(--mono); color: var(--muted); text-align: center; }
+  .filters button:hover { border-color: var(--ink); color: var(--ink); }
+  .filters button[aria-pressed='true'] { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+  .filters button[aria-pressed='true'] .c { background: color-mix(in srgb, var(--paper) 18%, transparent); color: var(--paper); }
+  .aside { font-size: 14px; color: var(--muted); margin-bottom: 26px; }
+  .aside b { color: var(--soft); font-weight: 600; }
+
+  /* ---------- cartridges: a cut corner, contact pins along the bottom ---------- */
+  .carts { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 268px), 1fr)); gap: 16px; }
+  .cart { --cut: 22px; position: relative; display: flex; flex-direction: column; gap: 6px; padding: 16px 18px 32px; background: var(--card);
+    clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, 0 100%);
+    box-shadow: inset 0 0 0 1px var(--rule); transition: box-shadow 0.25s, translate 0.25s var(--ease-out); }
+  .cart::before { content: ''; position: absolute; top: 0; right: 0; width: calc(var(--cut) * 1.414); height: 1px; background: var(--rule); transform-origin: 100% 0; rotate: -45deg; }
+  .cart[data-v='driver'] { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 60%, var(--rule)); }
+  .cart:hover, .cart.hl { box-shadow: inset 0 0 0 1px var(--ink); translate: 0 -3px; }
+  .cart.hide { display: none; }
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 22px; padding-right: 16px; }
+  .fam { font-size: 10.5px; }
+  .cart h4 { font: 400 1.45rem/1.1 var(--serif); letter-spacing: -0.01em; margin-top: 4px; }
+  .file { font: 400 11px/1.4 var(--mono); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .spec { display: grid; grid-template-columns: repeat(3, auto); justify-content: start; gap: 4px 18px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--rule); }
+  .spec div { display: flex; flex-direction: column-reverse; }
+  .spec dt { font: 500 10px var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+  .spec dd { font: 600 13px var(--mono); color: var(--ink); white-space: nowrap; }
+  .spec small { font-weight: 500; color: var(--muted); }
+  .fit { display: grid; grid-template-columns: 1fr; gap: 5px; margin-top: 8px; }
+  .fit .bar { position: relative; height: 6px; border-radius: 3px; background: var(--paper-2); overflow: hidden; }
+  .fit .bar i { position: absolute; inset: 0 auto 0 0; width: calc(var(--f) * 100%); border-radius: 3px; background: var(--ok); transition: width 1.1s var(--ease-out); }
+  .fit.over .bar i { background: repeating-linear-gradient(-45deg, var(--accent) 0 5px, color-mix(in srgb, var(--accent) 60%, var(--card)) 5px 9px); }
+  .fit .lbl { font: 500 11px var(--mono); color: var(--muted); }
+  .fit.over .lbl { color: var(--accent-ink); }
+  :global(.js-motion) .carts:not(.lit) .fit .bar i { width: 0; }
+  .tags { list-style: none; display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+  .tags li { padding: 2px 8px; border-radius: 999px; background: var(--paper-2); font: 500 11px var(--mono); color: var(--soft); }
+  .tags .freed { background: color-mix(in srgb, var(--accent) 14%, var(--paper-2)); color: var(--accent-ink); }
+  .outcome { margin-top: auto; padding: 8px 0 0 10px; border-left: 2px solid var(--vc); font-size: 13.5px; line-height: 1.4; color: var(--soft); }
+  .tags + .outcome { margin-top: 10px; }
+  .pins { position: absolute; left: 18px; right: 18px; bottom: 10px; height: 10px; opacity: 0.55; background: repeating-linear-gradient(to right, var(--rule-strong) 0 7px, transparent 7px 12px); -webkit-mask-image: linear-gradient(to bottom, #000, #0008); mask-image: linear-gradient(to bottom, #000, #0008); }
+  .cart[data-v='driver'] .pins, .cart[data-v='pass'] .pins, .cart[data-v='escalation'] .pins { opacity: 0.85; background: repeating-linear-gradient(to right, var(--vc) 0 7px, transparent 7px 12px); }
+
+  @media (max-width: 700px) {
+    .chart { padding: 16px 12px 12px; }
+    .plot { margin: 8px 4px 34px 40px; height: 260px; }
+    .yt { left: -42px; width: 36px; font-size: 9.5px; }
+    .xt.minor { display: none; }
+    .xt { font-size: 9px; }
+    /* no room for three labels: the red driver dots and the legend carry it, the cards below name them */
+    .pt .tag { display: none; }
+    .over .label { display: none; }
+  }
+</style>
+
+<script>
+  import { animate, stagger } from 'animejs';
+  import { reduced, initReveals } from '../../scripts/motion';
+
+  const root = document.querySelector<HTMLElement>('.ai-shelf');
+  if (root) {
+    const items = [...root.querySelectorAll<HTMLElement>('.cart')];
+    const btns = [...root.querySelectorAll<HTMLButtonElement>('.filters button')];
+    const match = (c: HTMLElement, f: string) =>
+      f === 'all' || (f === 'freed' ? c.hasAttribute('data-freed') : f === 'driver' || f === 'benched' ? c.dataset.v === f : c.dataset.modes!.split(' ').includes(f));
+    btns.forEach((b) => b.addEventListener('click', () => {
+      const f = b.dataset.filter!;
+      btns.forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      const show = items.filter((c) => match(c, f));
+      items.forEach((c) => c.classList.toggle('hide', !show.includes(c)));
+      if (!reduced) animate(show, { opacity: [0, 1], y: [12, 0], duration: 450, delay: stagger(30), ease: 'outQuart' });
+    }));
+
+    // a point on the chart and its cartridge light each other up; the tooltip follows the point
+    const plot = root.querySelector<HTMLElement>('.plot')!;
+    const tip = root.querySelector<HTMLElement>('.tip')!;
+    root.querySelectorAll<HTMLElement>('.pt').forEach((p) => {
+      const card = document.getElementById(`m-${p.dataset.for}`);
+      const on = () => {
+        p.classList.add('hl'); card?.classList.add('hl');
+        tip.textContent = p.dataset.tip!;
+        // measured on screen, so the sideways fan-out of overlapping points is included
+        const pr = p.getBoundingClientRect(), wr = plot.getBoundingClientRect();
+        tip.style.left = `${pr.left + pr.width / 2 - wr.left}px`;
+        tip.style.top = `${pr.top - wr.top}px`;
+        tip.hidden = false;
+      };
+      const off = () => { p.classList.remove('hl'); card?.classList.remove('hl'); tip.hidden = true; };
+      p.addEventListener('mouseenter', on); p.addEventListener('mouseleave', off);
+      p.addEventListener('focus', on); p.addEventListener('blur', off);
+      card?.addEventListener('mouseenter', () => p.classList.add('hl'));
+      card?.addEventListener('mouseleave', () => p.classList.remove('hl'));
+    });
+
+    const once = (el: Element, threshold: number) => {
+      const o = new IntersectionObserver(([e]) => { if (e.isIntersecting) { el.classList.add('lit'); o.disconnect(); } }, { threshold });
+      o.observe(el);
+    };
+    once(root.querySelector('.chart')!, 0.3);
+    once(root.querySelector('.carts')!, 0.08);
+    initReveals(root);
+  }
+</script>
