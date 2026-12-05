@@ -111,18 +111,45 @@ export const RUN_NOTES = [
   { k: 'Flag', v: '-ncmoe 18', body: 'Keeps the experts of 18 layers on the CPU, which is how a 30B mixture-of-experts fits beside a 16 GB card as the escalation tier.' },
 ];
 
-// harnesses: the open source ones on a scale from minimal to everything built in, in Farhan's order;
-// quotes are his words
-export const HARNESS_SCALE = [
-  { name: 'Pi', quote: 'Very simple and minimal. You put things on top of Pi and then get it working.' },
-  { name: 'OpenCode' },
-  { name: 'Hermes' },
-  { name: 'DeepSeek harness', quote: 'Completely built, especially the GUI app. Heavier, but I honestly love it.' },
+// harnesses, in Farhan's words with light editing. The open source four sit on a scale from minimal to
+// everything built in, in his order. Only claims that set one apart from the others go here: anything they
+// all share (active development, rolling releases) would not say anything about any of them.
+export type Harness = { name: string; group: 'Open source' | 'Industry grade'; role: string; take: string; use: string; pick?: string };
+export const HARNESSES: Harness[] = [
+  { name: 'Pi', group: 'Open source', role: 'Baseline',
+    take: 'Pi is the Arch of harnesses: a clean baseline, and you build your way up from it. Great when you want to own every piece of the setup.',
+    use: 'Short, focused chats: one task, then a fresh chat.' },
+  { name: 'OpenCode', group: 'Open source', role: 'Pi, but populated',
+    take: 'Much like Pi, with a lot more already in the box, so there is less to wire up yourself before it is useful.',
+    use: 'The way you would use ChatGPT or Claude: one task per chat, then a new one. Not for long, sprawling sessions.' },
+  { name: 'Hermes', group: 'Open source', role: 'A personal agent',
+    take: 'Hermes is built to be an agent that stays with you, closer to a buddy or a personal assistant than a tool you open for one job. A real use case, just not mine.',
+    use: 'Long-running, personal-assistant work.' },
+  { name: 'DeepSeek harness', group: 'Open source', role: 'Everything built in', pick: 'Favourite of the open source four',
+    take: 'UI first, and everything lives inside the app: plugins, skills, even IM bridges that connect to WhatsApp, with no hunting around for any of it. The others can do all of this, just not this smoothly. It comes from the same ecosystem as the Qwen models I run, and it shows. I left Windows for Arch to control everything and I stay away from Apple for the same reason, so I hate admitting it, but I love this one.',
+    use: 'Everything in one app, nothing to hunt for.' },
+  { name: 'Claude Code', group: 'Industry grade', role: 'Where I live', pick: 'My pick overall',
+    take: 'I prefer the app to the CLI, the same way I prefer DeepSeek\'s app. For a long time the app hid things the CLI showed, like context and usage percentages and MCP status. That gap closed, and now it is where most of my work happens.',
+    use: 'Most of my work, with the models below.' },
+  { name: 'Codex', group: 'Industry grade', role: 'Fine, then I switched',
+    take: 'A month or two on Codex with no real problems. Then I moved to Claude Code and the difference was obvious straight away.',
+    use: 'Not in rotation any more.' },
 ];
-export const HARNESS_GROUPS = [
-  { name: 'Open source', items: ['Pi', 'OpenCode', 'Hermes', 'DeepSeek harness'] },
-  { name: 'Industry grade', items: ['Claude Code', 'Codex'], pick: 'Claude Code', why: 'Between these two, I pick Claude Code.' },
+// the open source four on the scale, in his order from minimal to everything built in
+export const HARNESS_SCALE = HARNESSES.filter((h) => h.group === 'Open source');
+
+// the models he reaches for inside Claude Code, and why
+export const CLAUDE_MODELS = [
+  { name: 'Sonnet 5.5', role: 'First choice', why: 'It answers most of my pentesting questions, so this is where I start.' },
+  { name: 'Sonnet 5', role: 'When context matters', why: 'If a legitimate security request gets refused, Sonnet 5 is better at reading that it is legal work and helping with it.' },
+  { name: 'Opus 5.5', role: 'No security angle', why: 'The most careful with anything cyber. For work with no security side at all, it is a blessing.' },
 ];
+
+// how he prompts, with his own example moved from a website to a game so it does not read as this site
+export const PROMPTING = {
+  head: 'Prompt it once, properly',
+  body: 'Tell an AI "make me a game" and it asks who you are, then hands you something generic. You spend the next 60 or 90 rounds pulling it toward what you meant, burning tokens the whole way. Put that understanding into the first prompt and you get round 60 on round one.',
+};
 
 // workflows: one in n8n on a local model, one run by agents
 export const FLOWS = [
