@@ -13,6 +13,8 @@ export function GET() {
 - [Sample penetration test report (PDF)](${SITE.url}${SITE.report}): fictional company, written in plain language for executives and managers.
 - [Technical appendix to the sample report (PDF)](${SITE.url}${SITE.appendix}): evidence, reproduction steps and fix examples for the IT team.
 - [All writeups](${SITE.url}/writeups/): ${STATS.writeups} structured writeups from TryHackMe and Hack The Box, searchable and filterable.
+- [SHINGEKI CTF 2026, 1st place team certificate (PDF)](${SITE.url}/assets/certs/SHINGEKI_CTF_2026_1st_Place_Team.pdf): first place as a team, 2,950 of 3,550 points, Faseel Community, 12 November 2026.
+- [HackTheWeb CTF 2026 certificate (PDF)](${SITE.url}/assets/certs/HackTheWeb_CTF_2026_Farhan_Hussain.pdf): Peshawar Pentesters, 05 December 2026, credential HTW26-2CPV-2AVK, verifiable at https://www.peshawarpentesters.org/verify?id=HTW26-2CPV-2AVK
 - [AI workbench](${SITE.url}/ai/): how he runs open models locally on an AMD RX 6800 with a ROCm build of llama.cpp, the test log behind each model's verdict, every model on the drive, and the n8n and agent workflows he built.
 
 ## Recent writeups

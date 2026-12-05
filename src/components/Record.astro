@@ -1,5 +1,5 @@
 ---
-import { SITE, STATS, ledger, toneOf, fmtDate, writeups, DIFFICULTY_ORDER } from '../data/site';
+import { SITE, STATS, CERTS, ledger, toneOf, fmtDate, writeups, DIFFICULTY_ORDER } from '../data/site';
 const picks = ledger();
 const short = (s: string, max = 150) => {
   const first = s.split(/(?<=[.!?])\s/)[0];
@@ -63,6 +63,26 @@ const cutY = curveY(cut);
       </figure>
     </div>
 
+    <div class="certs-head">
+      <h3 class="label">Certificates and CTF results</h3>
+      <span class="label">Download or verify</span>
+    </div>
+    <div class="certs" data-reveal="stagger" data-scout="certs">
+      {CERTS.map((c) => (
+        <article class:list={['cert', { first: c.result === '1st place' }]}>
+          <p class="label">{c.issuer} · {c.when}</p>
+          <h4>{c.title}</h4>
+          <p class="res"><b>{c.result}</b>{c.detail && <span>{c.detail}</span>}</p>
+          <p class="ids">ID {c.ids.join(' · ')}</p>
+          <div class="acts">
+            {c.files?.map(([l, href]) => <a class="btn sm line" href={href} download>{l} <span aria-hidden="true">↓</span><span class="sr-only"> (PDF)</span></a>)}
+            {c.verify && <a class="btn sm line" href={c.verify} target="_blank" rel="noopener" data-copy={c.copyId}>Verify <span aria-hidden="true">↗</span></a>}
+          </div>
+          {c.copyId && <p class="hint" role="status" aria-live="polite" hidden></p>}
+        </article>
+      ))}
+    </div>
+
     <div class="ledger-head">
       <h3 class="label">Selected writeups</h3>
       <p class="label stampline" aria-hidden="true">Declassified as you scroll</p>
@@ -112,6 +132,18 @@ const cutY = curveY(cut);
   .legend li::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 2px; background: var(--tone); }
   .legend b { color: var(--ink); font-weight: 600; }
 
+  /* certificates: one card each, with the files to download and the issuer's own check */
+  .certs-head { display: flex; justify-content: space-between; align-items: baseline; margin: 0 0 16px; }
+  .certs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-bottom: 80px; }
+  .cert { display: flex; flex-direction: column; gap: 6px; padding: 22px; border: 1px solid var(--rule); border-radius: 14px; background: var(--card); transition: border-color 0.25s, translate 0.25s var(--ease-out); }
+  .cert:hover { border-color: var(--rule-strong); translate: 0 -2px; }
+  .cert.first { border-color: color-mix(in srgb, var(--accent) 55%, var(--rule)); background: linear-gradient(160deg, color-mix(in srgb, var(--accent) 9%, var(--card)), var(--card) 55%); }
+  .cert h4 { font: 400 1.55rem/1.1 var(--serif); margin-top: 4px; }
+  .cert .res { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; color: var(--soft); font-size: 14.5px; }
+  .cert .res b { font: 600 13px var(--mono); letter-spacing: 0.04em; color: var(--accent-ink); }
+  .cert .ids { font: 500 11.5px var(--mono); color: var(--muted); }
+  .cert .acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 12px; }
+  .cert .hint { font: 500 11.5px var(--mono); color: var(--accent-ink); }
   .ledger-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 16px; }
   .stampline { color: var(--muted); }
   .ledger { list-style: none; border-top: 1px solid var(--ink); }
@@ -138,6 +170,7 @@ const cutY = curveY(cut);
     .inst { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 24px; }
     .inst > :first-child { height: auto; }
     .mix { grid-template-columns: 1fr; }
+    .certs { grid-template-columns: 1fr; }
   }
   @media (max-width: 640px) {
     .inst { grid-template-columns: 1fr; }
@@ -153,6 +186,16 @@ const cutY = curveY(cut);
   import { initReveals, countOnView, reduced } from '../scripts/motion';
   const root = document.getElementById('record')!;
   initReveals(root);
+  // EC-Council's verify form asks for the certificate ID: copy it on the way out so it is ready to paste
+  root.querySelectorAll<HTMLAnchorElement>('.cert a[data-copy]').forEach((a) => {
+    const hint = a.closest('.cert')?.querySelector<HTMLElement>('.hint');
+    a.addEventListener('click', async () => {
+      const id = a.dataset.copy!;
+      let ok = false;
+      try { await navigator.clipboard.writeText(id); ok = true; } catch { ok = false; }
+      if (hint) { hint.hidden = false; hint.textContent = ok ? `Copied ${id}, paste it in the ID field` : `Certificate ID: ${id}`; }
+    });
+  });
   countOnView(root);
 
   const once = (el: Element, fn: () => void, threshold = 0.35) => {

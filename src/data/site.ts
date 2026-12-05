@@ -82,18 +82,33 @@ export const TOOL_PHASES = [
 export const TECHNIQUES = ['OWASP Top 10', 'SQL injection', 'XSS', 'Password spraying', 'Kerberoasting', 'AS-REP roasting', 'Pass-the-Hash', 'DCSync', 'Golden and Silver tickets', 'AMSI bypass', 'Linux privilege escalation', 'Windows privilege escalation', 'Pivoting and tunneling', 'Reverse shells', 'Lateral movement', 'Active Directory enumeration'];
 
 // the road so far: main stops on the spine, detours bulge off it and rejoin
-export type Stop = { kind: 'main' | 'detour'; when: string; title: string; body: string; tags?: string[]; link?: [string, string] };
+// links: [label, href, kind] where kind 'file' downloads a certificate and 'out' opens an issuer's page
+// certificates and CTF results, each with what can be downloaded or checked
+export interface Cert { title: string; issuer: string; when: string; result: string; detail?: string; ids: string[]; verify?: string; copyId?: string; files?: [string, string][] }
+export const CERTS: Cert[] = [
+  { title: 'CPENT', issuer: 'EC-Council', when: '2026', result: 'Certified', detail: 'Certified Penetration Testing Professional', ids: ['ECC9251076384'], verify: 'https://aspen.eccouncil.org/verify', copyId: 'ECC9251076384' },
+  { title: 'SHINGEKI CTF 2026', issuer: 'Faseel Community', when: '12 Nov 2026', result: '1st place', detail: 'As a team, 2,950 of 3,550 points', ids: ['SHC26-A01', 'SHC26-0023'],
+    files: [['Team certificate', '/assets/certs/SHINGEKI_CTF_2026_1st_Place_Team.pdf'], ['My certificate', '/assets/certs/SHINGEKI_CTF_2026_Participation_Farhan_Hussain.pdf']] },
+  { title: 'HackTheWeb CTF 2026', issuer: 'Peshawar Pentesters', when: '05 Dec 2026', result: 'Participant', detail: 'Web security challenges', ids: ['HTW26-2CPV-2AVK'], verify: 'https://www.peshawarpentesters.org/verify?id=HTW26-2CPV-2AVK',
+    files: [['Certificate', '/assets/certs/HackTheWeb_CTF_2026_Farhan_Hussain.pdf']] },
+];
+
+export type StopLink = [string, string, ('file' | 'out' | 'in')?];
+export type Stop = { kind: 'main' | 'detour'; when: string; title: string; body: string; tags?: string[]; links?: StopLink[] };
 export const JOURNEY: Stop[] = [
   { kind: 'main', when: '2023', title: 'Matric', body: 'Finished school and went straight into intermediate.' },
   { kind: 'main', when: '2023 – 2025', title: 'Intermediate, ICS', body: 'Al-Hayat College, finished with 87%. Alongside classes I kept teaching myself other skills, to see which one would stick.' },
-  { kind: 'detour', when: 'Alongside ICS · 01', title: 'Front-end web development', body: 'I could build the page. Then I learned about AI, and saw that by the time I finished a BS in Software Engineering and started looking for a job, AI would be doing most of this work.', tags: ['HTML', 'CSS', 'Bootstrap', 'JavaScript'], link: ['How I use AI now', '#ai'] },
+  { kind: 'detour', when: 'Alongside ICS · 01', title: 'Front-end web development', body: 'I could build the page. Then I learned about AI, and saw that by the time I finished a BS in Software Engineering and started looking for a job, AI would be doing most of this work.', tags: ['HTML', 'CSS', 'Bootstrap', 'JavaScript'], links: [['How I use AI now', '#ai', 'in']] },
   { kind: 'detour', when: 'Alongside ICS · 02', title: 'Graphic design', body: 'Same conclusion as front-end. By the time I was ready for the job market, AI would be doing most of it.', tags: ['Photoshop', 'Canva'] },
   { kind: 'detour', when: 'Alongside ICS · 03', title: 'Digital marketing', body: 'Google Ads for two clients abroad and Facebook Ads for local ones. I learned how campaigns run and not much I wanted to keep doing.', tags: ['Google Ads', 'Facebook Ads'] },
   { kind: 'detour', when: 'Alongside ICS · 04', title: 'Video editing', body: 'Clips and edits in DaVinci Resolve. Fun for a while, not for a career.', tags: ['DaVinci Resolve'] },
   { kind: 'main', when: '2025', title: 'Penetration testing', body: 'Near the end of intermediate I found penetration testing, and this time it stuck.' },
   { kind: 'main', when: 'Practice', title: 'Labs and public CTFs', body: 'TryHackMe, Hack The Box, PicoCTF, PortSwigger and Hacker101. Every box I finished became a written report, and the repetitive parts became Python and Bash tools.' },
   { kind: 'main', when: '2026', title: 'CPENT certified', body: 'EC-Council Certified Penetration Testing Professional.' },
-  { kind: 'main', when: 'Nov 2026', title: '1st place — SHINGEKI CTF', body: 'Took first place as a team at SHINGEKI CTF 2026 (Faseel Community), scoring 2,950 of 3,550 points.' },
+  { kind: 'main', when: 'Nov 2026', title: '1st place, SHINGEKI CTF', body: 'Took first place as a team at SHINGEKI CTF 2026 (Faseel Community), scoring 2,950 of 3,550 points.',
+    links: [['Team certificate', '/assets/certs/SHINGEKI_CTF_2026_1st_Place_Team.pdf', 'file'], ['My certificate', '/assets/certs/SHINGEKI_CTF_2026_Participation_Farhan_Hussain.pdf', 'file']] },
+  { kind: 'main', when: 'Dec 2026', title: 'HackTheWeb CTF 2026', body: 'A web security CTF run by Peshawar Pentesters, three weeks after SHINGEKI.',
+    links: [['Certificate', '/assets/certs/HackTheWeb_CTF_2026_Farhan_Hussain.pdf', 'file'], ['Verify', 'https://www.peshawarpentesters.org/verify?id=HTW26-2CPV-2AVK', 'out']] },
   { kind: 'main', when: 'Now', title: 'Open to work', body: 'One to two years of hands-on offensive security practice, ready to join a team and learn from real engagements.' },
 ];
 

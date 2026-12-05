@@ -100,6 +100,29 @@ const SUMMARY: [Verdict, string][] = [['driver', 'daily drivers'], ['escalation'
   @keyframes gone { to { opacity: 0; visibility: hidden; } }
   @keyframes scan { from { background: color-mix(in srgb, var(--accent) 9%, transparent); } }
 
+  /* hover: each row answers in its own way. A pass pops its tick, a fail shakes its cross, a daily driver
+     glows and its badge catches the light, a rejected one shakes slower, the rest just lift */
+  .matrix tbody tr > * { transition: background-color 0.3s var(--ease-out); }
+  .matrix tbody tr:hover > * { background-color: color-mix(in srgb, var(--vc) 7%, transparent); }
+  .matrix tbody tr { transition: box-shadow 0.3s var(--ease-out); }
+  .matrix tbody tr:hover th { box-shadow: inset 3px 0 0 var(--vc) !important; }
+  .matrix tbody tr:hover .ok .mk { animation: pop 0.5s cubic-bezier(0.3, 1.8, 0.5, 1); }
+  .matrix tbody tr:hover .no .mk { animation: shake 0.45s ease-in-out; }
+  .matrix tbody tr[data-v='rejected']:hover .no .mk { animation: shake 0.8s ease-in-out; }
+  .matrix tbody tr[data-v='driver']:hover .vbadge { background-image: linear-gradient(110deg, transparent 30%, rgb(255 255 255 / 0.55) 50%, transparent 70%); background-size: 250% 100%; animation: shine 0.9s var(--ease-out); }
+  .matrix tbody tr[data-v='driver']:hover > * { background-color: color-mix(in srgb, var(--accent) 10%, transparent); }
+  .matrix tbody tr:hover .why { color: var(--ink); }
+  .matrix tbody tr[data-v='escalation']:hover .vbadge, .matrix tbody tr[data-v='pass']:hover .vbadge { animation: lift 0.4s var(--ease-out) both; }
+  @keyframes pop { 0% { scale: 1; } 40% { scale: 1.45; } 100% { scale: 1; } }
+  @keyframes shake { 0%, 100% { translate: 0 0; } 20% { translate: -4px 0; } 40% { translate: 4px 0; } 60% { translate: -3px 0; } 80% { translate: 2px 0; } }
+  @keyframes shine { from { background-position: 120% 0; } to { background-position: -40% 0; } }
+  @keyframes lift { to { translate: 0 -2px; } }
+  .bench li { transition: translate 0.25s var(--ease-out), border-color 0.25s, background 0.25s; }
+  .bench li:hover { translate: 0 -3px; border-style: solid; border-color: var(--muted); background: var(--paper-2); }
+  .findings li { transition: border-color 0.3s; }
+  .findings li:hover { border-top-color: var(--accent); }
+  @media (prefers-reduced-motion: reduce) { .matrix tbody tr:hover :is(.mk, .vbadge) { animation: none !important; } }
+
   .findings { list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-top: 22px; }
   .findings li { padding: 22px 4px 0; border-top: 2px solid var(--ink); }
   .findings h4 { font: 400 1.4rem/1.15 var(--serif); margin: 10px 0 8px; }

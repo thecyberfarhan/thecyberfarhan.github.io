@@ -9,7 +9,7 @@ const { label = 'Built with it' } = Astro.props;
 <div class="ai-flows">
   <div class="ai-sub" data-reveal>
     <div><p class="label">{label}</p><h3>Workflows I built.</h3></div>
-    <p>One in n8n on a local model, two with agents. Machines do the repetitive part; where a step matters, it waits for me.</p>
+    <p>One in n8n on a local model, one run by agents. Machines do the repetitive part; where a step matters, it waits for me.</p>
   </div>
   <ul class="flow-list" data-reveal="stagger">
     {FLOWS.map((f) => (
@@ -23,7 +23,6 @@ const { label = 'Built with it' } = Astro.props;
           <h4>{f.name}</h4>
           <p>{f.what}</p>
           {f.note && <p class="fnote">{f.note}</p>}
-          {f.link && <a class="link-arrow" href={f.link} target="_blank" rel="noopener">First repo it produced ↗</a>}
         </div>
         <ul class="stack" aria-label="Runs on">{f.stack.map((s) => <li>{s}</li>)}</ul>
       </li>
@@ -32,7 +31,7 @@ const { label = 'Built with it' } = Astro.props;
 </div>
 
 <style>
-  .flow-list { list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  .flow-list { list-style: none; display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px; }
   .flow { display: flex; flex-direction: column; gap: 18px; padding: 22px; background: var(--card); border: 1px solid var(--rule); border-radius: 14px; }
   /* equal columns, equal heights: every step pill is the same size whatever its label */
   .chain { position: relative; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 6px; }
@@ -49,12 +48,11 @@ const { label = 'Built with it' } = Astro.props;
   .flow h4 { font: 400 1.6rem/1.1 var(--serif); margin: 8px 0 10px; }
   .body p:not(.label) { color: var(--soft); font-size: 15.5px; }
   .fnote { margin-top: 12px; padding-left: 12px; border-left: 2px solid var(--rule-strong); font-size: 14px !important; color: var(--muted) !important; }
-  .body .link-arrow { display: inline-block; margin-top: 12px; }
   .stack { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; padding-top: 14px; border-top: 1px solid var(--rule); }
   .stack li { padding: 3px 9px; border-radius: 999px; background: var(--paper-2); font: 500 11.5px var(--mono); color: var(--soft); }
 
   /* one card per row, content stacked top to bottom so nothing floats beside empty space */
-  @media (max-width: 1100px) {
+  @media (max-width: 860px) {
     .flow-list { grid-template-columns: 1fr; }
   }
   @media (max-width: 700px) {

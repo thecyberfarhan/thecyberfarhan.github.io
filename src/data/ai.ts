@@ -124,10 +124,9 @@ export const HARNESS_GROUPS = [
   { name: 'Industry grade', items: ['Claude Code', 'Codex'], pick: 'Claude Code', why: 'Between these two, I pick Claude Code.' },
 ];
 
-// workflows built with n8n and with agents
+// workflows: one in n8n on a local model, one run by agents
 export const FLOWS = [
   { name: 'WordPress pipeline', tag: 'n8n', what: 'An n8n workflow with dozens of nodes. It takes a topic, researches it, writes the article paragraph by paragraph on a local model, checks the draft for issues and posts it to WordPress.', steps: ['Topic', 'Research', 'Write', 'Check', 'Post'],
     note: 'The model ran in KoboldCpp: steady long-form text over an OpenAI-compatible API, no tool calls needed. n8n lived in Docker, so I wrote a proxy fix to connect the two.', stack: ['n8n', 'KoboldCpp', 'Docker', 'WordPress'] },
   { name: 'LinkedIn scheduler', tag: 'Agents', what: 'Reads my site, finds the pages I have not shared yet and lines them up in self-hosted Postiz, Tuesday to Thursday, only after I approve each one.', steps: ['Sitemap', 'New pages', 'Schedule', 'Approve', 'Queue'], human: 'Approve', stack: ['Postiz', 'Temporal', 'Docker'] },
-  { name: 'chat2project', tag: 'Agents', what: 'Turns a long AI chat where I built something into a clean, modular repo with a setup flow and a README.', steps: ['Chat', 'Brief', 'Repo', 'README', 'Publish'], stack: ['Claude', 'GitHub'], link: 'https://github.com/thecyberfarhan/mlbb-linux' },
 ];

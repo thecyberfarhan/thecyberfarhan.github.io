@@ -19,15 +19,9 @@ const XLO = 2.4, XHI = 8.8, YMAX = 20;
 const px = (b: number) => ((b - XLO) / (XHI - XLO)) * 100;
 const py = (g: number) => (g / YMAX) * 100;
 const plotted = MODELS.filter((m) => m.params > 0);
-const groups = new Map<string, number>();
-const points = plotted.map((m) => {
-  const key = `${bpw(m)}|${sizeGB(m).toFixed(1)}`;
-  const k = groups.get(key) ?? 0;
-  groups.set(key, k + 1);
-  return { m, key, k, x: px(bpw(m)), y: py(sizeGB(m)) };
-});
-// points on the same spot fan out sideways instead of hiding each other
-const spread = points.map((p) => ({ ...p, n: groups.get(p.key)! }));
+// drivers drawn last so they sit on top; the script then pushes overlapping points apart and places labels
+const points = [...plotted.filter((m) => m.verdict !== 'driver'), ...plotted.filter((m) => m.verdict === 'driver')]
+  .map((m, i) => ({ m, i, x: px(bpw(m)), y: py(sizeGB(m)) }));
 const XT: [string, number][] = [['IQ2_M', 2.7], ['IQ3_XXS', 3.06], ['Q4_K_M', 4.89], ['Q5_K_M', 5.69], ['Q6_K', 6.6], ['Q8_0', 8.5]];
 const YT = [0, 4, 8, 12, 16, 20];
 const fits = MODELS.filter((m) => m.params > 0 && sizeGB(m) <= VRAM).length;
@@ -40,18 +34,19 @@ const fits = MODELS.filter((m) => m.params > 0 && sizeGB(m) <= VRAM).length;
 
   <figure class="chart">
     <div class="plot" aria-hidden="true">
-      <div class="over" style={`--y:${py(VRAM)}`}><span class="label">Needs CPU offload</span></div>
+      <div class="offload" style={`--y:${py(VRAM)}`}><span class="label">Needs CPU offload</span></div>
       {YT.map((t) => <i class="grid" style={`--y:${py(t)}`}></i>)}
       <div class="vram" style={`--y:${py(VRAM)}`}><span class="label">RX 6800 · {VRAM} GB VRAM</span></div>
       {YT.map((t) => <span class="yt" style={`--y:${py(t)}`}>{t} GB</span>)}
       {XT.map(([q, b], i) => <span class:list={['xt', { minor: i === 1 || i === 3 }]} style={`--x:${px(b)}`}><b>{q}</b>{b}</span>)}
-      {spread.map((p, i) => (
-        <button type="button" tabindex="-1" class:list={['pt', { flip: p.x > 75 }]} data-v={p.m.verdict} data-for={id(p.m)} style={`--x:${p.x};--y:${p.y};--o:${p.k - (p.n - 1) / 2};--i:${i}`}
-          data-tip={`${p.m.name} · ${p.m.quant} · ≈ ${gb(p.m)} GB · ${VERDICT_LABEL[p.m.verdict]}`}>
-          {p.m.verdict === 'driver' && <span class="tag">{p.m.name}</span>}
-        </button>
+      <svg class="leaders"><g></g></svg>
+      <i class="xh v"></i><i class="xh h"></i>
+      {points.map((p) => (
+        <button type="button" tabindex="-1" class="pt" data-v={p.m.verdict} data-for={id(p.m)} data-x={p.x} data-y={p.y} style={`left:${p.x}%;top:${100 - p.y}%;--i:${p.i}`}
+          data-name={p.m.name} data-meta={`${p.m.quant} · ${bpw(p.m)} bpw · ≈ ${gb(p.m)} GB`} data-verdict={VERDICT_LABEL[p.m.verdict]}></button>
       ))}
-      <span class="tip" hidden></span>
+      {points.filter((p) => p.m.verdict === 'driver').map((p) => <span class="lab" data-for={id(p.m)}>{p.m.name}</span>)}
+      <div class="tip" hidden><b></b><span></span><em></em></div>
     </div>
     <figcaption>
       <span class="key"><i data-v="driver"></i>Daily driver</span>
@@ -107,23 +102,40 @@ const fits = MODELS.filter((m) => m.params > 0 && sizeGB(m) <= VRAM).length;
   /* ---------- the chart ---------- */
   .chart { margin: 0 0 40px; padding: 22px 22px 16px 22px; border: 1px solid var(--rule); border-radius: 14px; background: var(--card); }
   .plot { position: relative; height: clamp(260px, 32vw, 380px); margin: 10px 8px 34px 52px; border-left: 1px solid var(--rule-strong); border-bottom: 1px solid var(--rule-strong); }
-  .over { position: absolute; left: 0; right: 0; top: 0; height: calc(100% - var(--y) * 1%); background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--accent) 10%, transparent) 0 6px, transparent 6px 13px); }
-  .over .label { position: absolute; right: 8px; top: 6px; font-size: 10px; color: var(--accent); }
+  .offload { position: absolute; left: 0; right: 0; top: 0; height: calc(100% - var(--y) * 1%); background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--accent) 10%, transparent) 0 6px, transparent 6px 13px); }
+  .offload .label { position: absolute; right: 8px; top: 6px; font-size: 10px; color: var(--accent); }
   .vram { position: absolute; left: 0; right: 0; bottom: calc(var(--y) * 1%); border-top: 2px dashed var(--accent); }
   .vram .label { position: absolute; left: 8px; top: 4px; font-size: 10px; color: var(--accent-ink); }
   .yt { position: absolute; left: -52px; bottom: calc(var(--y) * 1%); width: 44px; translate: 0 50%; text-align: right; font: 500 10.5px var(--mono); color: var(--muted); }
   .grid { position: absolute; left: 0; right: 0; bottom: calc(var(--y) * 1%); height: 1px; background: color-mix(in srgb, var(--rule) 70%, transparent); }
   .xt { position: absolute; bottom: -32px; left: calc(var(--x) * 1%); translate: -50% 0; display: flex; flex-direction: column; align-items: center; font: 500 10px/1.25 var(--mono); color: var(--muted); white-space: nowrap; }
   .xt b { font-weight: 600; color: var(--soft); }
-  .pt { position: absolute; left: calc(var(--x) * 1%); bottom: calc(var(--y) * 1%); width: 13px; height: 13px; margin: 0 0 -6.5px -6.5px; translate: calc(var(--o) * 15px) 0; border-radius: 50%; background: var(--vc); border: 2px solid var(--card); transition: scale 0.2s; z-index: 1; }
-  .pt[data-v='fail'] { background: var(--card); border-color: var(--accent); }
-  .pt[data-v='benched'], .pt[data-v='compare'] { background: var(--card); border-color: var(--rule-strong); box-shadow: inset 0 0 0 2px var(--muted); }
-  .pt[data-v='driver'] { width: 17px; height: 17px; margin: 0 0 -8.5px -8.5px; box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 25%, transparent); z-index: 2; }
-  .pt:hover, .pt.hl { scale: 1.5; z-index: 3; }
-  /* near the right edge the label sits on the dot's left instead of running off the chart */
-  .pt.flip .tag { left: auto; right: 22px; }
-  .pt .tag { position: absolute; left: 22px; top: 50%; translate: 0 -50%; white-space: nowrap; font: 600 11px var(--mono); color: var(--ink); background: color-mix(in srgb, var(--card) 85%, transparent); padding: 1px 5px; border-radius: 4px; pointer-events: none; }
-  .tip { position: absolute; z-index: 5; translate: -50% calc(-100% - 14px); padding: 7px 10px; border-radius: 8px; background: var(--ink); color: var(--paper); font: 500 12px/1.3 var(--mono); white-space: nowrap; pointer-events: none; }
+  /* points: positioned by the script (percent until then), centred on their spot */
+  .pt { position: absolute; width: 12px; height: 12px; padding: 0; translate: -50% -50%; border-radius: 50%; background: var(--vc); border: 2px solid var(--card); z-index: 2; transition: scale 0.25s cubic-bezier(0.3, 1.6, 0.5, 1), opacity 0.3s, box-shadow 0.25s; }
+  .pt[data-v='fail'] { background: var(--card); border: 2px solid var(--accent); }
+  .pt[data-v='benched'], .pt[data-v='compare'] { background: var(--card); border: 2px solid var(--muted); }
+  .pt[data-v='escalation'] { box-shadow: 0 0 0 3px color-mix(in srgb, var(--ink) 18%, transparent); }
+  .pt[data-v='driver'] { width: 16px; height: 16px; z-index: 3; box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 28%, transparent); }
+  .pt[data-v='driver']::after { content: ''; position: absolute; inset: -7px; border-radius: 50%; border: 1px solid var(--accent); opacity: 0; animation: ring 2.6s 1.8s infinite; }
+  @keyframes ring { 0% { transform: scale(0.5); opacity: 0.9; } 80%, 100% { transform: scale(1.7); opacity: 0; } }
+  .pt:hover, .pt.hl { scale: 1.55; z-index: 6; }
+  .pt.dim { opacity: 0.15; scale: 0.7; }
+  .lab { position: absolute; z-index: 4; padding: 2px 6px; border-radius: 4px; background: color-mix(in srgb, var(--card) 88%, transparent); font: 600 11px/1.3 var(--mono); color: var(--ink); white-space: nowrap; pointer-events: none; transition: opacity 0.3s; }
+  .lab[hidden] { display: none; }
+  .leaders { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: 1; }
+  .leaders line { stroke: var(--accent); stroke-width: 1; opacity: 0.7; }
+  /* crosshair to both axes on hover, with a readout */
+  .xh { position: absolute; z-index: 1; pointer-events: none; opacity: 0; transition: opacity 0.2s; }
+  .xh.v { top: 0; bottom: 0; width: 0; border-left: 1px dashed var(--ink); }
+  .xh.h { left: 0; right: 0; height: 0; border-top: 1px dashed var(--ink); }
+  .plot.aim .xh { opacity: 0.45; }
+  .tip { position: absolute; z-index: 8; translate: -50% calc(-100% - 16px); display: grid; gap: 2px; min-width: 170px; padding: 9px 12px; border-radius: 9px; background: var(--ink); color: var(--paper); pointer-events: none; box-shadow: var(--shadow); animation: tip-in 0.18s var(--ease-out); }
+  .tip[hidden] { display: none; }
+  .tip b { font: 400 1.05rem/1.15 var(--serif); }
+  .tip span { font: 500 11px var(--mono); opacity: 0.8; }
+  .tip em { font: 600 10px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; font-style: normal; color: var(--vc); filter: brightness(1.4); }
+  .tip.below { translate: -50% 18px; }
+  @keyframes tip-in { from { opacity: 0; transform: translateY(4px); } }
   figcaption { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding-top: 6px; font-size: 13px; color: var(--soft); }
   .key { display: inline-flex; align-items: center; gap: 6px; }
   .key i { width: 10px; height: 10px; border-radius: 50%; background: var(--vc); }
@@ -131,8 +143,9 @@ const fits = MODELS.filter((m) => m.params > 0 && sizeGB(m) <= VRAM).length;
   .key i[data-v='benched'] { background: transparent; box-shadow: inset 0 0 0 2px var(--muted); }
   .note { flex-basis: 100%; font-size: 12.5px; color: var(--muted); }
   /* the points drop in one by one the first time the chart scrolls in */
-  :global(.js-motion) .chart:not(.lit) .pt { scale: 0; opacity: 0; }
-  :global(.js-motion) .chart.lit .pt { transition: scale 0.5s calc(var(--i) * 35ms) cubic-bezier(0.3, 1.6, 0.5, 1), opacity 0.3s calc(var(--i) * 35ms); }
+  :global(.js-motion) .chart:not(.lit) :is(.pt, .lab, .leaders) { opacity: 0; }
+  :global(.js-motion) .chart:not(.lit) .offload { opacity: 0; }
+  :global(.js-motion) .chart.lit .offload { transition: opacity 0.8s 0.9s; }
   :global(.js-motion) .chart:not(.lit) .vram { transform: scaleX(0); transform-origin: 0 50%; }
   :global(.js-motion) .chart.lit .vram { transition: transform 1s 0.2s var(--ease-out); transform-origin: 0 50%; }
 
@@ -185,9 +198,8 @@ const fits = MODELS.filter((m) => m.params > 0 && sizeGB(m) <= VRAM).length;
     .yt { left: -42px; width: 36px; font-size: 9.5px; }
     .xt.minor { display: none; }
     .xt { font-size: 9px; }
-    /* no room for three labels: the red driver dots and the legend carry it, the cards below name them */
-    .pt .tag { display: none; }
-    .over .label { display: none; }
+    .lab { font-size: 10px; }
+    .offload .label { display: none; }
   }
 </style>
 
@@ -206,35 +218,120 @@ const fits = MODELS.filter((m) => m.params > 0 && sizeGB(m) <= VRAM).length;
       btns.forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
       const show = items.filter((c) => match(c, f));
       items.forEach((c) => c.classList.toggle('hide', !show.includes(c)));
+      // the chart follows the filter: points whose card is hidden fade back
+      pts.forEach((pt) => pt.classList.toggle('dim', !!document.getElementById(`m-${pt.dataset.for}`)?.classList.contains('hide')));
       if (!reduced) animate(show, { opacity: [0, 1], y: [12, 0], duration: 450, delay: stagger(30), ease: 'outQuart' });
     }));
 
-    // a point on the chart and its cartridge light each other up; the tooltip follows the point
+    // ---------- the chart ----------
     const plot = root.querySelector<HTMLElement>('.plot')!;
-    const tip = root.querySelector<HTMLElement>('.tip')!;
-    root.querySelectorAll<HTMLElement>('.pt').forEach((p) => {
-      const card = document.getElementById(`m-${p.dataset.for}`);
-      const on = () => {
-        p.classList.add('hl'); card?.classList.add('hl');
-        tip.textContent = p.dataset.tip!;
-        // measured on screen, so the sideways fan-out of overlapping points is included
-        const pr = p.getBoundingClientRect(), wr = plot.getBoundingClientRect();
-        tip.style.left = `${pr.left + pr.width / 2 - wr.left}px`;
-        tip.style.top = `${pr.top - wr.top}px`;
-        tip.hidden = false;
-      };
-      const off = () => { p.classList.remove('hl'); card?.classList.remove('hl'); tip.hidden = true; };
-      p.addEventListener('mouseenter', on); p.addEventListener('mouseleave', off);
-      p.addEventListener('focus', on); p.addEventListener('blur', off);
-      card?.addEventListener('mouseenter', () => p.classList.add('hl'));
-      card?.addEventListener('mouseleave', () => p.classList.remove('hl'));
+    const chart = root.querySelector<HTMLElement>('.chart')!;
+    const pts = [...plot.querySelectorAll<HTMLElement>('.pt')];
+    const labs = [...plot.querySelectorAll<HTMLElement>('.lab')];
+    const lead = plot.querySelector<SVGGElement>('.leaders g')!;
+    const tip = plot.querySelector<HTMLElement>('.tip')!;
+    const [xv, xh] = [plot.querySelector<HTMLElement>('.xh.v')!, plot.querySelector<HTMLElement>('.xh.h')!];
+    type P = { el: HTMLElement; tx: number; ty: number; x: number; y: number; r: number };
+    let placed: P[] = [];
+
+    // Points land on their real values, then overlapping ones are pushed apart a few pixels at a time while
+    // a spring keeps each close to its true spot. Labels then try eight positions around their point and take
+    // the first that covers no point, label or edge; one that fits nowhere is left to the hover readout.
+    function layout() {
+      const W = plot.clientWidth, H = plot.clientHeight;
+      if (!W) return;
+      placed = pts.map((el) => {
+        const tx = (+el.dataset.x! / 100) * W, ty = H - (+el.dataset.y! / 100) * H;
+        return { el, tx, ty, x: tx, y: ty, r: el.dataset.v === 'driver' ? 10 : 8 };
+      });
+      for (let it = 0; it < 160; it++) {
+        for (let a = 0; a < placed.length; a++) for (let b = a + 1; b < placed.length; b++) {
+          const A = placed[a], B = placed[b];
+          let dx = B.x - A.x, dy = B.y - A.y, d = Math.hypot(dx, dy);
+          const min = A.r + B.r + 2;
+          if (d >= min) continue;
+          if (d < 0.01) { dx = b - a; dy = 0; d = Math.abs(dx); }
+          const push = (min - d) / 2, ux = dx / d, uy = dy / d;
+          // drivers are heavier: the others move out of their way
+          const wa = A.el.dataset.v === 'driver' ? 0.25 : 1, wb = B.el.dataset.v === 'driver' ? 0.25 : 1;
+          A.x -= ux * push * wa; A.y -= uy * push * wa; B.x += ux * push * wb; B.y += uy * push * wb;
+        }
+        placed.forEach((q) => { q.x += (q.tx - q.x) * 0.04; q.y += (q.ty - q.y) * 0.04; q.x = Math.max(q.r, Math.min(W - q.r, q.x)); q.y = Math.max(q.r, Math.min(H - q.r, q.y)); });
+      }
+      placed.forEach((q) => { q.el.style.left = `${q.x}px`; q.el.style.top = `${q.y}px`; });
+
+      const boxes: { l: number; t: number; r: number; b: number }[] = placed.map((q) => ({ l: q.x - q.r, t: q.y - q.r, r: q.x + q.r, b: q.y + q.r }));
+      const hit = (a: typeof boxes[number]) => boxes.some((b) => a.l < b.r && a.r > b.l && a.t < b.b && a.b > b.t) || a.l < 0 || a.t < 0 || a.r > W || a.b > H;
+      let lines = '';
+      labs.forEach((lab) => {
+        const q = placed.find((p) => p.el.dataset.for === lab.dataset.for)!;
+        lab.hidden = false;
+        const w = lab.offsetWidth, h = lab.offsetHeight, g = 14;
+        const tries: [number, number][] = [[g, -h / 2], [-g - w, -h / 2], [-w / 2, -g - h], [-w / 2, g], [g, -g - h], [-g - w, -g - h], [g, g], [-g - w, g],
+          [2 * g, -h / 2 - 2 * g], [-2 * g - w, -h / 2 - 2 * g], [-w / 2, -2.4 * g - h], [-w / 2, 2.4 * g]];
+        const spot = tries.map(([dx, dy]) => ({ l: q.x + dx, t: q.y + dy, r: q.x + dx + w, b: q.y + dy + h })).find((b) => !hit(b));
+        if (!spot) { lab.hidden = true; return; }
+        lab.style.left = `${spot.l}px`; lab.style.top = `${spot.t}px`;
+        boxes.push(spot);
+        // a short leader from the point to the nearest edge of its label
+        const cx = Math.max(spot.l, Math.min(q.x, spot.r)), cy = Math.max(spot.t, Math.min(q.y, spot.b));
+        if (Math.hypot(cx - q.x, cy - q.y) > q.r + 3) lines += `<line x1="${q.x}" y1="${q.y}" x2="${cx}" y2="${cy}"/>`;
+      });
+      lead.innerHTML = lines;
+    }
+
+    const show = (el: HTMLElement) => {
+      const q = placed.find((p) => p.el === el);
+      if (!q) return;
+      const card = document.getElementById(`m-${el.dataset.for}`);
+      el.classList.add('hl'); card?.classList.add('hl');
+      tip.dataset.v = el.dataset.v;
+      tip.querySelector('b')!.textContent = el.dataset.name!;
+      tip.querySelector('span')!.textContent = el.dataset.meta!;
+      tip.querySelector('em')!.textContent = el.dataset.verdict!;
+      tip.style.left = `${Math.max(90, Math.min(plot.clientWidth - 90, q.x))}px`;
+      tip.style.top = `${q.y}px`;
+      tip.classList.toggle('below', q.y < 90);
+      tip.hidden = false;
+      xv.style.left = `${q.tx}px`; xh.style.top = `${q.ty}px`;
+      plot.classList.add('aim');
+    };
+    const hide = (el: HTMLElement) => {
+      el.classList.remove('hl'); document.getElementById(`m-${el.dataset.for}`)?.classList.remove('hl');
+      tip.hidden = true; plot.classList.remove('aim');
+    };
+    pts.forEach((el) => {
+      el.addEventListener('mouseenter', () => show(el)); el.addEventListener('mouseleave', () => hide(el));
+      el.addEventListener('focus', () => show(el)); el.addEventListener('blur', () => hide(el));
+      const card = document.getElementById(`m-${el.dataset.for}`);
+      card?.addEventListener('mouseenter', () => show(el));
+      card?.addEventListener('mouseleave', () => hide(el));
     });
+
+    layout();
+    document.fonts?.ready.then(layout);
+    let rz = 0;
+    new ResizeObserver(() => { cancelAnimationFrame(rz); rz = requestAnimationFrame(layout); }).observe(plot);
+
+    // first time in view: points rise from the axis to their spot, one after another, then the labels arrive
+    const io = new IntersectionObserver(([e]) => {
+      if (!e.isIntersecting) return;
+      io.disconnect();
+      chart.classList.add('lit');
+      if (reduced) return;
+      animate(pts, {
+        translateY: [() => plot.clientHeight * 0.6, 0], opacity: [0, 1], duration: 900, delay: stagger(40, { from: 'first' }), ease: 'outBack(1.4)',
+        // hand opacity back to the stylesheet, or the filter's dimming could never apply
+        onComplete: () => pts.forEach((el) => { el.style.opacity = ''; el.style.transform = ''; }),
+      });
+      animate([...labs, plot.querySelector('.leaders')!], { opacity: [0, 1], duration: 500, delay: 1300, ease: 'outQuad' });
+    }, { threshold: 0.3 });
+    io.observe(chart);
 
     const once = (el: Element, threshold: number) => {
       const o = new IntersectionObserver(([e]) => { if (e.isIntersecting) { el.classList.add('lit'); o.disconnect(); } }, { threshold });
       o.observe(el);
     };
-    once(root.querySelector('.chart')!, 0.3);
     once(root.querySelector('.carts')!, 0.08);
     initReveals(root);
   }
