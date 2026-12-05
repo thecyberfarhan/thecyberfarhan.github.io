@@ -880,7 +880,7 @@
    "requires": "Python 3.10+",
    "license": "MIT",
    "upstream": "sherlock-project/sherlock",
-   "upstreamStars": 121323,
+   "upstreamStars": 121325,
    "scope": "Authorized testing only",
    "skillArea": "OSINT",
    "stars": 0,
