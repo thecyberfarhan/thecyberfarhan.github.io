@@ -64,6 +64,15 @@ JOURNEY.forEach((s, i) => {
   .road :global(.ico.reached) { fill: var(--on-accent); }
   .road :global(.span) { fill: none; stroke: var(--rule-strong); stroke-width: 1.5; transition: stroke 0.4s; }
   .road :global(.span.reached) { stroke: color-mix(in srgb, var(--accent) 60%, transparent); }
+  /* little arrows down the road show which way it runs; the trail turns them white as it passes */
+  .road :global(.chev) { fill: none; stroke: var(--rule-strong); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; transition: stroke 0.3s; }
+  .road :global(.chev.reached) { stroke: var(--paper); }
+  /* a main stop rings once when the walker arrives */
+  .road :global(.ring) { fill: none; stroke: var(--accent); stroke-width: 1.5; opacity: 0; transform-box: fill-box; transform-origin: center; }
+  .road :global(.ring.reached) { animation: pin-ring 0.9s var(--ease-out); }
+  @keyframes pin-ring { from { opacity: 0.9; transform: scale(1); } to { opacity: 0; transform: scale(3.2); } }
+  .road :global(.here) { font: 500 10.5px var(--mono); letter-spacing: 0.14em; fill: var(--muted); opacity: 0; transition: opacity 0.4s 0.3s; }
+  .road :global(.here.reached) { opacity: 1; }
   .walker { position: absolute; left: 0; top: 0; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 22%, transparent); z-index: 2; will-change: transform; }
   .walker i { position: absolute; inset: -5px; border-radius: 50%; border: 1.5px solid var(--accent); animation: walker 1.8s ease-out infinite; }
   @keyframes walker { from { transform: scale(0.6); opacity: 1; } to { transform: scale(2.2); opacity: 0; } }
@@ -93,6 +102,7 @@ JOURNEY.forEach((s, i) => {
   :global(:root:not(.js-motion)) ol > li { opacity: 1; translate: none; }
   :global(:root:not(.js-motion)) .stamp { opacity: 0.9; scale: 1; }
 
+  @media (prefers-reduced-motion: reduce) { .road :global(.ring.reached) { animation: none; } }
   @media (max-width: 760px) {
     ol { grid-template-columns: 1fr; column-gap: 0; padding-left: 86px; }
     ol > li, ol > li.detour { grid-column: 1; grid-row: auto; text-align: left; }
@@ -122,6 +132,7 @@ JOURNEY.forEach((s, i) => {
   let total = 1;
   let pts: { l: number; x: number; y: number }[] = [];
   let marks: { li: HTMLLIElement; at: number; pin: SVGElement[] }[] = [];
+  let chevs: { el: SVGElement; at: number }[] = [];
 
   // the road is built from where the stops actually sit, so it fits any width or text length
   function build() {
@@ -185,6 +196,20 @@ JOURNEY.forEach((s, i) => {
       c.setAttribute('cx', String(ax)); c.setAttribute('cy', String(ay)); c.setAttribute('r', kind === 'detour' ? '12' : '8');
       c.classList.add('pin');
       pins.appendChild(c); els.push(c);
+      if (kind === 'main') {
+        const ring = document.createElementNS(NS, 'circle');
+        ring.setAttribute('cx', String(ax)); ring.setAttribute('cy', String(ay)); ring.setAttribute('r', '8');
+        ring.classList.add('ring');
+        pins.appendChild(ring); els.push(ring);
+        // the latest stop says so, beside its pin
+        if (li.classList.contains('now') && !narrow) {
+          const t = document.createElementNS(NS, 'text');
+          t.setAttribute('x', String(ax + 18)); t.setAttribute('y', String(ay + 4));
+          t.classList.add('here');
+          t.textContent = 'YOU ARE HERE';
+          pins.appendChild(t); els.push(t);
+        }
+      }
       if (kind === 'detour') {
         const t = document.createElementNS(NS, 'text');
         t.setAttribute('x', String(ax)); t.setAttribute('y', String(ay + 0.5));
@@ -206,6 +231,20 @@ JOURNEY.forEach((s, i) => {
       }
       return { li, at: best.l, pin: els };
     });
+
+    // arrows every so often along the road, pointing the way it runs, kept clear of the pins
+    chevs = [];
+    for (let l = 60; l < total - 30; l += 130) {
+      const p = trail.getPointAtLength(l), q = trail.getPointAtLength(l + 2);
+      if (anchors.some((a) => (a.ax - p.x) ** 2 + (a.ay - p.y) ** 2 < 30 ** 2)) continue;
+      const deg = (Math.atan2(q.y - p.y, q.x - p.x) * 180) / Math.PI;
+      const c = document.createElementNS(NS, 'path');
+      c.setAttribute('d', 'M -3.5 -4 L 1 0 L -3.5 4');
+      c.setAttribute('transform', `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) rotate(${deg.toFixed(1)})`);
+      c.classList.add('chev');
+      pins.prepend(c);
+      chevs.push({ el: c, at: l });
+    }
   }
 
   // the road only ever heads down, so a height maps to one distance along it
@@ -224,6 +263,7 @@ JOURNEY.forEach((s, i) => {
     const pt = trail.getPointAtLength(len);
     walker.style.transform = `translate3d(${pt.x}px, ${pt.y}px, 0)`;
     // a stop, its pin and its text all switch on the moment the walker reaches it
+    chevs.forEach((c) => c.el.classList.toggle('reached', len >= c.at));
     marks.forEach((m) => {
       const on = len >= m.at - 2;
       m.li.classList.toggle('reached', on);

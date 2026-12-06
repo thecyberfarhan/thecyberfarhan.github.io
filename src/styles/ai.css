@@ -21,8 +21,3 @@
 
 @media (max-width: 900px) { .ai-sub { grid-template-columns: 1fr; gap: 12px; } }
 
-/* the 3D rig (scripts/rig3d.ts) draws over the SVG's box; the SVG keeps the box its size */
-.rig-art.is-3d .iso { visibility: hidden; }
-.rig-art.is-3d { border-color: transparent; }
-.rig3d canvas { cursor: grab; touch-action: pan-y; }
-.rig3d canvas:active { cursor: grabbing; }

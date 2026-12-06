@@ -3,9 +3,8 @@
 // drops down the spine to the active layer and tokens rise back up. Used on the homepage and /ai/.
 import { RIG } from '../../data/ai';
 import '../../styles/ai.css';
-interface Props { label?: string; three?: boolean }
-// three: on capable desktops, swap the SVG for the real 3D rig (see scripts/rig3d.ts); the SVG stays as the fallback
-const { label = 'The rig', three = false } = Astro.props;
+interface Props { label?: string }
+const { label = 'The rig' } = Astro.props;
 
 const W = 320, H = 160, T = 16, CX = 200;            // slab width, face height (2:1 iso), thickness, centre x
 const GAP = 120, TOP = 30;                             // exploded spacing, so each face centre clears the slab above
@@ -15,11 +14,42 @@ const SPINE = Y[Y.length - 1] + H / 2;
 const face = `M${CX} 0 L${CX + W / 2} ${H / 2} L${CX} ${H} L${CX - W / 2} ${H / 2} Z`;
 const left = `M${CX - W / 2} ${H / 2} L${CX} ${H} L${CX} ${H + T} L${CX - W / 2} ${H / 2 + T} Z`;
 const right = `M${CX} ${H} L${CX + W / 2} ${H / 2} L${CX + W / 2} ${H / 2 + T} L${CX} ${H + T} Z`;
-const inner = `M${CX} ${H * 0.2} L${CX + W * 0.3} ${H / 2} L${CX} ${H * 0.8} L${CX - W * 0.3} ${H / 2} Z`;
-// text lying flat on the top face: the face's own axes in 2:1 isometric
+// the face's own axes in 2:1 isometric, for things lying flat on it (like the fans)
 const ISO = 'matrix(0.894 0.447 -0.894 0.447 0 0)';
+
+// what sits on each layer, drawn as small isometric blocks on the slab's top face. P(u, v) is a point on the face:
+// u runs from the back corner to the right corner, v from the back corner to the left one, both 0 to 1
+const P = (u: number, v: number) => [CX + (W / 2) * (u - v), (H / 2) * (u + v)] as const;
+const pt = (q: readonly [number, number], dy = 0) => `${q[0].toFixed(1)} ${(q[1] - dy).toFixed(1)}`;
+type Box = { top: string; l: string; r: string; cx: number; cy: number };
+// a block standing on the face at (u, v), du and dv half its footprint, h its height in px
+const box = (u: number, v: number, du: number, dv: number, h: number): Box => {
+  const a = P(u - du, v - dv), b = P(u + du, v - dv), c = P(u + du, v + dv), d = P(u - du, v + dv);
+  return {
+    top: `M${pt(a, h)} L${pt(b, h)} L${pt(c, h)} L${pt(d, h)} Z`,
+    r: `M${pt(b)} L${pt(c)} L${pt(c, h)} L${pt(b, h)} Z`,
+    l: `M${pt(d)} L${pt(c)} L${pt(c, h)} L${pt(d, h)} Z`,
+    cx: P(u, v)[0], cy: P(u, v)[1] - h,
+  };
+};
+// 01 agents: six harness screens in two rows, each with a line of output typing across it
+const SCREENS = [0.3, 0.55, 0.8].flatMap((u) => [0.42, 0.74].map((v) => ({ b: box(u, v, 0.1, 0.02, 30), u, v })));
+const screenLine = (u: number, v: number) => { const a = P(u - 0.07, v + 0.02), c = P(u + 0.07, v + 0.02); return `M${pt(a, 12)} L${pt(c, 12)}`; };
+// 02 automation: the five steps of the WordPress pipeline, joined, with a packet running along
+const FLOW = [[0.22, 0.6], [0.38, 0.8], [0.54, 0.6], [0.7, 0.8], [0.86, 0.6]] as const;
+const FLOW_BOX = FLOW.map(([u, v]) => box(u, v, 0.055, 0.055, 9));
+const FLOW_PATH = 'M' + FLOW.map(([u, v]) => pt(P(u, v), 4)).join(' L');
+// 03 runtimes: three servers, with activity bars on top
+const RUNS = [0.3, 0.55, 0.8].map((u) => box(u, 0.62, 0.09, 0.09, 16));
+// 04 weights: a tray of model cartridges, the three daily drivers marked
+const CARTS = Array.from({ length: 12 }, (_, k) => box(0.2 + k * 0.058, 0.66, 0.017, 0.09, 13));
+const LIT = [2, 5, 8];
+// 05 my machine: the card with its three fans, and the RAM
+const GPU = box(0.56, 0.52, 0.3, 0.13, 10);
+const FANS = [0.37, 0.56, 0.75].map((u) => P(u, 0.52));
+const RAM = box(0.56, 0.86, 0.28, 0.025, 9);
 ---
-<div class="ai-rig" data-scout="rig" data-three={three ? '' : undefined}>
+<div class="ai-rig" data-scout="rig">
   <div class="rig-art">
     <svg class="iso" viewBox="0 0 560 700" role="img" aria-label="Five layers stacked: agents, automation, runtimes, weights, and my machine">
       <line class="spine" x1={CX} y1="0" x2={CX} y2={SPINE} />
@@ -30,9 +60,16 @@ const ISO = 'matrix(0.894 0.447 -0.894 0.447 0 0)';
           <path class="side l" d={left} />
           <path class="side r" d={right} />
           <path class="top" d={face} />
-          <path class="die" d={inner} />
           <circle class="ripple" cx={CX} cy={H / 2} r="16" />
-          <text class="etch" transform={`translate(${CX} ${H / 2 + 22}) ${ISO}`} text-anchor="middle">{RIG[i].name.toUpperCase()}</text>
+          <g class="obj" aria-hidden="true">
+            {i === 0 && SCREENS.map(({ b, u, v }) => (<><path class="o-r" d={b.r} /><path class="o-scr" d={b.l} /><path class="o-t" d={b.top} /><path class="o-type" d={screenLine(u, v)} /></>))}
+            {i === 1 && (<><path class="o-wire" d={FLOW_PATH} />{FLOW_BOX.map((b) => (<><path class="o-r" d={b.r} /><path class="o-l" d={b.l} /><path class="o-t" d={b.top} /></>))}<circle class="o-pkt" r="3.5"><animateMotion dur="3.2s" repeatCount="indefinite" path={FLOW_PATH} /></circle></>)}
+            {i === 2 && RUNS.map((b, k) => (<><path class="o-r" d={b.r} /><path class="o-l" d={b.l} /><path class="o-t" d={b.top} />{[-8, -3, 2, 7].map((dx, j) => <rect class="o-bar" x={b.cx + dx - 1.5} y={b.cy - 12} width="3" height="12" rx="1" style={`--j:${(j * 0.23 + k * 0.4).toFixed(2)}s`} />)}</>))}
+            {i === 3 && CARTS.map((b, k) => (<><path class="o-r" d={b.r} /><path class="o-l" d={b.l} /><path class:list={['o-t', { 'o-lit': LIT.includes(k) }]} d={b.top} /></>))}
+            {i === 4 && (<><path class="o-r" d={GPU.r} /><path class="o-l" d={GPU.l} /><path class="o-t" d={GPU.top} />{FANS.map((f) => (
+              <g transform={`translate(${f[0].toFixed(1)} ${(f[1] - 10).toFixed(1)}) ${ISO}`}><circle class="o-fan" r="16" /><g class="o-blades">{[0, 60, 120, 180, 240, 300].map((a) => <path d="M0 0 L13 -3" transform={`rotate(${a})`} />)}</g></g>
+            ))}<path class="o-r" d={RAM.r} /><path class="o-l" d={RAM.l} /><path class="o-t" d={RAM.top} /></>)}
+          </g>
           <path class="lead" d={`M${CX + W / 2 + 6} ${H / 2} H${CX + W / 2 + 22}`} />
           <text class="num" x={CX + W / 2 + 28} y={H / 2 - 14}>{String(i + 1).padStart(2, '0')}</text>
           <text class="nm" x={CX + W / 2 + 28} y={H / 2 + 12}>{RIG[i].name}</text>
@@ -78,8 +115,28 @@ const ISO = 'matrix(0.894 0.447 -0.894 0.447 0 0)';
   .slab .top { fill: var(--card); stroke: var(--rule-strong); stroke-width: 1.4; transition: fill 0.35s, stroke 0.35s; }
   .slab .side.l { fill: color-mix(in srgb, var(--card) 86%, var(--ink)); stroke: var(--rule-strong); stroke-width: 1; }
   .slab .side.r { fill: color-mix(in srgb, var(--card) 74%, var(--ink)); stroke: var(--rule-strong); stroke-width: 1; }
-  .slab .die { fill: none; stroke: var(--rule-strong); stroke-width: 1.2; stroke-dasharray: 5 6; transition: stroke 0.35s; }
-  .slab .etch { font: 600 15px var(--mono); letter-spacing: 0.22em; fill: var(--muted); transition: fill 0.35s; }
+  /* the things on each layer, shaded like the slabs themselves */
+  .obj path, .obj circle { stroke: var(--rule-strong); stroke-width: 1; stroke-linejoin: round; }
+  .obj .o-t { fill: var(--card); }
+  .obj .o-l { fill: color-mix(in srgb, var(--card) 86%, var(--ink)); }
+  .obj .o-r { fill: color-mix(in srgb, var(--card) 74%, var(--ink)); }
+  .obj .o-scr { fill: color-mix(in srgb, var(--ink) 82%, var(--card)); }
+  .obj .o-type { fill: none; stroke: var(--card); stroke-width: 2; stroke-linecap: round; stroke-dasharray: 0 40; }
+  .obj .o-wire { fill: none; stroke-dasharray: 3 4; }
+  .obj .o-pkt { fill: var(--ink); stroke: none; }
+  .obj .o-bar { fill: var(--ink); stroke: none; opacity: 0.75; transform-box: fill-box; transform-origin: 50% 100%; transform: scaleY(0.4); }
+  .obj .o-lit { fill: var(--ink); }
+  .obj .o-fan { fill: color-mix(in srgb, var(--ink) 10%, var(--card)); }
+  .obj .o-blades path { stroke: var(--soft); stroke-width: 2.2; stroke-linecap: round; }
+  .slab.on .obj .o-t:not(.o-lit) { fill: color-mix(in srgb, var(--accent) 8%, var(--card)); }
+  /* while the rig is on screen: screens type, bars move, fans turn */
+  .ai-rig.run .o-type { animation: type 2.4s steps(8) infinite; }
+  .ai-rig.run .o-bar { animation: bar 0.9s var(--j) ease-in-out infinite alternate; }
+  .ai-rig.run .o-blades { animation: spin 1.6s linear infinite; }
+  .ai-rig.run .slab.on .o-blades { animation-duration: 0.7s; }
+  @keyframes type { to { stroke-dasharray: 40 40; } }
+  @keyframes bar { to { transform: scaleY(1); } }
+  @keyframes spin { to { transform: rotate(360deg); } }
   .slab .lead { stroke: var(--rule-strong); stroke-width: 1.2; }
   .slab .num { font: 500 12px var(--mono); letter-spacing: 0.12em; fill: var(--muted); }
   .slab .nm { font: 400 26px var(--serif); fill: var(--soft); letter-spacing: -0.01em; transition: fill 0.35s; }
@@ -89,12 +146,9 @@ const ISO = 'matrix(0.894 0.447 -0.894 0.447 0 0)';
   .slab.on .top { fill: color-mix(in srgb, var(--accent) 12%, var(--card)); stroke: var(--accent); stroke-width: 2; }
   .slab.on .side.l { fill: color-mix(in srgb, var(--accent) 22%, color-mix(in srgb, var(--card) 86%, var(--ink))); }
   .slab.on .side.r { fill: color-mix(in srgb, var(--accent) 22%, color-mix(in srgb, var(--card) 74%, var(--ink))); }
-  .slab.on .die { stroke: var(--accent); animation: march 1.2s linear infinite; }
-  .slab.on .etch { fill: var(--accent); }
   .slab.on .nm { fill: var(--ink); }
   .slab.on .lead { stroke: var(--accent); }
   .slab.hit-now .ripple { animation: ripple 0.9s var(--ease-out); }
-  @keyframes march { to { stroke-dashoffset: -22; } }
   @keyframes ripple { 0% { opacity: 0.9; transform: scale(0.3, 0.15); } 100% { opacity: 0; transform: scale(5, 2.5); } }
   /* before the rig comes apart the slabs sit close together; the script spreads them once it is in view */
   :global(.js-motion) .slab { transform: translateY(var(--cy)); }
@@ -118,14 +172,14 @@ const ISO = 'matrix(0.894 0.447 -0.894 0.447 0 0)';
     .rig-art { max-width: 520px; width: 100%; margin: 0 auto; }
   }
   @media (prefers-reduced-motion: reduce) {
-    .ai-rig.run .tok, .slab.on .die { animation: none; }
+    .ai-rig.run .tok, .ai-rig.run .o-type, .ai-rig.run .o-bar, .ai-rig.run .o-blades { animation: none; }
+    .obj .o-pkt { display: none; }
   }
 </style>
 
 <script>
   import { animate, stagger } from 'animejs';
   import { reduced } from '../../scripts/motion';
-  import { capable } from '../../scripts/webgl';
 
   const rig = document.querySelector<HTMLElement>('.ai-rig');
   if (rig) {
@@ -140,7 +194,6 @@ const ISO = 'matrix(0.894 0.447 -0.894 0.447 0 0)';
       slabs.forEach((s, k) => s.classList.toggle('on', k === i));
       tabs.forEach((t, k) => t.setAttribute('aria-selected', String(k === i)));
       panes.forEach((p, k) => (p.hidden = k !== i));
-      rig.dispatchEvent(new CustomEvent('rig:layer', { detail: i }));
       if (reduced) return;
       // the request drops down the spine to the layer, then that slab ripples
       animate(pulse, {
@@ -151,8 +204,6 @@ const ISO = 'matrix(0.894 0.447 -0.894 0.447 0 0)';
     };
     const pick = (i: number) => { auto = false; clearInterval(timer); setLayer(i); };
     tabs.forEach((t, i) => t.addEventListener('click', () => pick(i)));
-    // the 3D rig reports clicks on its slabs this way
-    rig.addEventListener('rig:pick', (e) => pick((e as CustomEvent<number>).detail));
     slabs.forEach((s, i) => s.addEventListener('click', () => pick(i)));
     // arrow keys move between the tabs, the usual tablist pattern
     rig.querySelector('.layers')!.addEventListener('keydown', (e) => {
@@ -181,9 +232,5 @@ const ISO = 'matrix(0.894 0.447 -0.894 0.447 0 0)';
       });
     }, { threshold: 0.35 }).observe(rig);
 
-    // WebGL, a real pointer, room for it and motion allowed: then load Three.js and the 3D rig, otherwise keep the SVG
-    if (rig.hasAttribute('data-three') && capable(reduced)) {
-      import('../../scripts/rig3d').then((m) => { m.mount(rig); rig.dispatchEvent(new CustomEvent('rig:layer', { detail: cur })); });
-    }
   }
 </script>
