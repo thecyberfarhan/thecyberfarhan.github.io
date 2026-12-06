@@ -1,0 +1,154 @@
+---
+// The homepage's AI piece: the three daily drivers and the escalation tier as cartridges, loading one at a time
+// into the RX 6800. The gauge fills to each model's estimated size; the escalation tier does not fit in 16 GB
+// and spills onto the CPU, which is exactly why it runs with -ncmoe 18.
+import { MODELS, DRIVERS, VRAM, sizeGB, type Model } from '../../data/ai';
+import '../../styles/ai.css';
+
+const esc = MODELS.find((m) => m.verdict === 'escalation')!;
+const line = (m: Model) => {
+  if (m.verdict === 'escalation') return 'Escalation tier: experts parked on the CPU with -ncmoe 18';
+  const hit = (['tool', 'security', 'scripting'] as const).map((c) => m.checks?.[c]).find((r) => r?.ok);
+  return hit ? hit.detail : m.modes.includes('vision') ? `Text and vision, mmproj ${m.proj}` : 'In my daily rotation';
+};
+const carts = [...DRIVERS, esc].map((m) => ({ m, size: +sizeGB(m).toFixed(1) }));
+const SPILL = 4;   // gauge room past the card, for what spills onto the CPU
+---
+<div class="loadout" data-scout="loadout">
+  <ol class="rack" aria-label="Daily drivers and the escalation tier">
+    {carts.map(({ m, size }, i) => (
+      <li style={`--i:${i}`}>
+        <button type="button" class="cart" data-v={m.verdict} data-size={size} data-name={m.name} data-line={line(m)} aria-pressed={i === 0 ? 'true' : 'false'}>
+          <span class="label fam">{m.family} · {m.verdict === 'driver' ? 'daily driver' : 'escalation'}</span>
+          <b>{m.name}</b>
+          <span class="meta">{m.quant} · ≈ {size} GB</span>
+          <span class="pins" aria-hidden="true"></span>
+        </button>
+      </li>
+    ))}
+  </ol>
+
+  <div class="gpu" aria-live="polite">
+    <div class="gpu-head">
+      <span class="chip" aria-hidden="true"><i></i></span>
+      <div><p class="label">Loaded into</p><p class="card-name">AMD Radeon RX 6800</p></div>
+    </div>
+    <p class="readout"><b class="nm">{carts[0].m.name}</b><span><span class="gb">{carts[0].size}</span> of {VRAM} GB</span></p>
+    <div class="gauge" style={`--a:0;--b:0;--cells:${VRAM};--spill:${SPILL}`} aria-hidden="true">
+      <div class="vram"><i class="fill"></i></div>
+      <div class="cpu"><i class="fill"></i><span class="label">CPU</span></div>
+    </div>
+    <div class="scale label" style={`--cells:${VRAM};--spill:${SPILL}`} aria-hidden="true"><span class="v"><i>0</i><i>{VRAM / 2}</i><i>{VRAM} GB</i></span><span class="c">+ system RAM</span></div>
+    <p class="status">{line(carts[0].m)}</p>
+  </div>
+</div>
+
+<style>
+  .loadout { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: clamp(28px, 5vw, 72px); align-items: center; }
+
+  /* ---------- the rack: cartridges fanned in 3D ---------- */
+  .rack { list-style: none; perspective: 1100px; perspective-origin: 30% 40%; display: grid; gap: 14px; }
+  .cart { --cut: 20px; position: relative; display: grid; gap: 4px; width: 100%; padding: 16px 20px 26px; text-align: left; background: var(--card);
+    clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, 0 100%);
+    box-shadow: inset 0 0 0 1px var(--rule);
+    transform: rotateY(-16deg) rotateX(6deg) translateZ(calc(var(--i) * -18px));
+    transform-style: preserve-3d; transition: transform 0.6s var(--ease-out), box-shadow 0.4s, background 0.4s; }
+  .cart:hover { transform: rotateY(-8deg) rotateX(3deg) translateZ(10px); box-shadow: inset 0 0 0 1px var(--ink); }
+  .cart[aria-pressed='true'] { transform: rotateY(0deg) rotateX(0deg) translateX(26px) translateZ(40px); box-shadow: inset 0 0 0 1.5px var(--vc), 0 22px 40px -24px color-mix(in srgb, var(--vc) 70%, transparent); background: linear-gradient(110deg, color-mix(in srgb, var(--vc) 10%, var(--card)), var(--card) 60%); }
+  .cart .fam { font-size: 10.5px; }
+  .cart b { font: 400 1.5rem/1.1 var(--serif); }
+  .cart .meta { font: 500 12px var(--mono); color: var(--muted); }
+  .cart .pins { position: absolute; left: 20px; right: 20px; bottom: 9px; height: 8px; opacity: 0.5; background: repeating-linear-gradient(to right, var(--rule-strong) 0 6px, transparent 6px 11px); }
+  .cart[aria-pressed='true'] .pins { opacity: 0.9; background: repeating-linear-gradient(to right, var(--vc) 0 6px, transparent 6px 11px); }
+
+  /* ---------- the card and its memory ---------- */
+  .gpu { padding: 26px; border: 1px solid var(--rule); border-radius: 16px; background:
+      radial-gradient(circle at 85% 0%, color-mix(in srgb, var(--accent) 9%, transparent), transparent 55%), var(--card); }
+  .gpu-head { display: flex; align-items: center; gap: 14px; }
+  .chip { position: relative; width: 46px; height: 46px; border-radius: 9px; border: 1.5px solid var(--rule-strong); background: repeating-linear-gradient(90deg, transparent 0 5px, color-mix(in srgb, var(--ink) 10%, transparent) 5px 6px); }
+  .chip i { position: absolute; inset: 12px; border-radius: 4px; background: var(--accent); box-shadow: 0 0 18px color-mix(in srgb, var(--accent) 60%, transparent); animation: chip 2.4s ease-in-out infinite; }
+  @keyframes chip { 50% { opacity: 0.55; } }
+  .card-name { font: 400 1.35rem/1.1 var(--serif); }
+  .readout { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 22px 0 10px; }
+  .readout .nm { font: 400 clamp(1.5rem, 2.4vw, 2rem)/1.1 var(--serif); }
+  .readout > span { font: 500 13px var(--mono); color: var(--muted); white-space: nowrap; }
+  .readout .gb { font: 600 20px var(--mono); color: var(--ink); }
+  /* 16 cells of VRAM, then room past the card for what spills onto the CPU; --a and --b are tweened 0 to 1 */
+  .gauge { display: grid; grid-template-columns: var(--cells)fr var(--spill)fr; gap: 8px; height: 30px; }
+  .gauge > div { position: relative; border-radius: 6px; overflow: hidden; background: color-mix(in srgb, var(--ink) 10%, var(--card)); }
+  .gauge .cpu { background: color-mix(in srgb, var(--ink) 5%, var(--card)); outline: 1px dashed var(--rule-strong); outline-offset: -1px; }
+  .gauge .fill { position: absolute; inset: 0 auto 0 0; }
+  .gauge .vram .fill { width: calc(var(--a) * 100%); background: linear-gradient(90deg, var(--ok), color-mix(in srgb, var(--ok) 55%, var(--warn))); }
+  .gauge.spill .vram .fill { background: linear-gradient(90deg, var(--ok), var(--warn) 70%, var(--accent)); }
+  .gauge .cpu .fill { width: calc(var(--b) * 100%); background: repeating-linear-gradient(-45deg, var(--accent) 0 5px, color-mix(in srgb, var(--accent) 55%, var(--card)) 5px 9px); }
+  /* the gaps between cells, drawn over the fill so it reads as 1 GB blocks */
+  .gauge > div::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(90deg, transparent 0 calc(100% / var(--n) - 3px), var(--card) calc(100% / var(--n) - 3px) calc(100% / var(--n))); }
+  .gauge .vram { --n: var(--cells); }
+  .gauge .cpu { --n: var(--spill); }
+  .gauge .cpu .label { position: absolute; inset: 0; z-index: 1; display: grid; place-items: center; font-size: 10px; color: var(--muted); }
+  .scale { display: grid; grid-template-columns: var(--cells)fr var(--spill)fr; gap: 8px; margin-top: 8px; font-size: 10px; }
+  .scale .v { display: flex; justify-content: space-between; }
+  .scale i { font-style: normal; }
+  .scale .c { color: var(--accent-ink); text-align: center; }
+  .status { margin-top: 18px; padding-left: 12px; border-left: 2px solid var(--accent); color: var(--soft); font-size: 15px; min-height: 2.9em; }
+
+  @media (max-width: 900px) {
+    .loadout { grid-template-columns: 1fr; }
+    .rack { grid-template-columns: 1fr 1fr; perspective: none; }
+    .cart, .cart:hover, .cart[aria-pressed='true'] { transform: none; }
+  }
+  @media (max-width: 520px) { .rack { grid-template-columns: 1fr; } .readout { flex-direction: column; gap: 4px; } }
+  @media (prefers-reduced-motion: reduce) { .cart { transition: none; } .chip i { animation: none; } }
+</style>
+
+<script>
+  import { gsap } from 'gsap';
+  import { reduced } from '../../scripts/motion';
+
+  const root = document.querySelector<HTMLElement>('.loadout');
+  if (root) {
+    const carts = [...root.querySelectorAll<HTMLButtonElement>('.cart')];
+    const gauge = root.querySelector<HTMLElement>('.gauge')!;
+    const nm = root.querySelector<HTMLElement>('.readout .nm')!, gbEl = root.querySelector<HTMLElement>('.readout .gb')!;
+    const status = root.querySelector<HTMLElement>('.status')!;
+    const VRAM = 16, SPILL = 4;
+    const state = { gb: 0 };
+    let cur = -1, auto = true, timer = 0, tw: gsap.core.Tween | undefined;
+
+    // the gauge follows one number, the gigabytes loaded: up to 16 fills the card, the rest spills to the CPU
+    const paint = () => {
+      gauge.style.setProperty('--a', String(Math.min(state.gb, VRAM) / VRAM));
+      gauge.style.setProperty('--b', String(Math.max(0, Math.min(state.gb - VRAM, SPILL)) / SPILL));
+      gauge.classList.toggle('spill', state.gb > VRAM);
+      gbEl.textContent = state.gb.toFixed(1);
+    };
+    const load = (i: number) => {
+      if (i === cur) return;
+      cur = i;
+      const c = carts[i], to = +c.dataset.size!;
+      carts.forEach((x, k) => x.setAttribute('aria-pressed', String(k === i)));
+      nm.textContent = c.dataset.name!;
+      status.textContent = c.dataset.line!;
+      tw?.kill();
+      if (reduced) { state.gb = to; paint(); return; }
+      // eject what is loaded, then fill to the new size
+      tw = gsap.to(state, { gb: 0, duration: 0.35, ease: 'power2.in', onUpdate: paint, onComplete: () => {
+        tw = gsap.to(state, { gb: to, duration: 1.1 + to / 16, ease: 'power2.out', onUpdate: paint });
+      } });
+    };
+    const pick = (i: number) => { auto = false; clearInterval(timer); load(i); };
+    carts.forEach((c, i) => {
+      c.addEventListener('click', () => pick(i));
+      c.addEventListener('mouseenter', () => { if (matchMedia('(hover: hover)').matches) pick(i); });
+    });
+
+    // cycle through all four while on screen, until someone picks one
+    new IntersectionObserver(([e]) => {
+      clearInterval(timer);
+      if (!e.isIntersecting) return;
+      if (cur < 0) load(0);
+      if (auto && !reduced) timer = window.setInterval(() => auto && load((cur + 1) % carts.length), 4200);
+    }, { threshold: 0.4 }).observe(root);
+    paint();
+  }
+</script>

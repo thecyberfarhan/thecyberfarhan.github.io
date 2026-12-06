@@ -3,8 +3,9 @@
 // drops down the spine to the active layer and tokens rise back up. Used on the homepage and /ai/.
 import { RIG } from '../../data/ai';
 import '../../styles/ai.css';
-interface Props { label?: string }
-const { label = 'The rig' } = Astro.props;
+interface Props { label?: string; three?: boolean }
+// three: on capable desktops, swap the SVG for the real 3D rig (see scripts/rig3d.ts); the SVG stays as the fallback
+const { label = 'The rig', three = false } = Astro.props;
 
 const W = 320, H = 160, T = 16, CX = 200;            // slab width, face height (2:1 iso), thickness, centre x
 const GAP = 120, TOP = 30;                             // exploded spacing, so each face centre clears the slab above
@@ -18,7 +19,7 @@ const inner = `M${CX} ${H * 0.2} L${CX + W * 0.3} ${H / 2} L${CX} ${H * 0.8} L${
 // text lying flat on the top face: the face's own axes in 2:1 isometric
 const ISO = 'matrix(0.894 0.447 -0.894 0.447 0 0)';
 ---
-<div class="ai-rig" data-scout="rig">
+<div class="ai-rig" data-scout="rig" data-three={three ? '' : undefined}>
   <div class="rig-art">
     <svg class="iso" viewBox="0 0 560 700" role="img" aria-label="Five layers stacked: agents, automation, runtimes, weights, and my machine">
       <line class="spine" x1={CX} y1="0" x2={CX} y2={SPINE} />
@@ -138,6 +139,7 @@ const ISO = 'matrix(0.894 0.447 -0.894 0.447 0 0)';
       slabs.forEach((s, k) => s.classList.toggle('on', k === i));
       tabs.forEach((t, k) => t.setAttribute('aria-selected', String(k === i)));
       panes.forEach((p, k) => (p.hidden = k !== i));
+      rig.dispatchEvent(new CustomEvent('rig:layer', { detail: i }));
       if (reduced) return;
       // the request drops down the spine to the layer, then that slab ripples
       animate(pulse, {
@@ -148,6 +150,8 @@ const ISO = 'matrix(0.894 0.447 -0.894 0.447 0 0)';
     };
     const pick = (i: number) => { auto = false; clearInterval(timer); setLayer(i); };
     tabs.forEach((t, i) => t.addEventListener('click', () => pick(i)));
+    // the 3D rig reports clicks on its slabs this way
+    rig.addEventListener('rig:pick', (e) => pick((e as CustomEvent<number>).detail));
     slabs.forEach((s, i) => s.addEventListener('click', () => pick(i)));
     // arrow keys move between the tabs, the usual tablist pattern
     rig.querySelector('.layers')!.addEventListener('keydown', (e) => {
@@ -175,5 +179,14 @@ const ISO = 'matrix(0.894 0.447 -0.894 0.447 0 0)';
         if (e.isIntersecting && auto && !reduced) timer = window.setInterval(() => auto && setLayer((cur + 1) % slabs.length), 3400);
       });
     }, { threshold: 0.35 }).observe(rig);
+
+    // WebGL, a real pointer, room for it and motion allowed: then load Three.js and the 3D rig, otherwise keep the SVG
+    const capable = () => {
+      if (reduced || !matchMedia('(min-width: 900px) and (hover: hover) and (pointer: fine)').matches) return false;
+      try { return !!document.createElement('canvas').getContext('webgl2'); } catch { return false; }
+    };
+    if (rig.hasAttribute('data-three') && capable()) {
+      import('../../scripts/rig3d').then((m) => { m.mount(rig); rig.dispatchEvent(new CustomEvent('rig:layer', { detail: cur })); });
+    }
   }
 </script>

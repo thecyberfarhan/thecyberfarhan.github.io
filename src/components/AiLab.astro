@@ -1,16 +1,8 @@
 ---
-// The homepage's AI section: the rig and the three daily drivers, with the full workbench on /ai/.
-import Rig from './ai/Rig.astro';
-import { MODELS, DRIVERS, FLOWS, VRAM, sizeGB, type Model } from '../data/ai';
+// The homepage's AI section: the daily drivers loading into the card, with the full workbench on /ai/.
+import Loadout from './ai/Loadout.astro';
+import { MODELS, FLOWS } from '../data/ai';
 import '../styles/ai.css';
-
-// one real line per driver: what it passed, or what it can do
-const line = (m: Model) => {
-  const hit = (['tool', 'security', 'scripting'] as const).map((c) => m.checks?.[c]).find((r) => r?.ok);
-  if (hit) return hit.detail;
-  return m.modes.includes('vision') ? `Text and vision, mmproj ${m.proj}` : 'In my daily rotation';
-};
-const gb = (m: Model) => sizeGB(m).toFixed(1);
 ---
 <section class="block ai" id="ai" aria-labelledby="ai-title">
   <div class="wrap">
@@ -19,54 +11,22 @@ const gb = (m: Model) => sizeGB(m).toFixed(1);
       <p>AI is the reason I left front-end and design. Now it runs on my own machine: open models I pick by size and quant, then test for tool calling and real security tasks before I trust them, and cloud agents when I am building.</p>
     </div>
 
-    <Rig />
+    <Loadout />
 
-    <div class="tease">
-      <div class="tease-head" data-reveal>
-        <p class="label">Daily drivers</p>
-        <p>Three that made it, out of {MODELS.length} models tested on my RX 6800.</p>
-      </div>
-      <ul class="drivers" data-reveal="stagger">
-        {DRIVERS.map((m) => (
-          <li data-v={m.verdict}>
-            <span class="label">{m.family}</span>
-            <h3>{m.name}</h3>
-            <p class="spec">{m.quant} · ≈ {gb(m)} GB of {VRAM}</p>
-            <p class="what">{line(m)}</p>
-          </li>
-        ))}
-      </ul>
-      <div class="more" data-reveal>
-        <p class="label">Test log · every model · harnesses · {FLOWS.length} workflows</p>
-        <a class="btn solid" href="/ai/">Open the AI workbench <span aria-hidden="true">→</span></a>
-      </div>
+    <div class="more" data-reveal>
+      <p class="label">{MODELS.length} models tested · the test log · harnesses · {FLOWS.length} workflows</p>
+      <a class="btn solid" href="/ai/">Open the AI workbench <span aria-hidden="true">→</span></a>
     </div>
   </div>
 </section>
 
 <style>
   .ai h2 em { color: var(--accent); }
-  .tease { margin-top: clamp(56px, 7vw, 84px); }
-  .tease-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 24px; padding-bottom: 16px; border-bottom: 1px solid var(--ink); }
-  .tease-head p:not(.label) { color: var(--soft); }
-  .drivers { list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); }
-  .drivers li { display: flex; flex-direction: column; gap: 6px; padding: 22px 22px 22px 0; }
-  .drivers li + li { padding-left: 22px; border-left: 1px solid var(--rule); }
-  .drivers h3 { font: 400 clamp(1.5rem, 2.4vw, 1.9rem)/1.1 var(--serif); }
-  .spec { font: 500 12px var(--mono); color: var(--accent-ink); }
-  .what { color: var(--soft); font-size: 15px; }
-  .more { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px; padding-top: 22px; border-top: 1px solid var(--rule); }
-
-  @media (max-width: 800px) {
-    .drivers { grid-template-columns: 1fr; }
-    .drivers li, .drivers li + li { padding: 18px 0; border-left: 0; }
-    .drivers li + li { border-top: 1px solid var(--rule); }
-  }
+  .more { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px; margin-top: clamp(48px, 6vw, 72px); padding-top: 22px; border-top: 1px solid var(--rule); }
 </style>
 
 <script>
   import { initReveals } from '../scripts/motion';
-  // the rig has no reveal elements of its own, so the whole section can be revealed in one go
   const root = document.getElementById('ai');
   if (root) initReveals(root);
 </script>
