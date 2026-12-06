@@ -18,12 +18,30 @@ const curve = (a: { x: number; y: number }, b: { x: number; y: number }) => {
   const mx = (a.x + b.x) / 2;
   return `M${a.x} ${a.y} C ${mx} ${a.y}, ${mx} ${b.y}, ${b.x} ${b.y}`;
 };
-const ATTACK = [[N.internet, N.login], [N.login, N.api], [N.api, N.internal], [N.internal, N.dc]].map(([a, b]) => curve(a, b));
+type Pt = { x: number; y: number };
+// a point part of the way along one of those curves, for marking where a blocked attempt stopped
+const along = (a: Pt, b: Pt, t: number) => {
+  const mx = (a.x + b.x) / 2, u = 1 - t;
+  return { x: u ** 3 * a.x + 3 * u * u * t * mx + 3 * u * t * t * mx + t ** 3 * b.x, y: u ** 3 * a.y + 3 * u * u * t * a.y + 3 * u * t * t * b.y + t ** 3 * b.y };
+};
+const BACKUPS = HOSTS[2];
+// the way in, as a real test goes: the login gives way, its session opens the API, the API reaches inside,
+// and when the directory refuses the internal server, a password left in the backups gets in
+const ATTACK = [[N.internet, N.login], [N.login, N.api], [N.api, N.internal], [N.internal, BACKUPS], [BACKUPS, N.dc]].map(([a, b]) => curve(a, b));
+// tries that were stopped, kept on the map as dead ends
+const DEAD = [
+  { a: N.internet, b: N.api, tag: '401 · TOKEN REQUIRED', dx: -150, dy: 54 },
+  { a: N.internal, b: N.dc, tag: 'ACCESS DENIED', dx: -190, dy: 62 },
+].map((d) => ({ ...d, d: curve(d.a, d.b), stop: along(d.a, d.b, 0.82) }));
+// recon: probes from the internet to everything on the edge; the one aimed inside stops at the firewall
+const FW_X = 900;
+const inward = { x: FW_X, y: N.internet.y + ((N.internal.y - N.internet.y) * (FW_X - N.internet.x)) / (N.internal.x - N.internet.x) };
+const PROBES = [N.login, N.api, HOSTS[0], HOSTS[1], inward].map((p) => `M${N.internet.x} ${N.internet.y} L${p.x.toFixed(1)} ${p.y.toFixed(1)}`);
 const NETWORK = [[N.login, HOSTS[1]], [N.login, HOSTS[0]], [N.api, HOSTS[2]], [N.internal, HOSTS[2]], [N.internal, HOSTS[1]]].map(([a, b]) => curve(a, b));
 const FINDINGS = [
   { at: { x: N.login.x + 30, y: N.login.y + 30 }, id: 'F-01', text: 'Weak admin password', sev: 'HIGH' },
   { at: { x: N.internal.x + 30, y: N.internal.y + 30 }, id: 'F-02', text: 'Jenkins reachable inside', sev: 'CRITICAL' },
-  { at: { x: N.dc.x - 185, y: N.dc.y + 44 }, id: 'F-03', text: 'Plaintext root password', sev: 'CRITICAL' },
+  { at: { x: BACKUPS.x + 34, y: BACKUPS.y - 100 }, id: 'F-03', text: 'Plaintext root password', sev: 'CRITICAL' },
 ];
 const nodes = Object.values(N);
 ---
@@ -50,6 +68,15 @@ const nodes = Object.values(N);
 
       {NETWORK.map((d) => <path class="net" d={d} />)}
       {ATTACK.map((d) => <path class="base" d={d} />)}
+      {PROBES.map((d) => <path class="probe" d={d} />)}
+      <path class="probe-x" d={`M${inward.x - 9} ${inward.y - 9} l18 18 M${inward.x + 9} ${inward.y - 9} l-18 18`} />
+      {DEAD.map((x) => (
+        <g class="dead">
+          <path class="dead-line" d={x.d} />
+          <path class="dead-x" d={`M${x.stop.x - 9} ${x.stop.y - 9} l18 18 M${x.stop.x + 9} ${x.stop.y - 9} l-18 18`} />
+          <text x={x.stop.x + x.dx} y={x.stop.y + x.dy}>{x.tag}</text>
+        </g>
+      ))}
       {ATTACK.map((d, i) => <path class="attack" id={`eg-a${i}`} d={d} />)}
 
       <!-- the firewall between the edge and the inside: a wall of short bricks -->
@@ -71,7 +98,7 @@ const nodes = Object.values(N);
       <circle class="radar" cx={N.internet.x} cy={N.internet.y} r="22" />
 
       {HOSTS.map((h) => (
-        <g class="host">
+        <g class="host" data-i={HOSTS.indexOf(h)}>
           <rect x={h.x - 14} y={h.y - 13} width="28" height="26" rx="6" />
           <path d={`M${h.x - 7} ${h.y - 4} h10 M${h.x - 7} ${h.y + 3} h10`} />
           <text x={h.x + 28} y={h.y + 8}>{h.label}</text>
@@ -192,6 +219,11 @@ const nodes = Object.values(N);
   .fw-line { fill: none; stroke: var(--rule-strong); stroke-width: 3; }
   .fw-bricks { fill: none; stroke: var(--rule-strong); stroke-width: 2.5; }
   .fw text { font: 500 16px var(--mono); letter-spacing: 0.14em; fill: var(--muted); }
+  .probe { fill: none; stroke: var(--ink); stroke-width: 1.2; stroke-linecap: round; opacity: 0.45; }
+  .probe-x { stroke: var(--ink); stroke-width: 2.5; stroke-linecap: round; opacity: 0; }
+  .dead-line { fill: none; stroke: var(--warn); stroke-width: 4; stroke-linecap: round; }
+  .dead-x { stroke: var(--warn); stroke-width: 3.5; stroke-linecap: round; opacity: 0; }
+  .dead text { font: 600 17px var(--mono); letter-spacing: 0.08em; fill: var(--warn); opacity: 0; }
   .pkts circle { fill: var(--card); stroke: var(--ink); stroke-width: 2.5; }
   .radar { fill: none; stroke: var(--ink); stroke-width: 1.5; opacity: 0; }
   .finding .sev.crit { fill: var(--accent); }
@@ -301,6 +333,11 @@ const nodes = Object.values(N);
     utils.set('.engage .fixed', { opacity: 0 });
     utils.set('.engage .fw, .engage .pkts, .engage .radar', { opacity: 0 });
     const pkts = map.querySelectorAll('.pkts');
+    const probes = createDrawable(map.querySelectorAll('.probe'));
+    const deads = [...map.querySelectorAll('.dead')];
+    const deadLines = deads.map((g) => createDrawable(g.querySelector('.dead-line')!)[0]);
+    const backups = map.querySelector('.host[data-i="2"] rect')!;
+    utils.set([...probes, ...deadLines], { draw: '0 0' });
     const slots = map.querySelectorAll('.node .slots, .node .led');
     const css = getComputedStyle(document.documentElement);
     const CARD = css.getPropertyValue('--card').trim(), GREEN = css.getPropertyValue('--ok').trim(), RED = css.getPropertyValue('--accent').trim();
@@ -342,13 +379,30 @@ const nodes = Object.values(N);
       // recon
       .add('.engage .node:not(.entry), .engage .host', { opacity: [0, 1], duration: 250, delay: stagger(60) }, 1200)
       .add(nets, { draw: ['0 0', '0 1'], duration: 450, delay: stagger(40) }, 1350)
-      // exploit + escalate: the path draws node to node
-      .add(dots[0], { fill: RED, duration: 150 }, 2250);
-    [[2300, 0], [2600, 1], [3300, 2], [3600, 3]].forEach(([t, k]) => {
-      tl!.add(attack[k], { draw: ['0 0', '0 1'], duration: 300 }, t)
-        .add(dots[k + 1], { fill: RED, duration: 120 }, t + 290)
-        .add(rings[k + 1], { opacity: [0.9, 0], r: [22, 56], duration: 350, ease: 'outQuad' }, t + 290)
-        .add(pkts[k], { opacity: 1, duration: 150 }, t + 290);
+      // recon probes fan out over the edge; the one aimed inside is stopped by the firewall
+      .add(probes, { draw: ['0 0', '0 1'], duration: 280, delay: stagger(70) }, 1250)
+      .add('.engage .probe-x', { opacity: [0, 0.8], duration: 150 }, 1650)
+      .add('.engage .probe, .engage .probe-x', { opacity: 0.22, duration: 300 }, 1850)
+      .add(dots[0], { fill: RED, duration: 150 }, 2000);
+    // a try that gets stopped: the line runs most of the way, a cross, the reason, then it fades back
+    const stopped = (k: number, t: number) => {
+      tl!.add(deadLines[k], { draw: ['0 0', '0 0.82'], duration: 260, ease: 'inQuad' }, t)
+        .add(deads[k].querySelectorAll('.dead-x, text'), { opacity: [0, 1], duration: 150 }, t + 250)
+        .add(deads[k], { opacity: 0.45, duration: 250 }, t + 600);
+    };
+    // exploit: straight at the API first (no token, no entry), then the login, then the API with its session
+    // escalate: the API reaches inside; the directory refuses the internal server; a pivot through the backups
+    stopped(0, 2030);
+    stopped(1, 3350);
+    const hops: [number, number, Element, Element | null][] = [
+      [2350, 0, dots[1], rings[1]], [2650, 1, dots[2], rings[2]], [3100, 2, dots[3], rings[3]],
+      [3650, 3, backups, null], [3880, 4, dots[4], rings[4]],
+    ];
+    hops.forEach(([t, k, dot, ring]) => {
+      tl!.add(attack[k], { draw: ['0 0', '0 1'], duration: k > 2 ? 220 : 300 }, t)
+        .add(dot, { fill: RED, duration: 120 }, t + (k > 2 ? 210 : 290))
+        .add(pkts[k], { opacity: 1, duration: 150 }, t + (k > 2 ? 210 : 290));
+      if (ring) tl!.add(ring, { opacity: [0.9, 0], r: [22, 56], duration: 350, ease: 'outQuad' }, t + (k > 2 ? 210 : 290));
     });
     tl!
       // report
@@ -356,7 +410,8 @@ const nodes = Object.values(N);
       .add('.engage .finding', { opacity: [0, 1], scale: [0.92, 1], duration: 300, delay: stagger(120) }, 4400)
       // retest: every finding closed
       .add(attack, { stroke: GREEN, duration: 400 }, 5300)
-      .add([...dots].slice(1), { fill: GREEN, duration: 300, delay: stagger(60) }, 5300)
+      .add([...[...dots].slice(1), backups], { fill: GREEN, duration: 300, delay: stagger(60) }, 5300)
+      .add([...deads, '.engage .probe', '.engage .probe-x'], { opacity: 0, duration: 300 }, 5300)
       .add(dots[0], { fill: CARD, duration: 300 }, 5300)
       .add(pkts, { opacity: 0, duration: 200 }, 5300)
       .add(slots, { opacity: 0, duration: 200 }, 5400)
