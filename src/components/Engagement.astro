@@ -1,50 +1,13 @@
 ---
 import { METHOD, STATS } from '../data/site';
 
-// One made-up engagement against "Acme", told in the six steps. The map is a 900 x 900 box: the internet on the
-// left, the edge in the middle, the internal network on the right. The path has the dead ends a real test has.
-type Pt = { x: number; y: number };
-const N: Record<string, Pt & { label: string; note?: string; zone: 'net' | 'edge' | 'int' | 'oos' }> = {
-  me: { x: 110, y: 300, label: 'ME', zone: 'net' },
-  cdn: { x: 110, y: 590, label: 'CDN', note: 'out of scope', zone: 'oos' },
-  pay: { x: 110, y: 740, label: 'PAYMENTS', note: 'out of scope', zone: 'oos' },
-  www: { x: 330, y: 150, label: 'www', note: '443', zone: 'edge' },
-  app: { x: 490, y: 240, label: 'app · login', note: '443', zone: 'edge' },
-  api: { x: 330, y: 350, label: 'api · orders', note: '443', zone: 'edge' },
-  mail: { x: 490, y: 450, label: 'mail', note: '25, 443', zone: 'edge' },
-  vpn: { x: 330, y: 560, label: 'vpn', note: '443', zone: 'edge' },
-  stg: { x: 490, y: 690, label: 'staging', note: '22, 8080', zone: 'edge' },
-  jen: { x: 700, y: 260, label: 'jenkins', zone: 'int' },
-  db: { x: 810, y: 400, label: 'db', zone: 'int' },
-  bak: { x: 690, y: 540, label: 'backups', zone: 'int' },
-  dc: { x: 790, y: 700, label: 'dc01', zone: 'int' },
-};
+import { N, EDGE, LINKS, PATH, FIND, HELD, LOG, type Pt } from '../data/engage';
+
 const curve = (a: Pt, b: Pt) => {
   const mx = (a.x + b.x) / 2;
   return `M${a.x} ${a.y} C ${mx} ${a.y}, ${mx} ${b.y}, ${b.x} ${b.y}`;
 };
 const line = (a: Pt, b: Pt) => `M${a.x} ${a.y} L${b.x} ${b.y}`;
-const EDGE = ['www', 'app', 'api', 'mail', 'vpn', 'stg'];
-const LINKS = [['www', 'app'], ['app', 'api'], ['mail', 'vpn'], ['api', 'db'], ['jen', 'bak'], ['bak', 'dc'], ['jen', 'dc'], ['db', 'bak']];
-// the way in, hop by hop: staging gives the key, the key opens the API, the API reaches inside
-const PATH = [['me', 'stg'], ['me', 'api'], ['api', 'jen'], ['jen', 'bak'], ['bak', 'dc']];
-const FIND = [
-  { at: 'stg', id: 'F-01', sev: 'HIGH', dx: -150, dy: 44 },
-  { at: 'api', id: 'F-02', sev: 'CRITICAL', dx: -178, dy: 40 },
-  { at: 'jen', id: 'F-03', sev: 'CRITICAL', dx: -86, dy: -78 },
-  { at: 'bak', id: 'F-04', sev: 'CRITICAL', dx: -196, dy: 34 },
-];
-const HELD = [{ at: 'app', text: 'LOCKOUT HELD', left: true }, { at: 'vpn', text: 'MFA HELD', left: false }];
-
-// what happens in each step, as short notes beside the map
-const LOG: string[][] = [
-  ['Scope signed: acme.example and its internal 10.0.0.0/16', 'Out of scope: the payment provider and the CDN', 'Rules agreed: no denial of service, a fixed testing window'],
-  ['Subdomain enumeration: six hosts answer', 'staging.acme.example: forgotten, and still public', 'Open ports across the edge: 22, 25, 443, 8080'],
-  ['Password spray on the login: locked out after five tries. Good.', 'VPN: MFA on every account. Good.', 'staging: /.git downloads in full, an API key sits in the config', 'API: /orders/1045 returns another customer\'s order'],
-  ['The API\'s import-from-URL feature fetches internal addresses', 'Jenkins on the inside: its script console needs no login', 'Backups share: an old admin password in a script', 'dc01: domain admin'],
-  ['Four findings: three critical, one high', 'Each one with evidence, a risk rating and the exact fix', 'What held up goes in too: the lockout and the MFA'],
-  ['Fixes shipped, every step replayed', 'The old way in now stops at the first hop', 'Closed.'],
-];
 const nodes = Object.entries(N);
 ---
 <section class="engage" id="engage" aria-labelledby="engage-title">
@@ -81,6 +44,7 @@ const nodes = Object.entries(N);
         <span class="ph-n">00 / 06</span><span class="ph-name">Ready</span>
         <span class="ph-bar">{METHOD.map(() => <i></i>)}</span>
       </div>
+      <div class="view">
       <svg class="map" viewBox="0 0 900 900" preserveAspectRatio="xMidYMid meet">
         <defs>
           <pattern id="eg-grid" width="30" height="30" patternUnits="userSpaceOnUse"><path d="M30 0H0V30" class="gl" /></pattern>
@@ -92,7 +56,8 @@ const nodes = Object.entries(N);
         <path class="scope" d="M262 80 H858 a22 22 0 0 1 22 22 V798 a22 22 0 0 1 -22 22 H262 a22 22 0 0 1 -22 -22 V102 a22 22 0 0 1 22 -22 Z" />
         <text class="zone-t scope-t" x="262" y="66">IN SCOPE · ACME (MADE UP)</text>
         <path class="inner" d="M626 170 H860 V790 H626 Z" />
-        <text class="zone-t inner-t" x="640" y="196">INTERNAL · 10.0.0.0/16</text>
+        <text class="zone-t inner-t" x="642" y="196">INTERNAL</text>
+        <text class="zone-t inner-t" x="642" y="216">10.0.0.0/16</text>
         <text class="zone-t edge-t" x="290" y="112">EDGE</text>
 
         <g class="links">{LINKS.map(([a, b]) => <path d={curve(N[a], N[b])} />)}</g>
@@ -133,6 +98,7 @@ const nodes = Object.entries(N);
         <g class="da" transform={`translate(${N.dc.x - 70} ${N.dc.y + 40})`}><rect width="140" height="30" rx="15" /><text x="70" y="20" text-anchor="middle">DOMAIN ADMIN</text></g>
         <g class="shield" transform={`translate(${N.stg.x - 13} ${N.stg.y - 64})`}><path d="M13 0 L26 5 V14 C26 22 20 28 13 31 C6 28 0 22 0 14 V5 Z" /><path class="sh-t" d="M7 15 l4 4 l8 -8" /></g>
       </svg>
+      </div>
     </div>
   </div>
 </section>
@@ -173,6 +139,10 @@ const nodes = Object.entries(N);
   .ph-bar i { height: 3px; border-radius: 2px; background: var(--rule-strong); transition: background 0.4s; }
   .ph-bar i.done { background: var(--accent); }
   .map { width: 100%; height: auto; max-height: calc(100svh - 150px); overflow: visible; }
+  /* desktops with WebGL get the 3D scene on top of the map's box; the map keeps the box its size */
+  .view { position: relative; border-radius: 18px; }
+  .stage.is-3d .map { visibility: hidden; }
+  .stage.is-3d .view { box-shadow: 0 30px 60px -30px rgba(0, 0, 0, 0.5); }
   .gl { fill: none; stroke: var(--rule); stroke-width: 1; }
   .gridbg { opacity: 0.6; }
   .scope { fill: color-mix(in srgb, var(--card) 40%, transparent); stroke: var(--ink); stroke-width: 2; stroke-dasharray: 12 9; }
@@ -237,6 +207,7 @@ const nodes = Object.entries(N);
   import { DrawSVGPlugin } from 'gsap/DrawSVGPlugin';
   import { reduced } from '../scripts/motion';
   import { lenis } from '../scripts/smooth';
+  import { capable } from '../scripts/webgl';
 
   gsap.registerPlugin(ScrollTrigger, DrawSVGPlugin);
   const section = document.getElementById('engage')!;
@@ -348,17 +319,20 @@ const nodes = Object.entries(N);
   // ---------- each step plays its part when it reaches the middle of the screen ----------
   let cur = -1;
   let run: gsap.core.Tween | undefined;
+  // which timeline the steps drive: the 2D map's, or the 3D scene's once it has loaded
+  let drive = tl;
+  const labelFor = (k: number) => `p${Math.max(0, Math.min(6, k + 1))}`;
   function goTo(k: number) {
     if (k === cur) return;
     cur = k;
-    const label = `p${Math.max(0, Math.min(6, k + 1))}`;
-    const target = tl.labels[label] ?? 0;
-    const dist = target - tl.time();
+    const label = labelFor(k);
+    const target = drive.labels[label] ?? 0;
+    const dist = target - drive.time();
     // forward plays at its own pace (capped if someone flicks past several steps); back rewinds quickly
     const duration = dist >= 0 ? Math.min(dist, 4.5) : Math.min(-dist / 3, 1.2);
     // a fast scroll fires several steps in a row: stop the last move before starting the next, or they fight
     run?.kill();
-    run = tl.tweenTo(label, { duration, ease: dist >= 0 ? 'none' : 'power2.out' });
+    run = drive.tweenTo(label, { duration, ease: dist >= 0 ? 'none' : 'power2.out' });
     steps.forEach((s, i) => s.classList.toggle('on', i === k));
     const shown = Math.max(0, Math.min(6, k + 1));
     phN.textContent = `${String(Math.min(shown, 6)).padStart(2, '0')} / 06`;
@@ -384,5 +358,18 @@ const nodes = Object.entries(N);
     });
     // above the first step, the map resets
     ScrollTrigger.create({ trigger: steps[0], start: 'top 60%', onLeaveBack: () => goTo(-1) });
+  }
+
+  // desktops with WebGL: load the 3D scene, hand it the steps, and jump it to wherever the reader already is
+  const stageEl = section.querySelector<HTMLElement>('.stage')!;
+  if (capable(reduced) && matchMedia('(min-width: 861px)').matches) {
+    import('../scripts/engage3d').then(({ mount }) => {
+      const tl3 = mount(section.querySelector<HTMLElement>('.view')!);
+      run?.kill();
+      drive = tl3;
+      tl3.seek(cur < 0 ? 'p0' : labelFor(cur));
+      stageEl.classList.add('is-3d');
+      if (import.meta.env.DEV) (window as unknown as { __eg3: unknown }).__eg3 = tl3;
+    });
   }
 </script>

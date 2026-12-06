@@ -125,6 +125,7 @@ const ISO = 'matrix(0.894 0.447 -0.894 0.447 0 0)';
 <script>
   import { animate, stagger } from 'animejs';
   import { reduced } from '../../scripts/motion';
+  import { capable } from '../../scripts/webgl';
 
   const rig = document.querySelector<HTMLElement>('.ai-rig');
   if (rig) {
@@ -181,11 +182,7 @@ const ISO = 'matrix(0.894 0.447 -0.894 0.447 0 0)';
     }, { threshold: 0.35 }).observe(rig);
 
     // WebGL, a real pointer, room for it and motion allowed: then load Three.js and the 3D rig, otherwise keep the SVG
-    const capable = () => {
-      if (reduced || !matchMedia('(min-width: 900px) and (hover: hover) and (pointer: fine)').matches) return false;
-      try { return !!document.createElement('canvas').getContext('webgl2'); } catch { return false; }
-    };
-    if (rig.hasAttribute('data-three') && capable()) {
+    if (rig.hasAttribute('data-three') && capable(reduced)) {
       import('../../scripts/rig3d').then((m) => { m.mount(rig); rig.dispatchEvent(new CustomEvent('rig:layer', { detail: cur })); });
     }
   }

@@ -1,0 +1,30 @@
+/* the dark stage the 3D scenes sit on, and their HTML labels; the stage is dark in both themes on purpose */
+.stage3d { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; background: #0b0f15; }
+.stage3d canvas { display: block; width: 100%; height: 100%; }
+.stage3d-labels { position: absolute; inset: 0; pointer-events: none; }
+.stage3d::after { content: ''; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+  box-shadow: inset 0 0 0 1px rgba(143, 179, 217, 0.12), inset 0 0 120px rgba(0, 0, 0, 0.55); }
+
+.s3-label { font: 500 11.5px/1.2 var(--mono); letter-spacing: 0.04em; color: #c9d6e3; white-space: nowrap; pointer-events: none; }
+.s3-host { display: grid; justify-items: center; gap: 2px; text-shadow: 0 1px 6px #000; }
+.s3-host b { font-weight: 600; font-size: 12px; color: #e7eef6; }
+.s3-host i { font-style: normal; font-size: 10px; color: #7f93a8; }
+.s3-host.oos b { color: #7f93a8; text-decoration: line-through; text-decoration-color: #ff4b42; }
+.s3-zone { font-size: 10.5px; font-weight: 600; letter-spacing: 0.16em; color: #6f87a3; }
+.s3-zone em { font-style: normal; color: #9fb8d6; }
+.s3-pill { padding: 4px 10px; border-radius: 999px; font-size: 10.5px; font-weight: 600; letter-spacing: 0.08em; border: 1px solid currentColor; background: rgba(11, 15, 21, 0.82); backdrop-filter: blur(4px); }
+.s3-held { color: #36d98a; }
+.s3-da { color: #fff; background: #d8322a; border-color: #ff6b62; box-shadow: 0 0 24px rgba(255, 75, 66, 0.55); }
+.s3-find { display: flex; gap: 8px; align-items: center; padding: 6px 10px; border-radius: 8px; background: rgba(11, 15, 21, 0.88); border: 1px solid rgba(143, 179, 217, 0.25); backdrop-filter: blur(4px); font-weight: 600; font-size: 11px; }
+.s3-find .id { color: #7f93a8; }
+.s3-find .sev { color: #ff4b42; }
+.s3-find .sev.high { color: #f5a23a; }
+.s3-find .sw { display: grid; }
+.s3-find .sw > * { grid-area: 1 / 1; }
+.s3-find .ok { color: #36d98a; }
+.s3-layer { display: flex; align-items: baseline; gap: 8px; font-size: 12.5px; color: #8ea2b7; transition: color 0.3s; }
+.s3-layer span { font-size: 10.5px; color: #5d7186; }
+.s3-layer.on { color: #f1f5f9; }
+.s3-layer.on span { color: #ff4b42; }
+.s3-tag { font-size: 9.5px; letter-spacing: 0.1em; color: #7f93a8; text-transform: uppercase; }
+.s3-hint { position: absolute; left: 16px; bottom: 12px; font: 500 10.5px var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: #5d7186; pointer-events: none; }
