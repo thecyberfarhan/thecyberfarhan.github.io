@@ -1,0 +1,112 @@
+---
+// The heavy tier: what the model is, and the three ways of running it on the 16 GB card that were actually
+// benchmarked. Each card's bar is the card's memory: the weights (fixed), what the context and drafting add,
+// and what is left. All numbers come from HEAVY in data/ai.ts.
+import { HEAVY } from '../../data/ai';
+import '../../styles/ai.css';
+interface Props { label?: string }
+const { label = 'The heavy one' } = Astro.props;
+const pct = (mb: number) => ((mb / HEAVY.card) * 100).toFixed(2);
+const gb = (mb: number) => (mb / 1024).toFixed(1);
+---
+<div class="ai-heavy" data-scout="heavy">
+  <div class="ai-sub" data-reveal>
+    <div><p class="label">{label}</p><h3>A 27B on a 16 GB card.</h3></div>
+    <p>{HEAVY.name} is what I load when a job is too big for the daily drivers. Before it got the job I ran it three ways on the RX 6800 and measured each one.</p>
+  </div>
+
+  <div class="layout">
+    <dl class="facts" data-reveal="stagger">
+      {HEAVY.facts.map(([k, v]) => <div><dt class="label">{k}</dt><dd>{v}</dd></div>)}
+    </dl>
+
+    <div class="main">
+    <ol class="configs" data-reveal="stagger">
+      {HEAVY.configs.map((c) => (
+        <li class:list={['cfg', { pick: c.pick }]}>
+          <div class="top">
+            <h4>{c.name}</h4>
+            {c.pick ? <span class="tag">My pick</span> : <span class="tag ghost">Tested</span>}
+          </div>
+          <p class="speed"><b>{c.speed}</b></p>
+          <div class="mem" aria-label={`${c.used[0] === c.used[1] ? c.used[0].toLocaleString('en') : `${c.used[0].toLocaleString('en')} to ${c.used[1].toLocaleString('en')}`} MB of ${HEAVY.card.toLocaleString('en')} MB used`}
+            style={`--w:${pct(HEAVY.weights)};--u0:${pct(c.used[0])};--u1:${pct(c.used[1])}`}>
+            <i class="w"></i><i class="kv"></i><i class="var"></i>
+          </div>
+          <p class="mem-key label"><span><i class="sw w"></i>Weights {gb(HEAVY.weights)} GB</span><span><i class="sw kv"></i>Context{c.draft.includes('GPU') ? ' + draft' : ''}</span><span class="free">{c.free} free</span></p>
+          <dl class="spec">
+            <div><dt>Context</dt><dd>{c.ctx}</dd></div>
+            <div><dt>Drafting</dt><dd>{c.draft}</dd></div>
+            <div><dt>Drafts accepted</dt><dd>{c.accept}</dd></div>
+          </dl>
+        </li>
+      ))}
+    </ol>
+
+  <div class="after" data-reveal>
+    <p class="why">{HEAVY.why}</p>
+    <div class="ver">
+      <p class="label">Checked on every setup, all passed</p>
+      <ul>{HEAVY.verified.map((v) => <li>{v}</li>)}</ul>
+    </div>
+  </div>
+    </div>
+  </div>
+</div>
+
+<style>
+  .layout { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 2.2fr); gap: 20px; align-items: start; }
+  .facts { display: grid; gap: 0; border-top: 1px solid var(--rule); }
+  .facts > div { padding: 12px 0; border-bottom: 1px solid var(--rule); }
+  .facts dd { margin-top: 4px; color: var(--soft); font-size: 14.5px; line-height: 1.45; }
+
+  .configs { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+  .cfg { display: flex; flex-direction: column; gap: 12px; padding: 20px; background: var(--card); border: 1px solid var(--rule); border-radius: 14px; }
+  .cfg.pick { border-color: color-mix(in srgb, var(--accent) 55%, var(--rule)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 30%, transparent); }
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .top h4 { font: 400 1.35rem/1.1 var(--serif); }
+  .tag { font: 600 10.5px var(--mono); letter-spacing: 0.1em; text-transform: uppercase; padding: 4px 9px; border-radius: 999px; background: var(--accent); color: var(--on-accent); white-space: nowrap; }
+  .tag.ghost { background: none; color: var(--muted); box-shadow: inset 0 0 0 1px var(--rule-strong); }
+  .speed b { font: 600 20px var(--mono); color: var(--ink); }
+
+  /* the card's memory: weights, then what the context (and an on-card draft) adds, then a band where it
+     moved during the run; what is left is the track itself */
+  .mem { position: relative; height: 16px; border-radius: 5px; overflow: hidden; background: color-mix(in srgb, var(--ink) 8%, var(--card)); box-shadow: inset 0 0 0 1px var(--rule); }
+  .mem i { position: absolute; top: 0; bottom: 0; left: 0; transform-origin: left center; transition: transform 1s var(--ease-out); }
+  .mem .w { width: calc(var(--w) * 1%); background: color-mix(in srgb, var(--ink) 70%, var(--card)); }
+  .mem .kv { left: calc(var(--w) * 1%); width: calc((var(--u0) - var(--w)) * 1%); background: color-mix(in srgb, var(--ink) 38%, var(--card)); }
+  .mem .var { left: calc(var(--u0) * 1%); width: calc((var(--u1) - var(--u0)) * 1%); background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--ink) 38%, var(--card)) 0 3px, transparent 3px 6px); }
+  :global(.js-motion) .ai-heavy:not(.on) .mem i { transform: scaleX(0); }
+  .mem-key { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 10.5px; }
+  .mem-key span { display: inline-flex; align-items: center; gap: 5px; }
+  .mem-key .free { margin-left: auto; color: var(--ink); }
+  .sw { width: 9px; height: 9px; border-radius: 2px; }
+  .sw.w { background: color-mix(in srgb, var(--ink) 70%, var(--card)); }
+  .sw.kv { background: color-mix(in srgb, var(--ink) 38%, var(--card)); }
+
+  .spec { display: grid; gap: 6px; padding-top: 12px; border-top: 1px solid var(--rule); }
+  .spec > div { display: flex; justify-content: space-between; gap: 12px; font-size: 13.5px; }
+  .spec dt { color: var(--muted); }
+  .spec dd { color: var(--ink); text-align: right; }
+
+  .after { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 28px; margin-top: 26px; align-items: start; }
+  .why { color: var(--soft); font-size: 15.5px; line-height: 1.6; padding-left: 14px; border-left: 2px solid var(--accent); }
+  .ver ul { list-style: none; display: grid; gap: 8px; margin-top: 10px; }
+  .ver li { position: relative; padding-left: 22px; color: var(--soft); font-size: 14.5px; }
+  .ver li::before { content: ''; position: absolute; left: 2px; top: 0.45em; width: 10px; height: 6px; border-left: 2px solid var(--ok); border-bottom: 2px solid var(--ok); rotate: -45deg; }
+
+  @media (max-width: 1100px) { .layout { grid-template-columns: 1fr; } .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; } }
+  @media (max-width: 860px) { .configs { grid-template-columns: 1fr; } .after { grid-template-columns: 1fr; gap: 22px; } }
+  @media (max-width: 560px) { .facts { grid-template-columns: 1fr; } }
+  @media (prefers-reduced-motion: reduce) { .mem i { transition: none; } }
+</style>
+
+<script>
+  import { initReveals } from '../../scripts/motion';
+  const root = document.querySelector<HTMLElement>('.ai-heavy');
+  if (root) {
+    initReveals(root);
+    // the bars fill once the cards come into view
+    new IntersectionObserver(([e], io) => { if (e.isIntersecting) { root.classList.add('on'); io.disconnect(); } }, { threshold: 0.25 }).observe(root.querySelector('.configs')!);
+  }
+</script>

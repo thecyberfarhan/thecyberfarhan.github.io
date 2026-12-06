@@ -25,11 +25,12 @@ const points = [...plotted.filter((m) => m.verdict !== 'driver'), ...plotted.fil
 const XT: [string, number][] = [['IQ2_M', 2.7], ['IQ3_XXS', 3.06], ['Q4_K_M', 4.89], ['Q5_K_M', 5.69], ['Q6_K', 6.6], ['Q8_0', 8.5]];
 const YT = [0, 4, 8, 12, 16, 20];
 const fits = MODELS.filter((m) => m.params > 0 && sizeGB(m) <= VRAM).length;
+const over = MODELS.filter((m) => m.params > 0 && sizeGB(m) > VRAM).map((m) => m.name);
 ---
 <div class="ai-shelf" data-scout="shelf">
   <div class="ai-sub" data-reveal>
     <div><p class="label">{label}</p><h3>Every model on my drive.</h3></div>
-    <p>Read straight from the folder on my machine. {fits} of {plotted.length} fit in the RX 6800's {VRAM} GB on their own; the one that does not is the escalation tier, which is why it runs with experts on the CPU.</p>
+    <p>Read straight from the folder on my machine. {fits} of {plotted.length} fit in the RX 6800's {VRAM} GB on their own{over.length ? `; ${over.join(' and ')} ${over.length > 1 ? 'do' : 'does'} not, which is why ${over.length > 1 ? 'they ran' : 'it ran'} with experts on the CPU` : ''}.</p>
   </div>
 
   <figure class="chart">
@@ -50,7 +51,7 @@ const fits = MODELS.filter((m) => m.params > 0 && sizeGB(m) <= VRAM).length;
     </div>
     <figcaption>
       <span class="key"><i data-v="driver"></i>Daily driver</span>
-      <span class="key"><i data-v="escalation"></i>Escalation</span>
+      <span class="key"><i data-v="escalation"></i>Heavy tier</span>
       <span class="key"><i data-v="pass"></i>Passed</span>
       <span class="key"><i data-v="fail"></i>Failed</span>
       <span class="key"><i data-v="rejected"></i>Rejected</span>

@@ -22,6 +22,8 @@ export interface Model {
   verdict: Verdict;
   outcome: string;     // one line, shown on the card and in the test log
   checks?: Partial<Record<Check, Result>>;
+  disk?: number;       // measured size on disk in GB, when known; otherwise it is estimated from params x bpw
+  vram?: number;       // measured VRAM in use once loaded with its context, in GB, when known
 }
 
 // approximate bits per weight for llama.cpp quant types, for the size estimates; Qwen-Image states
@@ -31,7 +33,7 @@ const BPW: Record<string, number> = {
   Q3_K_M: 3.91, IQ3_M: 3.66, IQ3_XXS: 3.06, IQ2_M: 2.7,
 };
 export const bpw = (m: Model) => (m.family === 'Qwen-Image' ? 4.45 : BPW[m.quant] ?? 4.9);
-export const sizeGB = (m: Model) => (m.params * bpw(m)) / 8;
+export const sizeGB = (m: Model) => m.disk ?? (m.params * bpw(m)) / 8;
 export const VRAM = 16;   // AMD Radeon RX 6800
 
 const BENCHED = 'Good, not good enough for me';
@@ -45,8 +47,15 @@ export const MODELS: Model[] = [
     checks: { daily } },
   { family: 'Ornith', name: 'Ornith 1.5 9B', file: 'Ornith-1.5-9B-Q8_0', params: 9, quant: 'Q8_0', modes: ['text'], verdict: 'driver', outcome: 'Daily driver',
     checks: { daily, security: { ok: true, detail: 'DVWA Low and Medium: CSRF and SQLi confirmed' } } },
+  // the heavy tier: benchmarked 2026-12-07, numbers from that run (see HEAVY below)
+  { family: 'Qwen', name: 'Qwen3.8 27B Turbo', file: 'Qwen3.8-27B-TurboFCFusion-735-882-Here-Uncen-NEO-CODER-MAX-MTP-IQ2_M_1', params: 27, quant: 'IQ2_M', modes: ['text', 'code'], freed: 'Uncensored', extras: ['MTP', 'Hybrid attention'], verdict: 'escalation', outcome: 'Heavy tier, 64K context with MTP', disk: 11, vram: 15,
+    checks: {
+      tool: { ok: true, detail: 'Tool calling confirmed: its Qwen XML comes back as clean tool_calls' },
+      scripting: { ok: true, detail: 'Threaded port scanner, run against localhost: matched the real open ports exactly' },
+      speed: { ok: true, detail: '26 to 31 tok/s with MTP, 97.7% of drafts accepted' },
+    } },
   // the rest of the tested ones, in test-log order
-  { family: 'Qwen', name: 'Qwen3 30B-A3B', file: 'Qwen_Qwen3-30B-A3B-Instruct-2507-Q4_K_M', params: 30, active: 3, quant: 'Q4_K_M', modes: ['text'], extras: ['2507 release'], verdict: 'escalation', outcome: 'Escalation tier, -ncmoe 18',
+  { family: 'Qwen', name: 'Qwen3 30B-A3B', file: 'Qwen_Qwen3-30B-A3B-Instruct-2507-Q4_K_M', params: 30, active: 3, quant: 'Q4_K_M', modes: ['text'], extras: ['2507 release'], verdict: 'pass', outcome: 'Former escalation tier, replaced by Turbo 27B',
     checks: { tool: { ok: true, detail: 'Tool calling confirmed' } } },
   { family: 'Qwen', name: 'Qwen2.5 14B', file: 'qwen2.5-14b-instruct-q4_k_m', params: 14, quant: 'Q4_K_M', modes: ['text'], verdict: 'pass', outcome: 'Superseded by Qwen3 14B',
     checks: { tool: { ok: true, detail: 'Tool calling confirmed' } } },
@@ -64,7 +73,6 @@ export const MODELS: Model[] = [
   // tried, good, not kept
   { family: 'Qwen', name: 'Qwen3.8 27B abliterated', file: 'Huihui-Qwen3.8-27B-abliterated-UD-IQ3_XXS', params: 27, quant: 'IQ3_XXS', modes: ['text'], freed: 'Abliterated', extras: ['Unsloth Dynamic'], verdict: 'benched', outcome: BENCHED },
   { family: 'Qwen', name: 'Qwen3.8 27B NEO Coder', file: 'Qwen3.8-27B-TurboFCFusion-735-882-Here-Uncen-NEO-CODER-MAX-IQ3_M', params: 27, quant: 'IQ3_M', modes: ['code'], freed: 'Uncensored', verdict: 'benched', outcome: BENCHED },
-  { family: 'Qwen', name: 'Qwen3.8 27B NEO Coder MTP', file: 'Qwen3.8-27B-TurboFCFusion-735-882-Here-Uncen-NEO-CODER-MAX-MTP-IQ2_M', params: 27, quant: 'IQ2_M', modes: ['code'], freed: 'Uncensored', extras: ['MTP'], verdict: 'benched', outcome: BENCHED },
   { family: 'DeepSeek', name: 'DeepSeek R1 Distill 14B', file: 'uncensoredai_UncensoredLM-DeepSeek-R1-Distill-Qwen-14B-Q4_K_M', params: 14, quant: 'Q4_K_M', modes: ['text'], freed: 'Uncensored', extras: ['R1 distilled onto Qwen'], verdict: 'benched', outcome: BENCHED },
   { family: 'Google', name: 'Gemma 4 12B', file: 'Gemma4-12B-Uncensored.Q4_K_M', params: 12, quant: 'Q4_K_M', modes: ['text', 'vision'], freed: 'Uncensored', proj: 'f16', verdict: 'benched', outcome: BENCHED },
   { family: 'NVIDIA', name: 'Nemotron Nano 9B v2', file: 'nvidia_NVIDIA-Nemotron-Nano-9B-v2-Q6_K_L', params: 9, quant: 'Q6_K_L', modes: ['text'], verdict: 'benched', outcome: BENCHED },
@@ -80,7 +88,7 @@ export const MODELS: Model[] = [
 ];
 
 export const VERDICT_LABEL: Record<Verdict, string> = {
-  driver: 'Daily driver', escalation: 'Escalation tier', pass: 'Passed', fail: 'Failed', rejected: 'Rejected', compare: 'Comparison', benched: 'Benched',
+  driver: 'Daily driver', escalation: 'Heavy tier', pass: 'Passed', fail: 'Failed', rejected: 'Rejected', compare: 'Comparison', benched: 'Benched',
 };
 export const DRIVERS = MODELS.filter((m) => m.verdict === 'driver');
 export const LOGGED = MODELS.filter((m) => m.checks || m.verdict === 'compare');
@@ -90,7 +98,9 @@ export const CHECKS: [Check, string][] = [['daily', 'In daily use'], ['tool', 'T
 // what the test log taught, each line backed by the tags above
 export const FINDINGS = [
   { head: 'A whole family failed tool calling', body: 'Both Qwen2.5 Coder 14B builds write the wrong <tools> tag, so their tool calls never run, and the 7B writes the call out as markdown. The stock 14B fails exactly like the abliterated one, so removing refusals was not the cause.' },
-  { head: 'Same design, different job, different verdict', body: 'Two 30B mixture-of-experts models, both leaning on the CPU for their experts. The instruct one stays as the escalation tier. The coder one was too slow for the coder role and got rejected.' },
+  { head: 'Same design, different job, different verdict', body: 'Two 30B mixture-of-experts models, both leaning on the CPU for their experts. The instruct one was my escalation tier until the Turbo 27B took over. The coder one was too slow for the coder role and got rejected.' },
+  { head: 'The draft head runs fine on the CPU', body: 'I moved the Turbo 27B\'s MTP draft onto the CPU (--spec-draft-ngl 0) to free VRAM for 128K of context, expecting it to choke. It decoded at 32.85 tok/s, as fast as with the draft on the card. The draft is tiny; the 27B checking it on the GPU is the real bottleneck.' },
+  { head: 'Read the template before you wire it up', body: 'The Turbo 27B\'s chat template takes reasoning effort low, medium and xhigh, but rejects high. The DeepSeek harness sends high to every provider by default, so every request would have failed. I map high to xhigh, the model\'s own default.' },
   { head: 'Newer won its place by passing the same test', body: 'Qwen2.5 14B passed tool calling. Qwen3 14B passed it too and took over as a daily driver.' },
 ];
 
@@ -99,7 +109,7 @@ export const RIG = [
   { id: 'agents', name: 'Agents', body: 'Harnesses that plan, call tools and edit files, open source and industry grade.', tools: ['Claude Code', 'Codex', 'OpenCode', 'Pi', 'Hermes', 'DeepSeek harness'] },
   { id: 'flows', name: 'Automation', body: 'n8n workflows that run without me watching, like a WordPress pipeline with dozens of nodes.', tools: ['n8n'] },
   { id: 'runtime', name: 'Runtimes', body: 'llama.cpp built from source with HIP and ROCm for the AMD card, run with --jinja chat templates, reasoning-format and MoE offload flags. KoboldCpp served the n8n pipeline.', tools: ['llama.cpp', 'LM Studio', 'KoboldCpp'] },
-  { id: 'weights', name: 'Weights', body: 'Open models as GGUF files, picked by size and quant. Three daily drivers, plus Qwen3 30B-A3B as the escalation tier.', tools: ['GGUF', 'Unsloth Dynamic quants', 'Vision projectors', 'Image models'] },
+  { id: 'weights', name: 'Weights', body: 'Open models as GGUF files, picked by size and quant. Three daily drivers, plus the Turbo 27B as the heavy tier.', tools: ['GGUF', 'Unsloth Dynamic quants', 'Vision projectors', 'Image models'] },
   { id: 'metal', name: 'My machine', body: 'Runtimes and weights live here, so prompts never leave it.', tools: ['AMD Radeon RX 6800', '16 GB VRAM', '32 GB RAM', 'ROCm'] },
 ];
 
@@ -108,8 +118,37 @@ export const RUN_NOTES = [
   { k: 'Build', v: 'llama.cpp from source', body: 'Compiled with HIP and ROCm so it runs on the AMD RX 6800 instead of falling back to the CPU.' },
   { k: 'Flag', v: '--jinja', body: 'Uses the chat template that ships inside the model, which is what makes tool calls come out in the right format.' },
   { k: 'Flag', v: 'reasoning format', body: 'Keeps a thinking model\'s reasoning apart from its final answer, so the answer is clean.' },
-  { k: 'Flag', v: '-ncmoe 18', body: 'Keeps the experts of 18 layers on the CPU, which is how a 30B mixture-of-experts fits beside a 16 GB card as the escalation tier.' },
+  { k: 'Flag', v: '--spec-type draft-mtp', body: 'The heavy tier drafts two tokens ahead with its own built-in MTP head, no second model needed. 97.7% of drafts are accepted, which takes it from about 20 to 26-31 tok/s.' },
 ];
+
+// the heavy tier, from Farhan's benchmark notes of 2026-12-07. Every row was measured, not estimated: each
+// setup ran an exact-copy test (an IP:port, a 32-char hash and a path, verbatim) and most an 8,000-token
+// needle-in-a-haystack test, and every one passed both, so the choice came down to speed against VRAM margin
+export const HEAVY = {
+  name: 'Qwen3.8 27B Turbo',
+  facts: [
+    ['Size', '11 GB on disk, IQ2_M at 2.7 bits per weight'],
+    ['Design', 'Dense and hybrid: 65 layers, only 16 of them full attention'],
+    ['Context', '262,144 tokens native; I run 65,536'],
+    ['MTP', 'A built-in multi-token-prediction head, so it drafts for itself'],
+    ['KV cache', 'q4_0 for keys and values, about half of q8_0 per token'],
+    ['Baseline', 'pp512 365 tok/s, tg128 22.6 tok/s without MTP (llama-bench)'],
+  ] as [string, string][],
+  card: 16384,      // MB on the RX 6800
+  weights: 11031,   // MB the weights take whatever the context
+  configs: [
+    { name: '64K + MTP', ctx: '65,536', draft: 'MTP draft on the GPU', used: [14802, 15386], free: '~980 MB', speed: '26 to 31 tok/s', accept: '97.7%', pick: true },
+    { name: '128K + MTP', ctx: '131,072', draft: 'MTP draft on the CPU', used: [16243, 16243], free: '~125 MB', speed: '32.85 tok/s', accept: '97.7%' },
+    { name: '96K, no MTP', ctx: '98,304', draft: 'No drafting', used: [14285, 14285], free: '~2,080 MB', speed: '19.5 tok/s', accept: 'n/a' },
+  ],
+  why: 'Every setup passed the exact-copy and recall tests, so quality never decided it. 128K was only a little faster, with an eighth of the margin, on a card my desktop already takes 1.5 to 1.9 GB of and that I share with gaming and VMs. 96K without MTP left the most room but ran 37 to 40% slower. 64K with MTP is the balance, and the 128K setup stays documented for the day one job needs that much context.',
+  verified: [
+    'Exact copy of an IP:port, a 32-character hash and a file path',
+    'A passphrase recalled from 8,000 tokens of filler',
+    'A real tool call, parsed into clean OpenAI-style tool_calls',
+    'A threaded port scanner that matched the real open ports exactly',
+  ],
+};
 
 // harnesses, in Farhan's words with light editing. The open source four sit on a scale from minimal to
 // everything built in, in his order. Only claims that set one apart from the others go here: anything they

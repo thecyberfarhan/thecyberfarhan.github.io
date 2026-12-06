@@ -7,11 +7,12 @@ import Shelf from '../../components/ai/Shelf.astro';
 import Harness from '../../components/ai/Harness.astro';
 import Flows from '../../components/ai/Flows.astro';
 import RunNotes from '../../components/ai/RunNotes.astro';
+import Heavy from '../../components/ai/Heavy.astro';
 import { MODELS, DRIVERS, FLOWS, VRAM } from '../../data/ai';
 import '../../styles/ai.css';
 
 const description = `How Farhan Hussain runs AI on his own machine: ${MODELS.length} open models tested on an RX 6800 for tool calling and real security tasks, llama.cpp built with ROCm, and workflows in n8n and with agents.`;
-const PARTS: [string, string][] = [['rig', 'The rig'], ['run', 'Run notes'], ['tests', 'Test log'], ['shelf', 'The shelf'], ['harnesses', 'Harnesses'], ['workflows', 'Workflows']];
+const PARTS: [string, string][] = [['rig', 'The rig'], ['run', 'Run notes'], ['tests', 'Test log'], ['shelf', 'The shelf'], ['heavy', 'The heavy one'], ['harnesses', 'Harnesses'], ['workflows', 'Workflows']];
 ---
 <Base title="AI workbench | Farhan Hussain" description={description} path="/ai/">
   <section class="hub wrap" id="ai-hub" aria-labelledby="ai-h1">
@@ -39,8 +40,9 @@ const PARTS: [string, string][] = [['rig', 'The rig'], ['run', 'Run notes'], ['t
     <div class="ai-part" id="run"><RunNotes label="02 · Run notes" /></div>
     <div class="ai-part" id="tests"><TestLog label="03 · The test log" /></div>
     <div class="ai-part" id="shelf"><Shelf label="04 · The shelf" /></div>
-    <div class="ai-part" id="harnesses"><Harness label="05 · Harnesses" /></div>
-    <div class="ai-part" id="workflows"><Flows label="06 · Built with it" /></div>
+    <div class="ai-part" id="heavy"><Heavy label="05 · The heavy one" /></div>
+    <div class="ai-part" id="harnesses"><Harness label="06 · Harnesses" /></div>
+    <div class="ai-part" id="workflows"><Flows label="07 · Built with it" /></div>
   </section>
   <Contact slot="after" />
 </Base>

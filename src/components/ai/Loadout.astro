@@ -1,27 +1,28 @@
 ---
-// The homepage's AI piece: the three daily drivers and the escalation tier as cartridges, loading one at a time
-// into the RX 6800. The gauge fills to each model's estimated size; the escalation tier does not fit in 16 GB
-// and spills onto the CPU, which is exactly why it runs with -ncmoe 18.
+// The homepage's AI piece: the three daily drivers and the heavy tier as cartridges, loading one at a time
+// into the RX 6800. The gauge fills to each model's size (measured VRAM in use when known, otherwise the
+// estimate); the CPU zone past the card only shows when something actually spills into it.
 import { MODELS, DRIVERS, VRAM, sizeGB, type Model } from '../../data/ai';
 import '../../styles/ai.css';
 
 const esc = MODELS.find((m) => m.verdict === 'escalation')!;
 const line = (m: Model) => {
-  if (m.verdict === 'escalation') return 'Escalation tier: experts parked on the CPU with -ncmoe 18';
+  if (m.verdict === 'escalation') return 'Heavy tier: 64K of context and MTP, about 1 GB of the card left';
   const hit = (['tool', 'security', 'scripting'] as const).map((c) => m.checks?.[c]).find((r) => r?.ok);
   return hit ? hit.detail : m.modes.includes('vision') ? `Text and vision, mmproj ${m.proj}` : 'In my daily rotation';
 };
-const carts = [...DRIVERS, esc].map((m) => ({ m, size: +sizeGB(m).toFixed(1) }));
+const carts = [...DRIVERS, esc].map((m) => ({ m, size: +(m.vram ?? sizeGB(m)).toFixed(1) }));
 const SPILL = 4;   // gauge room past the card, for what spills onto the CPU
+const spills = carts.some((c) => c.size > VRAM);
 ---
 <div class="loadout" data-scout="loadout">
-  <ol class="rack" aria-label="Daily drivers and the escalation tier">
+  <ol class="rack" aria-label="Daily drivers and the heavy tier">
     {carts.map(({ m, size }, i) => (
       <li style={`--i:${i}`}>
         <button type="button" class="cart" data-v={m.verdict} data-size={size} data-name={m.name} data-line={line(m)} aria-pressed={i === 0 ? 'true' : 'false'}>
-          <span class="label fam">{m.family} · {m.verdict === 'driver' ? 'daily driver' : 'escalation'}</span>
+          <span class="label fam">{m.family} · {m.verdict === 'driver' ? 'daily driver' : 'heavy tier'}</span>
           <b>{m.name}</b>
-          <span class="meta">{m.quant} · ≈ {size} GB</span>
+          <span class="meta">{m.quant} · {m.vram ? `${size} GB loaded` : `≈ ${size} GB`}</span>
           <span class="pins" aria-hidden="true"></span>
         </button>
       </li>
@@ -34,11 +35,11 @@ const SPILL = 4;   // gauge room past the card, for what spills onto the CPU
       <div><p class="label">Loaded into</p><p class="card-name">AMD Radeon RX 6800</p></div>
     </div>
     <p class="readout"><b class="nm">{carts[0].m.name}</b><span><span class="gb">{carts[0].size}</span> of {VRAM} GB</span></p>
-    <div class="gauge" style={`--a:0;--b:0;--cells:${VRAM};--spill:${SPILL}`} aria-hidden="true">
+    <div class:list={['gauge', { solo: !spills }]} style={`--a:0;--b:0;--cells:${VRAM};--spill:${SPILL}`} aria-hidden="true">
       <div class="vram"><i class="fill"></i></div>
-      <div class="cpu"><i class="fill"></i><span class="label">CPU</span></div>
+      {spills && <div class="cpu"><i class="fill"></i><span class="label">CPU</span></div>}
     </div>
-    <div class="scale label" style={`--cells:${VRAM};--spill:${SPILL}`} aria-hidden="true"><span class="v"><i>0</i><i>{VRAM / 2}</i><i>{VRAM} GB</i></span><span class="c">+ system RAM</span></div>
+    <div class:list={['scale label', { solo: !spills }]} style={`--cells:${VRAM};--spill:${SPILL}`} aria-hidden="true"><span class="v"><i>0</i><i>{VRAM / 2}</i><i>{VRAM} GB</i></span>{spills && <span class="c">+ system RAM</span>}</div>
     <p class="status">{line(carts[0].m)}</p>
   </div>
 </div>
@@ -91,6 +92,7 @@ const SPILL = 4;   // gauge room past the card, for what spills onto the CPU
   .scale .v { display: flex; justify-content: space-between; }
   .scale i { font-style: normal; }
   .scale .c { color: var(--accent-ink); text-align: center; }
+  .gauge.solo, .scale.solo { grid-template-columns: 1fr; }
   .status { margin-top: 18px; padding-left: 12px; border-left: 2px solid var(--accent); color: var(--soft); font-size: 15px; min-height: 2.9em; }
 
   @media (max-width: 900px) {

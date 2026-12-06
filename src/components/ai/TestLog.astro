@@ -8,7 +8,7 @@ const { label = 'The test log' } = Astro.props;
 
 const benched = MODELS.filter((m) => m.verdict === 'benched');
 const n = (v: Verdict) => MODELS.filter((m) => m.verdict === v).length;
-const SUMMARY: [Verdict, string][] = [['driver', 'daily drivers'], ['escalation', 'escalation tier'], ['pass', 'passed'], ['fail', 'failed'], ['rejected', 'rejected'], ['compare', 'comparison'], ['benched', 'benched']];
+const SUMMARY: [Verdict, string][] = [['driver', 'daily drivers'], ['escalation', 'heavy tier'], ['pass', 'passed'], ['fail', 'failed'], ['rejected', 'rejected'], ['compare', 'comparison'], ['benched', 'benched']];
 ---
 <div class="ai-log" data-scout="testlog">
   <div class="ai-sub" data-reveal>
