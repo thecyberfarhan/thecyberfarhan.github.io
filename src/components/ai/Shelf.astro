@@ -110,6 +110,10 @@ const fits = MODELS.filter((m) => m.params > 0 && sizeGB(m) <= VRAM).length;
   .grid { position: absolute; left: 0; right: 0; bottom: calc(var(--y) * 1%); height: 1px; background: color-mix(in srgb, var(--rule) 70%, transparent); }
   .xt { position: absolute; bottom: -32px; left: calc(var(--x) * 1%); translate: -50% 0; display: flex; flex-direction: column; align-items: center; font: 500 10px/1.25 var(--mono); color: var(--muted); white-space: nowrap; }
   .xt b { font-weight: 600; color: var(--soft); }
+  /* the two in-between quants sit on a second row, so neighbours never run into each other */
+  .xt.minor { bottom: -60px; }
+  .xt.minor::before { content: ''; width: 1px; height: 22px; margin-top: -24px; background: var(--rule-strong); }
+  .chart:has(.xt.minor) .plot { margin-bottom: 64px; }
   /* points: positioned by the script (percent until then), centred on their spot */
   .pt { position: absolute; width: 12px; height: 12px; padding: 0; translate: -50% -50%; border-radius: 50%; background: var(--vc); border: 2px solid var(--card); z-index: 2; transition: scale 0.25s cubic-bezier(0.3, 1.6, 0.5, 1), opacity 0.3s, box-shadow 0.25s; }
   .pt[data-v='fail'] { background: var(--card); border: 2px solid var(--accent); }
@@ -197,6 +201,7 @@ const fits = MODELS.filter((m) => m.params > 0 && sizeGB(m) <= VRAM).length;
     .plot { margin: 8px 4px 34px 40px; height: 260px; }
     .yt { left: -42px; width: 36px; font-size: 9.5px; }
     .xt.minor { display: none; }
+    .chart:has(.xt.minor) .plot { margin-bottom: 34px; }
     .xt { font-size: 9px; }
     .lab { font-size: 10px; }
     .offload .label { display: none; }

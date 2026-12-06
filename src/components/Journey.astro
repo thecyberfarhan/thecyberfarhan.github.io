@@ -216,10 +216,13 @@ JOURNEY.forEach((s, i) => {
         t.classList.add('ico');
         t.textContent = icon ?? '';
         pins.appendChild(t); els.push(t);
-        const xg = document.createElementNS(NS, 'path');
-        xg.setAttribute('d', `M ${ax + 18} ${ay - 6} l 12 12 M ${ax + 30} ${ay - 6} l -12 12`);
-        xg.classList.add('x');
-        pins.appendChild(xg); els.push(xg);
+        // the cross beside the pin; phones skip it, the text starts right there and the stamp says the same
+        if (!narrow) {
+          const xg = document.createElementNS(NS, 'path');
+          xg.setAttribute('d', `M ${ax + 18} ${ay - 6} l 12 12 M ${ax + 30} ${ay - 6} l -12 12`);
+          xg.classList.add('x');
+          pins.appendChild(xg); els.push(xg);
+        }
       }
       // a main stop with side skills gets a bracket down its side for as long as they ran
       if (until && !narrow) {

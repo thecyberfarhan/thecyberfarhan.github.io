@@ -192,7 +192,7 @@ html:active-view-transition [data-enter='kids'] > [style*='view-transition-name'
 @keyframes scout-dots { 0% { box-shadow: 10px 0 transparent, 20px 0 transparent; } 33% { box-shadow: 10px 0 currentColor, 20px 0 transparent; } 66% { box-shadow: 10px 0 currentColor, 20px 0 currentColor; } }
 @keyframes scout-pop { from { opacity: 0; scale: 0.88; } }
 @keyframes scout-tab { from { transform: translateX(100%); } }
-@media (max-width: 600px) { .scout { --s: 52px; } .scout-bubble { max-width: min(260px, calc(100vw - 24px)); font-size: 14px; } }
+@media (max-width: 600px) { .scout { --s: 44px; } .scout-bubble { max-width: min(260px, calc(100vw - 24px)); font-size: 14px; } }
 @media (prefers-reduced-motion: reduce) { .scout-body, .scout-shadow, .scout.talking .scout-rig::before { animation: none; } }
 
 /* code must show exactly what was typed: no "<!--" turning into an arrow */

@@ -430,7 +430,10 @@ const nodes = Object.values(N);
   const bar = section.querySelector<HTMLElement>('.steps')!;
   function handoff() {
     const p = -section.getBoundingClientRect().top;
-    intro.style.opacity = String(Math.min(1, Math.max(0, 1 - p / 110)));
+    const io = Math.min(1, Math.max(0, 1 - p / 110));
+    intro.style.opacity = String(io);
+    // stacked layouts: the heading sits over the top of the map, so the map waits until the heading has gone
+    map.style.opacity = STACKED.matches ? String(1 - io) : '';
     const k = Math.min(1, Math.max(0, (p - 130) / 70));
     bar.style.opacity = String(k);
     bar.style.transform = `translateY(${(1 - k) * -10}px)`;

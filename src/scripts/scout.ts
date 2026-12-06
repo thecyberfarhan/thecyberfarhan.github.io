@@ -43,7 +43,7 @@ const store = {
   set: (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* not remembered */ } },
 };
 export const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
-const size = () => (innerWidth < 600 ? 52 : 76);
+const size = () => (innerWidth < 600 ? 44 : 76);
 
 // ---------------- position: a spring that chases a target point ----------------
 const pos = { x: 0, y: 0, vx: 0, vy: 0 };
@@ -51,10 +51,17 @@ const goal = { x: 0, y: 0 };
 let attached: { el: Element; side: 'left' | 'right' | 'top'; dy: number } | null = null;
 let springOn = false;
 
-// phones park Scout at the top right under the nav, where he blocks less than over the bottom
-// edge (lab terminals, buttons and the browser's own toolbar all live down there)
+// phones park Scout inside the nav bar, just left of the theme button, so he never sits on top of the page
+// (the bottom edge holds lab terminals, buttons and the browser's own toolbar, and anywhere under the nav
+// covers text)
 function home() {
-  if (innerWidth < 600) return { x: innerWidth - size() - 12, y: (document.getElementById('nav')?.offsetHeight ?? 64) + 10 };
+  if (innerWidth < 600) {
+    const nav = document.getElementById('nav');
+    const first = nav && [...nav.querySelectorAll<HTMLElement>('.end > *')].find((e) => e.offsetWidth > 0);
+    const navH = nav?.offsetHeight ?? 64;
+    const left = first ? first.getBoundingClientRect().left : innerWidth - 110;
+    return { x: left - size() - 10, y: Math.max(4, (navH - size()) / 2) };
+  }
   return { x: innerWidth - size() - 22, y: innerHeight - size() - 22 };
 }
 function aimHome() { attached = null; Object.assign(goal, home()); kick(); }
