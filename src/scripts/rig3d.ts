@@ -26,7 +26,8 @@ export function mount(root: HTMLElement) {
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(28, 1, 0.1, 100);
-  camera.position.set(10.5, 8.2, 10.5);
+  // far enough back that the whole exploded stack, labels included, sits inside the frame
+  camera.position.set(13.5, 10.2, 13.5);
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableZoom = false;
   controls.enablePan = false;
@@ -36,7 +37,7 @@ export function mount(root: HTMLElement) {
   controls.maxPolarAngle = 1.2;
   controls.autoRotate = true;
   controls.autoRotateSpeed = 0.55;
-  controls.target.set(0, 0, 0);
+  controls.target.set(0, -0.25, 0);
 
   scene.add(new THREE.AmbientLight(0xffffff, 1.1));
   const sun = new THREE.DirectionalLight(0xffffff, 1.4);
