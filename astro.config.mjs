@@ -18,6 +18,10 @@ const projectDates = Object.fromEntries(JSON.parse(readFileSync(new URL('./src/d
 const newestProject = Object.values(projectDates).filter(Boolean).sort().pop();
 const newestOverall = [newestWriteup, newestProject].filter(Boolean).sort().pop();
 
+// the sections that are folders with an index page (/ai/, /lab/ ...); every other page is a single .html file.
+// A new section needs adding here, or the sitemap will point at /name.html, which does not exist
+const SECTION_INDEXES = ['/ai', '/lab', '/projects', '/writeups'];
+
 export default defineConfig({
   site: 'https://thecyberfarhan.github.io',
   trailingSlash: 'ignore',
@@ -56,7 +60,7 @@ export default defineConfig({
         const url = new URL(item.url);
         if (url.pathname !== '/') {
           const p = url.pathname.replace(/\/$/, '');
-          url.pathname = ['/lab', '/writeups'].includes(p) ? p + '/' : p + '.html';
+          url.pathname = SECTION_INDEXES.includes(p) ? p + '/' : p + '.html';
         }
         item.url = url.href;
         // a writeup changed when it was written; the home page and the hub change whenever a writeup is added
