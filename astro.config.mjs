@@ -1,6 +1,6 @@
 import { defineConfig } from 'astro/config';
 import sitemap from '@astrojs/sitemap';
-import { readFileSync, copyFileSync } from 'node:fs';
+import { readFileSync, copyFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { validateCharacter } from '@bible-strong/avatar-core';
 
@@ -79,7 +79,16 @@ export default defineConfig({
     // the old site published /sitemap.xml and Search Console still points there, so keep that address
     {
       name: 'sitemap-alias',
-      hooks: { 'astro:build:done': ({ dir }) => copyFileSync(new URL('sitemap-0.xml', dir), new URL('sitemap.xml', dir)) },
+      hooks: {
+        'astro:build:done': ({ dir }) => {
+          copyFileSync(new URL('sitemap-0.xml', dir), new URL('sitemap.xml', dir));
+          // the same URLs as a plain-text sitemap (one per line). Google Search Console often refuses to read
+          // XML sitemaps on GitHub Pages ("Sitemap could not be read") while reading a .txt one fine
+          const xml = readFileSync(new URL('sitemap-0.xml', dir), 'utf8');
+          const urls = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
+          writeFileSync(new URL('sitemap.txt', dir), urls.join('\n') + '\n');
+        },
+      },
     },
   ],
 });

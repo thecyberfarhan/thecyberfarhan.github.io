@@ -29,3 +29,4 @@ Allow: /
 
 Sitemap: https://thecyberfarhan.github.io/sitemap.xml
 Sitemap: https://thecyberfarhan.github.io/sitemap-index.xml
+Sitemap: https://thecyberfarhan.github.io/sitemap.txt
