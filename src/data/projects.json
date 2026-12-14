@@ -178,6 +178,100 @@
    ]
   },
   {
+   "slug": "isitatrap",
+   "name": "isitatrap",
+   "tagline": "Paste a job or internship offer and find out if it's a trap: scam wording, how old the company's domain is, and whether the \"coding test\" repo they sent runs code when you open it.",
+   "kind": "Original",
+   "status": "Active",
+   "language": "JavaScript (browser)",
+   "requires": "A browser. Node 20+ only to run the tests",
+   "license": "MIT",
+   "upstream": null,
+   "upstreamStars": null,
+   "scope": "Defensive: checks what someone sent you",
+   "skillArea": "Threat analysis, phishing and malware triage",
+   "stars": 0,
+   "pushedAt": "2026-12-14",
+   "href": "https://github.com/thecyberfarhan/isitatrap",
+   "stats": {
+    "fixes": 0,
+    "additions": 0,
+    "tests": 35
+   },
+   "ci": {
+    "conclusion": "success",
+    "url": "https://github.com/thecyberfarhan/isitatrap/actions/runs/49346988815"
+   },
+   "sections": [
+    {
+     "id": "why",
+     "label": "Why",
+     "known": true,
+     "html": "<p>Two things are hitting job seekers hard right now:</p>\n<ul><li><strong>Fake offers.</strong> In Monster's 2026 survey, 95% of job seekers had come across a suspicious offer, and 57% had been offered a job without a real interview. Pay-to-join internships, &quot;registration fees&quot; and WhatsApp-only hiring are everywhere.</li><li><strong>Fake coding tests.</strong> In the North Korean &quot;Contagious Interview&quot; campaign, a recruiter on LinkedIn sends a repo as a take-home test. Opening it in VS Code, or running <code>npm install</code>, quietly runs malware through <code>.vscode/tasks.json</code>, install scripts or git hooks.</li></ul>\n<p>The existing scanners for the second one are command-line tools for developers, and nothing checks the offer itself. This puts both in one page that anyone can use in ten seconds, without installing anything.</p>"
+    },
+    {
+     "id": "what-this-shows",
+     "label": "What this shows",
+     "known": true,
+     "html": "<ul><li>Threat analysis of a real, current campaign: every repo rule maps to a technique documented in public Contagious Interview reports (auto-run tasks, disguised font loaders, git-hook loaders, blockchain-hosted payloads).</li><li>Building for false positives, not just detections: tested against express, axios, vite, react, nest, svelte kit, husky and others, and tuned until none of them come out red.</li><li>Privacy as a design constraint: no backend at all. The message never leaves the browser, and only a domain name or repo name is ever sent to public lookup services.</li></ul>"
+    },
+    {
+     "id": "requirements",
+     "label": "Requirements",
+     "known": true,
+     "html": "<p>Any modern browser. To run the tests: Node.js 20 or newer. There are no dependencies.</p>"
+    },
+    {
+     "id": "install",
+     "label": "Install",
+     "known": true,
+     "html": "<p>Nothing to install: open <a href=\"https://thecyberfarhan.github.io/isitatrap/\" target=\"_blank\" rel=\"noopener noreferrer\">the page</a>.</p>\n<p>To run it locally:</p>\n<pre><code class=\"language-bash\">git clone https://github.com/thecyberfarhan/isitatrap.git\ncd isitatrap\npython3 -m http.server 8077</code></pre>\n<p>Then open <code>http://localhost:8077</code>. It has to be served over HTTP, not opened as a file, because it uses JavaScript modules.</p>"
+    },
+    {
+     "id": "usage",
+     "label": "Usage",
+     "known": true,
+     "html": "<ol><li>Paste the recruiter's message or email into the big box.</li><li>Optionally add the company email or website, and the GitHub repo they sent. If the message already contains a company domain or a GitHub link, it gets picked up automatically.</li><li>Press <strong>Check it</strong>.</li></ol>\n<p>You get one verdict (<strong>Looks like a trap</strong>, <strong>Be careful</strong>, or <strong>No red flags found</strong>) and every finding behind it, with the exact text or file that triggered it.</p>"
+    },
+    {
+     "id": "options",
+     "label": "Options",
+     "known": true,
+     "html": "<div class=\"table-wrap\"><table><thead><tr><th>Input</th><th>What happens with it</th></tr></thead><tbody><tr><td>Message</td><td>Checked against the scam patterns below, entirely in your browser</td></tr><tr><td>Company email or website</td><td>Domain age (RDAP), MX/SPF/DMARC (Cloudflare DNS-over-HTTPS), first Wayback Machine snapshot</td></tr><tr><td>GitHub repo</td><td>Repo and owner metadata plus the files that can run on their own, read through the GitHub API</td></tr><tr><td><code>?example</code> in the URL</td><td>Opens the page with a sample scam already checked</td></tr></tbody></table></div>"
+    },
+    {
+     "id": "what-it-checks",
+     "label": "What it checks",
+     "known": true,
+     "html": "<p><strong>The message:</strong> fees to apply or join, task-scam wording (&quot;like videos, earn commission&quot;), crypto or gift-card payments, moving the chat to WhatsApp or Telegram, offers with no interview, early requests for ID or bank details, too-good pay, pressure deadlines, shortened links, generic greetings, free email senders, and requests to download or run code.</p>\n<p><strong>The domain:</strong> registered in the last 90 days (red) or the last year (warning), no mail server, no SPF or DMARC, never seen by the Internet Archive, look-alike punycode, and throwaway TLDs.</p>\n<p><strong>The repo:</strong></p>\n<div class=\"table-wrap\"><table><thead><tr><th>Trick</th><th>How it is caught</th></tr></thead><tbody><tr><td>VS Code task with <code>runOn: folderOpen</code></td><td>Parsed from <code>.vscode/tasks.json</code>, including hidden ones (<code>reveal: never</code>)</td></tr><tr><td><code>task.allowAutomaticTasks: on</code></td><td>Read from <code>.vscode/settings.json</code></td></tr><tr><td>Install scripts (<code>preinstall</code>, <code>postinstall</code>, <code>prepare</code>)</td><td>Graded by what they run; downloads, decoders and disguised files are red</td></tr><tr><td>Git hooks and <code>core.hooksPath</code></td><td><code>.githooks/</code>, <code>.husky/</code> and scripts that switch hooks on</td></tr><tr><td>Devcontainer <code>initializeCommand</code></td><td>Runs on the host, not in the container</td></tr><tr><td>&quot;Fonts&quot; that are really scripts</td><td>File signature check on <code>.woff</code>, <code>.woff2</code>, <code>.ttf</code>, <code>.otf</code>, <code>.eot</code></td></tr><tr><td>Download-and-eval loaders</td><td><code>fetch</code>/<code>axios</code>/<code>https.get</code> together with <code>eval</code>, <code>new Function</code> or <code>vm</code></td></tr><tr><td>Blockchain-hosted payloads</td><td>Calls to TronGrid, BSC or Ethereum RPC from a project that has no reason to</td></tr><tr><td>Obfuscation and encoded blobs</td><td><code>_0x</code> identifiers, hex-escape walls, large base64 strings that get decoded</td></tr><tr><td>Raw public IP addresses</td><td>Hard-coded C2-style URLs (localhost and private ranges ignored)</td></tr><tr><td>Committed <code>node_modules</code> code, <code>setup.py</code> that downloads and runs code</td><td>Listed from the repo tree and read</td></tr><tr><td>Brand-new repo or owner account</td><td>GitHub metadata</td></tr></tbody></table></div>\n<p>Nothing from the repo is ever executed. Files are fetched as text and pattern-matched.</p>"
+    },
+    {
+     "id": "testing",
+     "label": "Testing",
+     "known": true,
+     "html": "<pre><code class=\"language-bash\">node --test test/*.test.js</code></pre>\n<p>35 tests: scam and clean messages, domain facts (including failed lookups, which must never count as red flags), and repo fixtures shaped like published Contagious Interview samples with the payloads replaced by placeholders. <code>scanRepo</code> runs end to end against a fake GitHub, so the tests need no network.</p>\n<p>The repo rules were also run against real, popular projects (express, axios, vite, react, nest, svelte kit, got, husky, requests). None of them come out red; the noisiest ones get a couple of low notes, such as a husky git hook.</p>"
+    },
+    {
+     "id": "limitations",
+     "label": "Limitations",
+     "known": true,
+     "html": "<ul><li>It matches known patterns. A scam that uses none of them, or a new malware trick, gets a green result. Green means &quot;nothing matched&quot;, never &quot;safe&quot;.</li><li>Repo checks read the files that can run on their own plus up to 25 JavaScript files, not the whole repo. A payload buried deep in ordinary source code can be missed.</li><li>Without a GitHub login, GitHub allows 60 lookups an hour per network; each repo check uses 3.</li><li>Some registries, including .pk, do not publish registration dates over RDAP, so the domain age shows as unknown.</li><li>English only for the message rules.</li></ul>"
+    },
+    {
+     "id": "responsible-use",
+     "label": "Responsible use",
+     "known": true,
+     "html": "<p>This is a defensive tool: it checks messages and code that someone sent to you. If it flags a real campaign, report the profile to LinkedIn and the repo to GitHub (Report abuse on the repo page) so it gets taken down for everyone else.</p>"
+    },
+    {
+     "id": "license",
+     "label": "License",
+     "known": true,
+     "html": "<p>MIT, see <a href=\"https://github.com/thecyberfarhan/isitatrap/blob/main/LICENSE\" target=\"_blank\" rel=\"noopener noreferrer\">LICENSE</a>.</p>"
+    }
+   ]
+  },
+  {
    "slug": "reconkit",
    "name": "reconkit",
    "tagline": "Threaded port scan, HTTP/security-header probing and optional subdomain brute force, in one Markdown or JSON report. Standard library only.",
@@ -287,7 +381,7 @@
    "requires": "Python 3.10+",
    "license": "AGPL-3.0",
    "upstream": "s0md3v/Arjun",
-   "upstreamStars": 6471,
+   "upstreamStars": 6472,
    "scope": "Authorized testing only",
    "skillArea": "Tooling and automation",
    "stars": 0,
@@ -529,7 +623,7 @@
    "requires": "Python 3.11+",
    "license": "GPL-3.0 (upstream's own licence file; see License)",
    "upstream": "ticarpi/jwt_tool",
-   "upstreamStars": 6846,
+   "upstreamStars": 6844,
    "scope": "Authorized testing only",
    "skillArea": "Web and API testing",
    "stars": 0,
@@ -756,7 +850,7 @@
    "requires": "Python 3.10+",
    "license": "MIT",
    "upstream": "devanshbatham/ParamSpider",
-   "upstreamStars": 3216,
+   "upstreamStars": 3217,
    "scope": "Authorized testing only",
    "skillArea": "Tooling and automation",
    "stars": 0,
@@ -880,7 +974,7 @@
    "requires": "Python 3.10+",
    "license": "MIT",
    "upstream": "sherlock-project/sherlock",
-   "upstreamStars": 122802,
+   "upstreamStars": 122895,
    "scope": "Authorized testing only",
    "skillArea": "OSINT",
    "stars": 0,
