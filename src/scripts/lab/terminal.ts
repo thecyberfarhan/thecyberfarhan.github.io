@@ -72,6 +72,24 @@ export class Terminal {
     this.out.scrollTop = this.out.scrollHeight;
     return d;
   }
+  // Labor illusion: a scan that prints its whole result instantly feels fake. Printing it line by
+  // line, the way nmap or hashcat actually report, shows the work happening. The text is identical,
+  // only the pacing changes, and reduced-motion users get it all at once.
+  stream(text: string, cls = '', perLine = 70): Promise<void> {
+    const lines = text.split('\n');
+    if (lines.length < 3 || matchMedia('(prefers-reduced-motion: reduce)').matches) { this.print(text, cls); return Promise.resolve(); }
+    this.input.disabled = true;
+    return new Promise((done) => {
+      let i = 0;
+      const next = () => {
+        this.print(lines[i], cls);
+        i += 1;
+        if (i < lines.length) setTimeout(next, perLine + (lines[i].trim() === '' ? 120 : 0));
+        else { this.input.disabled = false; this.focus(); done(); }
+      };
+      next();
+    });
+  }
   clear() { this.out.textContent = ''; }
 
   snapshot(): TermSnap {

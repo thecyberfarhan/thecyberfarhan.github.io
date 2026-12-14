@@ -1,115 +1,175 @@
 ---
-import { JOURNEY } from '../data/site';
-const detours = JOURNEY.filter((s) => s.kind === 'detour').length;
-// a main stop shares its rows with the detours that follow it, so side skills sit beside it on wide screens
-const rows: string[] = [];
-let row = 0;
-JOURNEY.forEach((s, i) => {
-  if (s.kind === 'detour') return;
-  row++;
-  let n = 0;
-  while (JOURNEY[i + 1 + n]?.kind === 'detour') { rows[i + 1 + n] = String(row + n); n++; }
-  rows[i] = n ? `${row} / span ${n}` : String(row);
-  row += Math.max(0, n - 1);
-});
+import { JOURNEY, JOURNEY_FIELDS, JOURNEY_START, type JCard } from '../data/site';
+const LANES = [['edu', 'Education'], ['work', 'Work'], ['ach', 'Achievements']] as const;
+const DEPTH = { 3: 'Went deep', 2: 'Some work', 1: 'Barely started' } as const;
+const lane = (cards: JCard[], k: string) => cards.filter((c) => c.lane === k);
 ---
 <section class="block journey" id="journey" aria-labelledby="journey-title">
   <div class="wrap">
     <div class="sec-head" data-reveal>
       <div><p class="label accent">Journey</p><h2 id="journey-title">How I got here.</h2></div>
-      <p>During intermediate I tried {detours} other things on the side before the one that stuck.</p>
+      <p>One line from school. In intermediate it split three ways: what I studied, the work I did, and what it earned.</p>
     </div>
-    <div class="map" id="journey-map">
-      <svg class="road" aria-hidden="true">
-        <path class="track" />
-        <path class="trail" />
-        <g class="pins"></g>
+
+    <div class="jmap" id="journey-map" data-scout="journey">
+      <svg class="lines" aria-hidden="true">
+        <defs><mask id="jr-wipe" maskUnits="userSpaceOnUse"><rect class="wipe" x="-50" y="-50" width="5000" height="0" fill="#fff" /></mask></defs>
+        <g class="track"></g>
+        <g class="ink" mask="url(#jr-wipe)"></g>
       </svg>
-      <span class="walker" aria-hidden="true"><i></i></span>
-      <ol data-scout="journey">
-        {JOURNEY.map((s, i) => (
-          <li class:list={[s.kind, { now: i === JOURNEY.length - 1, first: s.kind === 'detour' && JOURNEY[i - 1]?.kind !== 'detour' }]} style={`--row:${rows[i]}`}>
-            <p class="when label">{s.when}</p>
-            <h3>{s.title}</h3>
-            <p class="body">{s.body}</p>
-            {s.tags && <ul class="tags">{s.tags.map((t) => <li>{t}</li>)}</ul>}
-            {s.links && (
-              <p class="links">
-                {s.links.map(([label, href, kind]) =>
-                  kind === 'file' ? <a class="link-arrow" href={href} download>{label} <span aria-hidden="true">↓</span><span class="sr-only"> (PDF)</span></a>
-                  : kind === 'out' ? <a class="link-arrow" href={href} target="_blank" rel="noopener">{label} <span aria-hidden="true">↗</span></a>
-                  : <a class="link-arrow" href={href}>{label} <span aria-hidden="true">↑</span></a>)}
-              </p>
-            )}
-            {s.kind === 'detour' && <span class="stamp" aria-label="Verdict: not for me">Not for me</span>}
-          </li>
-        ))}
-      </ol>
+
+      <ul class="lanes" aria-hidden="true">
+        <li></li>
+        {LANES.map(([k, name]) => <li class={`l-${k}`} data-col={k}>{name}</li>)}
+      </ul>
+
+      <div class="jrow start">
+        <p class="when">{JOURNEY_START.when}</p>
+        <div class="start-cell">
+          <article class="jc l-trunk" data-lane="trunk">
+            <p class="k">Start</p>
+            <h3>{JOURNEY_START.title}</h3>
+            <p class="body">{JOURNEY_START.body}</p>
+          </article>
+        </div>
+      </div>
+
+      {JOURNEY.map((row) => (
+        <div class="jrow">
+          <p class:list={['when', { cur: row.cards.some((c) => c.now) }]}>{row.when}</p>
+          {LANES.map(([k, name]) => (
+            <div class={`lane l-${k}`} data-col={k}>
+              {lane(row.cards, k).map((c) => (
+                <article class:list={['jc', `l-${k}`, { now: c.now, planned: c.planned }]} data-lane={k} data-merge={c.kicker === 'The one that stuck' ? '' : undefined}>
+                  <p class="k"><span class="sr-only">{name}: </span>{c.kicker}{c.now && <span class="cur-badge">Currently</span>}</p>
+                  <h3>{c.title}</h3>
+                  <p class="body">{c.body}</p>
+                  {c.links && (
+                    <p class="links">
+                      {c.links.map(([label, href, kind, id]) =>
+                        kind === 'file' ? <a class="link-arrow" href={href} download>{label} <span aria-hidden="true">↓</span><span class="sr-only"> (PDF)</span></a>
+                        : kind === 'out' ? <a class="link-arrow" href={href} target="_blank" rel="noopener" data-copy={id}>{label} <span aria-hidden="true">↗</span></a>
+                        : <a class="link-arrow" href={href}>{label}</a>)}
+                    </p>
+                  )}
+                  {c.links?.some((l) => l[3]) && <p class="hint" role="status" aria-live="polite" hidden></p>}
+                </article>
+              ))}
+              {k === 'work' && row.fields && (
+                <ul class="fields">
+                  {JOURNEY_FIELDS.map((f, i) => (
+                    <li class:list={['jc', 'field', `l-${f.key}`, `d${f.depth}`]} data-lane={f.key} data-depth={f.depth}>
+                      <p class="k">
+                        <span>Field 0{i + 1}</span>
+                        <span class="depth" title={DEPTH[f.depth]}><span class="bars" aria-hidden="true"><i></i><i></i><i></i></span>{DEPTH[f.depth]}</span>
+                      </p>
+                      <h3>{f.name}</h3>
+                      <p class="body">{f.body}</p>
+                      {f.path
+                        ? <ol class="tools path" aria-label="Editors, in the order I used them">{f.tools.map((t, j) => <li class:list={{ fav: j === f.tools.length - 1 }}>{t}</li>)}</ol>
+                        : <ul class="tools">{f.tools.map((t) => <li>{t}</li>)}</ul>}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          ))}
+        </div>
+      ))}
     </div>
   </div>
 </section>
 
 <style>
-  /* a faint dotted map behind the road */
-  .map { position: relative; max-width: 980px; margin: 0 auto; padding: 8px 0 24px; }
-  .map::before { content: ''; position: absolute; inset: -20px 0; background: radial-gradient(circle, var(--rule-strong) 1px, transparent 1.4px) 0 0 / 22px 22px; mask: linear-gradient(to bottom, transparent, #000 12%, #000 88%, transparent); opacity: 0.55; pointer-events: none; }
-  .road { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
-  .track { fill: none; stroke: var(--rule-strong); stroke-width: 2; stroke-dasharray: 2 7; stroke-linecap: round; }
-  .trail { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
-  .road :global(.pin) { fill: var(--paper); stroke: var(--rule-strong); stroke-width: 2; transition: fill 0.3s, stroke 0.3s; }
-  .road :global(.pin.reached) { fill: var(--accent); stroke: var(--accent); }
-  .road :global(.x) { stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-dasharray: 20; stroke-dashoffset: 20; transition: stroke-dashoffset 0.35s 0.1s var(--ease-out); }
-  .road :global(.x.reached) { stroke-dashoffset: 0; }
-  .road :global(.ico) { font: 600 10px var(--mono); fill: var(--muted); text-anchor: middle; dominant-baseline: central; transition: fill 0.3s; }
-  .road :global(.ico.reached) { fill: var(--on-accent); }
-  .road :global(.span) { fill: none; stroke: var(--rule-strong); stroke-width: 1.5; transition: stroke 0.4s; }
-  .road :global(.span.reached) { stroke: color-mix(in srgb, var(--accent) 60%, transparent); }
-  /* little arrows down the road show which way it runs; the trail turns them white as it passes */
-  .road :global(.chev) { fill: none; stroke: var(--rule-strong); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; transition: stroke 0.3s; }
-  .road :global(.chev.reached) { stroke: var(--paper); }
-  /* a main stop rings once when the walker arrives */
-  .road :global(.ring) { fill: none; stroke: var(--accent); stroke-width: 1.5; opacity: 0; transform-box: fill-box; transform-origin: center; }
-  .road :global(.ring.reached) { animation: pin-ring 0.9s var(--ease-out); }
-  @keyframes pin-ring { from { opacity: 0.9; transform: scale(1); } to { opacity: 0; transform: scale(3.2); } }
-  .road :global(.here) { font: 500 10.5px var(--mono); letter-spacing: 0.14em; fill: var(--muted); opacity: 0; transition: opacity 0.4s 0.3s; }
-  .road :global(.here.reached) { opacity: 1; }
-  .walker { position: absolute; left: 0; top: 0; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 22%, transparent); z-index: 2; will-change: transform; }
-  .walker i { position: absolute; inset: -5px; border-radius: 50%; border: 1.5px solid var(--accent); animation: walker 1.8s ease-out infinite; }
-  @keyframes walker { from { transform: scale(0.6); opacity: 1; } to { transform: scale(2.2); opacity: 0; } }
+  /* lane and field colours: one set per theme, readable on both papers */
+  .journey { --edu: #2f6bb0; --work: var(--accent); --ach: #9a6210; --trunk: var(--muted); --plan: var(--ok);
+    --fe: #13808f; --mk: #c4561c; --ve: #3d5cc4; --gd: #9440ad; --gm: #4b8a2c; }
+  :global(:root[data-theme='dark']) .journey { --edu: #6f9fd8; --ach: #d29a4a;
+    --fe: #5fb8c9; --mk: #e08a4f; --ve: #7fa1e0; --gd: #c98ad9; --gm: #86c46a; }
+  .l-trunk { --c: var(--trunk); } .l-edu { --c: var(--edu); } .l-work { --c: var(--work); } .l-ach { --c: var(--ach); }
+  .l-fe { --c: var(--fe); } .l-mk { --c: var(--mk); } .l-ve { --c: var(--ve); } .l-gd { --c: var(--gd); } .l-gm { --c: var(--gm); }
 
-  ol { position: relative; list-style: none; display: grid; grid-template-columns: 1fr 1fr; column-gap: 220px; }
-  ol > li { position: relative; grid-column: 1; grid-row: var(--row); align-self: start; padding: 6px 0 56px; text-align: right; opacity: 0.28; translate: 0 14px; transition: opacity 0.6s var(--ease-out), translate 0.6s var(--ease-out); }
-  ol > li.detour { grid-column: 2; text-align: left; min-height: 150px; padding-bottom: 34px; }
-  /* the first side skill starts a little below its main stop, so the road reaches the stop before it branches */
-  ol > li.detour.first { margin-top: 84px; }
-  ol > li.reached { opacity: 1; translate: none; }
-  .when { margin-bottom: 6px; }
-  .detour .when { color: var(--muted); }
-  h3 { font-size: 1.75rem; line-height: 1.12; margin-bottom: 6px; }
-  .detour h3 { font-size: 1.4rem; }
-  .body { color: var(--soft); font-size: 15.5px; max-width: 40ch; margin-left: auto; }
-  .detour .body { margin-left: 0; font-size: 15px; }
-  .tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 10px; list-style: none; }
-  .tags li { font: 500 11px var(--mono); padding: 3px 8px; border-radius: 999px; border: 1px solid var(--rule); color: var(--muted); }
-  .links { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 12px; font-size: 14px; }
-  ol > li:not(.detour) .links { justify-content: flex-end; }
+  .jmap { position: relative; --when: 72px; --gap: 24px; --pad: 32px; }
+  .lines { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: 0; }
+  .lines :global(path) { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
+  .lines :global(circle) { fill: currentColor; stroke: var(--paper); stroke-width: 3; }
+  .lines :global(.track) { opacity: 0.16; }
+  .lines :global(.c-trunk) { color: var(--trunk); } .lines :global(.c-edu) { color: var(--edu); } .lines :global(.c-work) { color: var(--work); }
+  .lines :global(.c-ach) { color: var(--ach); } .lines :global(.c-plan) { color: var(--plan); }
+  .lines :global(.c-fe) { color: var(--fe); } .lines :global(.c-mk) { color: var(--mk); } .lines :global(.c-ve) { color: var(--ve); }
+  .lines :global(.c-gd) { color: var(--gd); } .lines :global(.c-gm) { color: var(--gm); }
+  /* the merge pin rings once when the line reaches it; the current stop keeps a slow ring going */
+  .lines :global(.ring) { fill: none; stroke: currentColor; stroke-width: 1.5; opacity: 0; transform-box: fill-box; transform-origin: center; }
+  .lines :global(.ring.hit) { animation: j-ring 1s var(--ease-out); }
+  .lines :global(.ring.live.hit) { animation: j-ring 2.4s var(--ease-out) infinite; }
+  @keyframes j-ring { from { opacity: 0.9; transform: scale(1); } to { opacity: 0; transform: scale(3); } }
+
+  .lanes, .jrow { position: relative; display: grid; grid-template-columns: var(--when) minmax(0, 1fr) minmax(0, 1.9fr) minmax(0, 1fr); column-gap: var(--gap); }
+  .lanes { list-style: none; margin-bottom: 18px; font: 600 11px var(--mono); letter-spacing: 0.14em; text-transform: uppercase; }
+  .lanes li { padding-left: var(--pad); color: var(--c); }
+  .jrow { padding: 18px 0; z-index: 1; }
+  .jrow.start { padding-bottom: 72px; }
+  .start-cell { grid-column: 2 / -1; display: flex; justify-content: center; }
+  .start-cell .jc { width: min(420px, 100%); text-align: center; }
+  .when { font: 600 12px var(--mono); color: var(--muted); padding-top: 16px; line-height: 1.5; }
+  .when.cur { color: var(--ok); }
+  .lane { display: flex; flex-direction: column; gap: 12px; padding-left: var(--pad); min-width: 0; }
+
+  .jc { position: relative; background: var(--card); border: 1px solid var(--rule); border-top: 2px solid var(--c); border-radius: 12px; padding: 15px 18px 17px; }
+  .jc.planned { border-style: dashed; border-top-style: solid; }
+  .jc .k { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 6px; font: 600 10.5px var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--c); }
+  .jc h3 { font-size: 1.45rem; line-height: 1.12; margin-bottom: 6px; }
+  .jc .body { color: var(--soft); font-size: 14.5px; line-height: 1.55; }
+  .cur-badge { display: inline-flex; align-items: center; gap: 6px; color: var(--ok); }
+  .cur-badge::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
+  .links { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 10px; font-size: 13.5px; }
   .links a { color: var(--accent-ink); }
-  .stamp { position: absolute; top: 2px; right: 0; transform-origin: 100% 50%; padding: 4px 9px; border: 1.5px solid var(--accent); border-radius: 4px; color: var(--accent); font: 600 10.5px var(--mono); letter-spacing: 0.12em; text-transform: uppercase; rotate: -7deg; opacity: 0; scale: 1.7; transition: opacity 0.25s 0.35s, scale 0.35s 0.35s cubic-bezier(0.3, 1.6, 0.5, 1); }
-  .detour.reached .stamp { opacity: 0.9; scale: 1; }
-  .now h3 { color: var(--accent); }
-  .now .when::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 8px; border-radius: 50%; background: var(--ok); vertical-align: 1px; box-shadow: 0 0 0 4px color-mix(in srgb, var(--ok) 20%, transparent); }
-  ol > li:last-child { padding-bottom: 0; }
-  :global(:root:not(.js-motion)) ol > li { opacity: 1; translate: none; }
-  :global(:root:not(.js-motion)) .stamp { opacity: 0.9; scale: 1; }
+  .hint { margin-top: 8px; font: 500 11px var(--mono); color: var(--muted); }
 
-  @media (prefers-reduced-motion: reduce) { .road :global(.ring.reached) { animation: none; } }
-  @media (max-width: 760px) {
-    ol { grid-template-columns: 1fr; column-gap: 0; padding-left: 86px; }
-    ol > li, ol > li.detour { grid-column: 1; grid-row: auto; text-align: left; }
-    ol > li:not(.detour) .links { justify-content: flex-start; }
-    ol > li.detour.first { margin-top: 0; }
-    .body { margin-left: 0; }
-    .stamp { position: static; display: inline-block; margin-top: 10px; }
+  /* the fields: the three I went deep into get full cards, the lighter two sit smaller underneath */
+  .fields { list-style: none; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .field { padding: 13px 15px 15px; }
+  .field h3 { font-size: 1.2rem; }
+  .field .body { font-size: 13.5px; }
+  .field .k { justify-content: space-between; }
+  .field.d1 { grid-column: 1 / -1; }
+  .depth { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); letter-spacing: 0.08em; }
+  .bars { display: inline-flex; gap: 2px; }
+  .bars i { width: 4px; height: 9px; border-radius: 1px; background: var(--rule-strong); }
+  .d3 .bars i, .d2 .bars i:nth-child(-n + 2), .d1 .bars i:first-child { background: var(--c); }
+  .tools { list-style: none; display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 10px; }
+  .tools li { font: 500 10.5px var(--mono); padding: 3px 7px; border-radius: 6px; border: 1px solid var(--rule); color: var(--muted); }
+  /* the editors in the order I used them: small steps down a rail, ending on the one I kept */
+  .path { flex-direction: column; align-items: flex-start; gap: 0; }
+  .path li { position: relative; border: 0; padding: 3px 0 3px 16px; }
+  .path li::before { content: ''; position: absolute; left: 3px; top: 50%; width: 5px; height: 5px; margin-top: -2.5px; border-radius: 50%; background: var(--rule-strong); }
+  .path li:not(:last-child)::after { content: ''; position: absolute; left: 5px; top: calc(50% + 4px); height: calc(100% - 6px); width: 1px; background: var(--rule-strong); }
+  .path li.fav { margin-top: 2px; padding: 3px 8px 3px 16px; border: 1px solid var(--c); border-radius: 6px; color: var(--ink); background: color-mix(in srgb, var(--c) 14%, transparent); }
+  .path li.fav::before { left: 5px; background: var(--c); }
+
+  /* cards wake up as the line reaches them */
+  :global(.js-motion) .jc[data-lane] { opacity: 0.32; translate: 0 10px; transition: opacity 0.55s var(--ease-out), translate 0.55s var(--ease-out); }
+  :global(.js-motion) .jc.hit { opacity: 1; translate: none; }
+
+  @media (prefers-reduced-motion: reduce) { .lines :global(.ring.hit) { animation: none; } }
+
+  /* phones and narrow tablets: three thin lines down the left, every card at full width */
+  @media (max-width: 900px) {
+    .jmap { --pad: 0px; padding-left: 52px; }
+    .lanes { display: flex; flex-direction: column; gap: 4px; margin-bottom: 14px; }
+    .lanes li:first-child { display: none; }
+    .lanes li { padding: 0; display: flex; align-items: center; gap: 8px; }
+    .lanes li::before { content: ''; width: 12px; height: 2px; background: var(--c); }
+    .jrow, .jrow.start { grid-template-columns: minmax(0, 1fr); row-gap: 12px; padding: 12px 0; }
+    .start-cell { grid-column: 1; justify-content: flex-start; }
+    .start-cell .jc { width: 100%; text-align: left; }
+    .when { padding-top: 6px; }
+    .lane:empty { display: none; }
+    .jc h3 { font-size: 1.35rem; }
+  }
+  @media (max-width: 520px) {
+    .fields { grid-template-columns: minmax(0, 1fr); }
+    .field.d1 { grid-column: auto; }
   }
 </style>
 
@@ -119,180 +179,143 @@ JOURNEY.forEach((s, i) => {
   const root = document.getElementById('journey')!;
   initReveals(root);
   const map = root.querySelector<HTMLElement>('#journey-map')!;
-  const svg = map.querySelector<SVGSVGElement>('.road')!;
-  const track = svg.querySelector<SVGPathElement>('.track')!;
-  const trail = svg.querySelector<SVGPathElement>('.trail')!;
-  const pins = svg.querySelector<SVGGElement>('.pins')!;
-  const walker = map.querySelector<HTMLElement>('.walker')!;
-  const stops = [...map.querySelectorAll<HTMLLIElement>('ol > li')];
-  const NS = 'http://www.w3.org/2000/svg';
-  // a badge on each detour's pin, in the order the detours appear
-  const ICONS = ['</>', '✎', '$', '▶'];
+  const track = map.querySelector<SVGGElement>('.track')!;
+  const ink = map.querySelector<SVGGElement>('.ink')!;
+  const wipe = map.querySelector<SVGRectElement>('.wipe')!;
+  const cards = [...map.querySelectorAll<HTMLElement>('.jc[data-lane]')];
+  const FIELDS = ['fe', 'mk', 've', 'gd', 'gm'];
 
-  let total = 1;
-  let pts: { l: number; x: number; y: number }[] = [];
-  let marks: { li: HTMLLIElement; at: number; pin: SVGElement[] }[] = [];
-  let chevs: { el: SVGElement; at: number }[] = [];
+  type Box = { x: number; y: number; w: number; h: number };
+  let hits: { el: Element; y: number }[] = [];
 
-  // the road is built from where the stops actually sit, so it fits any width or text length
+  // the lines are measured from where the cards actually sit, so they fit any width or text length
   function build() {
-    // desktop: the spine runs down the gutter between the columns; phone: down the left edge
-    const narrow = matchMedia('(max-width: 760px)').matches;
-    const x = narrow ? 18 : (map.clientWidth - 220) / 2 + 50;
-    const apex = narrow ? 38 : 120;
-    let d = `M ${x} 0`;
-    let y = 0;
-    pins.textContent = '';
-    const anchors: { li: HTMLLIElement; ax: number; ay: number; kind: string; until?: number; icon?: string }[] = [];
-    let detourN = 0;
-    let owner: (typeof anchors)[number] | undefined;
-    stops.forEach((li) => {
-      const a = li.offsetTop + 22;
-      if (li.classList.contains('detour')) {
-        // every detour gets its own road, so no two side quests look alike
-        const k = detourN++ % 4;
-        const top = a - 52, bot = a + 62, A = apex;
-        d += ` C ${x + 10} ${(y + top) / 2}, ${x - 10} ${(y + top) / 2}, ${x} ${top}`;
-        if (k === 0) {
-          // front-end: one tidy loop, like a component that renders and goes nowhere
-          d += ` C ${x} ${a - 24}, ${x + A} ${a - 34}, ${x + A} ${a}`;
-          d += ` C ${x + A} ${a + 34}, ${x} ${a + 30}, ${x} ${bot}`;
-        } else if (k === 1) {
-          // graphic design: a pen squiggle out and back
-          d += ` Q ${x + A * 0.2} ${a - 52}, ${x + A * 0.38} ${a - 30} T ${x + A * 0.7} ${a - 16} T ${x + A} ${a}`;
-          d += ` Q ${x + A * 0.85} ${a + 30}, ${x + A * 0.55} ${a + 26} T ${x} ${bot}`;
-        } else if (k === 2) {
-          // marketing: straight into the funnel, squeezed out the bottom
-          d += ` L ${x + A + 18} ${a - 40} L ${x + A} ${a} L ${x + A * 0.5} ${a + 34} Q ${x} ${a + 44}, ${x} ${bot}`;
-        } else {
-          // video editing: round the edge of a film frame
-          d += ` Q ${x} ${a - 30}, ${x + 14} ${a - 30} L ${x + A - 14} ${a - 30} Q ${x + A} ${a - 30}, ${x + A} ${a - 16} L ${x + A} ${a + 16} Q ${x + A} ${a + 30}, ${x + A - 14} ${a + 30} L ${x + 14} ${a + 30} Q ${x} ${a + 30}, ${x} ${bot}`;
-        }
-        anchors.push({ li, ax: x + A, ay: a, kind: 'detour', icon: ICONS[k] });
-        if (owner) owner.until = bot;
-        y = bot;
-      } else {
-        const mid = (y + a) / 2;
-        d += ` C ${x + 16} ${mid - (a - y) / 6}, ${x - 16} ${mid + (a - y) / 6}, ${x} ${a}`;
-        owner = { li, ax: x, ay: a, kind: 'main' };
-        anchors.push(owner);
-        y = a;
-      }
-    });
-    track.setAttribute('d', d);
-    trail.setAttribute('d', d);
-    total = trail.getTotalLength();
-    trail.style.strokeDasharray = `${total}`;
+    const b = map.getBoundingClientRect();
+    const rel = (el: Element): Box => { const r = el.getBoundingClientRect(); return { x: r.left - b.left, y: r.top - b.top, w: r.width, h: r.height }; };
+    const narrow = matchMedia('(max-width: 900px)').matches;
+    const of = (k: string) => cards.filter((c) => c.dataset.lane === k);
+    const pinY = (r: Box) => r.y + (narrow ? 20 : 24);
+    // lane x: desktop, just inside each lane column; narrow, three thin lines at the left edge
+    const X: Record<string, number> = narrow
+      ? { edu: 10, work: 24, ach: 38 }
+      : Object.fromEntries(['edu', 'work', 'ach'].map((k) => [k, rel(map.querySelector(`.lanes [data-col="${k}"]`)!).x + 11]));
+    const cardX = narrow ? 52 : 0;
 
-    // where along the road each stop sits: sample the path and keep the closest point
-    const samples = Math.ceil(total / 4);
-    pts = [];
-    for (let i = 0; i <= samples; i++) { const l = (i / samples) * total; const p = trail.getPointAtLength(l); pts.push({ l, x: p.x, y: p.y }); }
-    marks = anchors.map(({ li, ax, ay, kind, until, icon }) => {
-      let best = pts[0], bd = Infinity;
-      for (const p of pts) { const dd = (p.x - ax) ** 2 + (p.y - ay) ** 2; if (dd < bd) { bd = dd; best = p; } }
-      const els: SVGElement[] = [];
-      const c = document.createElementNS(NS, 'circle');
-      c.setAttribute('cx', String(ax)); c.setAttribute('cy', String(ay)); c.setAttribute('r', kind === 'detour' ? '12' : '8');
-      c.classList.add('pin');
-      pins.appendChild(c); els.push(c);
-      if (kind === 'main') {
-        const ring = document.createElementNS(NS, 'circle');
-        ring.setAttribute('cx', String(ax)); ring.setAttribute('cy', String(ay)); ring.setAttribute('r', '8');
-        ring.classList.add('ring');
-        pins.appendChild(ring); els.push(ring);
-        // the latest stop says so, beside its pin
-        if (li.classList.contains('now') && !narrow) {
-          const t = document.createElementNS(NS, 'text');
-          t.setAttribute('x', String(ax + 18)); t.setAttribute('y', String(ay + 4));
-          t.classList.add('here');
-          t.textContent = 'YOU ARE HERE';
-          pins.appendChild(t); els.push(t);
-        }
-      }
-      if (kind === 'detour') {
-        const t = document.createElementNS(NS, 'text');
-        t.setAttribute('x', String(ax)); t.setAttribute('y', String(ay + 0.5));
-        t.classList.add('ico');
-        t.textContent = icon ?? '';
-        pins.appendChild(t); els.push(t);
-        // the cross beside the pin; phones skip it, the text starts right there and the stamp says the same
-        if (!narrow) {
-          const xg = document.createElementNS(NS, 'path');
-          xg.setAttribute('d', `M ${ax + 18} ${ay - 6} l 12 12 M ${ax + 30} ${ay - 6} l -12 12`);
-          xg.classList.add('x');
-          pins.appendChild(xg); els.push(xg);
-        }
-      }
-      // a main stop with side skills gets a bracket down its side for as long as they ran
-      if (until && !narrow) {
-        const bx = ax - 30;
-        const br = document.createElementNS(NS, 'path');
-        br.setAttribute('d', `M ${bx - 8} ${ay} H ${bx} V ${until} H ${bx - 8}`);
-        br.classList.add('span');
-        pins.appendChild(br); els.push(br);
-      }
-      return { li, at: best.l, pin: els };
-    });
+    let d = '';
+    const P = (dd: string, c: string, w = 2.5, dash = '') => { d += `<path class="c-${c}" d="${dd}" stroke-width="${w}"${dash ? ` stroke-dasharray="${dash}"` : ''}/>`; };
+    const dots: string[] = [];
+    const pin = (x: number, y: number, c: string, r = 6) => dots.push(`<circle class="c-${c}" cx="${x}" cy="${y}" r="${r}"/>`);
+    hits = [];
 
-    // arrows every so often along the road, pointing the way it runs, kept clear of the pins
-    chevs = [];
-    for (let l = 60; l < total - 30; l += 130) {
-      const p = trail.getPointAtLength(l), q = trail.getPointAtLength(l + 2);
-      if (anchors.some((a) => (a.ax - p.x) ** 2 + (a.ay - p.y) ** 2 < 30 ** 2)) continue;
-      const deg = (Math.atan2(q.y - p.y, q.x - p.x) * 180) / Math.PI;
-      const c = document.createElementNS(NS, 'path');
-      c.setAttribute('d', 'M -3.5 -4 L 1 0 L -3.5 4');
-      c.setAttribute('transform', `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) rotate(${deg.toFixed(1)})`);
-      c.classList.add('chev');
-      pins.prepend(c);
-      chevs.push({ el: c, at: l });
-    }
+    // trunk: out of Matric, then it forks three ways
+    const start = rel(of('trunk')[0]);
+    const tx = narrow ? X.work : start.x + start.w / 2;
+    const ty = narrow ? pinY(start) : start.y + start.h;
+    const firstTop = Math.min(...[...of('edu'), ...of('work')].slice(0, 2).map((c) => rel(c).y));
+    const split = narrow ? start.y + start.h + 4 : ty + 12;
+    const sweep = narrow ? 18 : Math.max(24, firstTop - split - 10);
+    if (narrow) { P(`M${tx} ${ty} L${tx} ${split}`, 'trunk', 2.5); pin(tx, ty, 'trunk', 5); }
+    const fork = (x: number) => `M${tx} ${narrow ? split : ty} L${tx} ${split} C${tx} ${split + sweep * 0.7} ${x} ${split + sweep * 0.3} ${x} ${split + sweep}`;
+    if (!narrow) P(`M${tx} ${ty - 1} L${tx} ${split}`, 'trunk', 2.5);
+
+    // a short dotted step from a line to its card (always on narrow screens, where the lines sit apart from the cards)
+    const step = (x: number, y: number, r: Box, c: string) => { if (r.x - 6 > x + 6) P(`M${x + 6} ${y} L${r.x - 6} ${y}`, c, 1.5, '1 5'); };
+
+    // education: solid through ICS, then dashed into the degree that has not started yet
+    const edu = of('edu').map(rel);
+    const eduNow = of('edu').filter((c) => !c.classList.contains('planned')).map(rel);
+    const eduEnd = pinY(eduNow[eduNow.length - 1]);
+    P(`${fork(X.edu)} L${X.edu} ${eduEnd}`, 'edu');
+    P(`M${X.edu} ${eduEnd} L${X.edu} ${pinY(edu[edu.length - 1])}`, 'edu', 2.5, '2 7');
+
+    // achievements: the lane exists from the fork, but stays faint until the first win
+    const ach = of('ach').map(rel);
+    P(`${fork(X.ach)} L${X.ach} ${pinY(ach[0])}`, 'ach', 1.5, '2 7');
+    P(`M${X.ach} ${pinY(ach[0])} L${X.ach} ${pinY(ach[ach.length - 1])}`, 'ach');
+
+    // work: frays into one thread per field and braids back together at hacking
+    const workEls = of('work');
+    const work = workEls.map(rel);
+    const iIntro = 0, iMerge = workEls.findIndex((c) => c.hasAttribute('data-merge'));
+    const y0 = pinY(work[iIntro]), y1 = pinY(work[iMerge]);
+    P(`${fork(X.work)} L${X.work} ${y0}`, 'work');
+    const spread = narrow ? 3 : 5.5;
+    // fields side by side would need connectors crossing each other, so they only get one when stacked in a single column
+    const xs = FIELDS.map((f) => Math.round(rel(of(f)[0]).x));
+    const stacked = xs.every((x) => x === xs[0]);
+    FIELDS.forEach((f, i) => {
+      const el = of(f)[0];
+      const r = rel(el);
+      const depth = Number(el.dataset.depth);
+      const x = X.work + (i - 2) * spread;
+      const w = depth === 3 ? 2.2 : depth === 2 ? 1.6 : 1.3;
+      const ease = Math.min(50, (y1 - y0) / 6);
+      P(`M${X.work} ${y0 + 6} C${X.work} ${y0 + ease}, ${x} ${y0 + ease * 0.4}, ${x} ${y0 + ease * 1.4} L${x} ${y1 - ease * 1.4} C${x} ${y1 - ease * 0.4}, ${X.work} ${y1 - ease}, ${X.work} ${y1 - 6}`, f, w, depth === 1 ? '3 5' : '');
+      const fy = pinY(r);
+      if (stacked) {
+        P(`M${x} ${fy} L${(narrow ? cardX : r.x) - 6} ${fy}`, f, 1.3, '1 5');
+        dots.push(`<circle class="c-${f}" cx="${x}" cy="${fy}" r="3" stroke-width="2"/>`);
+      }
+      hits.push({ el, y: fy });
+    });
+    const planned = workEls.findIndex((c) => c.classList.contains('planned'));
+    const lastReal = planned > 0 ? planned - 1 : work.length - 1;
+    P(`M${X.work} ${y1} L${X.work} ${pinY(work[lastReal])}`, 'work');
+    if (planned > 0) P(`M${X.work} ${pinY(work[lastReal])} L${X.work} ${pinY(work[planned])}`, 'plan', 2.5, '2 7');
+
+    // a pin for every lane card, on its own line; the merge and the current stop also get a ring
+    const rings: string[] = [];
+    (['edu', 'work', 'ach'] as const).forEach((k) => of(k).forEach((el) => {
+      const r = rel(el), y = pinY(r);
+      const c = el.classList.contains('planned') && k === 'work' ? 'plan' : k;
+      if (narrow) step(X[k], y, { ...r, x: cardX }, c);
+      else step(X[k], y, r, c);
+      const big = el.hasAttribute('data-merge');
+      pin(X[k], y, c, big ? 8 : narrow ? 5 : 6);
+      if (big || el.classList.contains('now')) rings.push(`<circle class="ring c-${c}${el.classList.contains('now') ? ' live' : ''}" data-y="${y}" cx="${X[k]}" cy="${y}" r="${big ? 8 : 6}"/>`);
+      hits.push({ el, y });
+    }));
+    hits.push({ el: of('trunk')[0], y: start.y });
+
+    const all = d + dots.join('');
+    track.innerHTML = all;
+    ink.innerHTML = all + rings.join('');
+    ink.querySelectorAll<SVGCircleElement>('.ring').forEach((c) => hits.push({ el: c, y: Number(c.dataset.y) }));
   }
 
-  // the road only ever heads down, so a height maps to one distance along it
-  function lenAt(y: number) {
-    if (y <= 0) return 0;
-    let i = pts.findIndex((p) => p.y > y);
-    if (i === -1) return total;
-    if (i === 0) return 0;
-    const a = pts[i - 1], b = pts[i];
-    return a.l + (b.l - a.l) * ((y - a.y) / Math.max(0.001, b.y - a.y));
-  }
-
+  // everything above the wipe line is inked; cards and rings switch on as it passes them
   function render(y: number) {
-    const len = lenAt(y);
-    trail.style.strokeDashoffset = String(total - len);
-    const pt = trail.getPointAtLength(len);
-    walker.style.transform = `translate3d(${pt.x}px, ${pt.y}px, 0)`;
-    // a stop, its pin and its text all switch on the moment the walker reaches it
-    chevs.forEach((c) => c.el.classList.toggle('reached', len >= c.at));
-    marks.forEach((m) => {
-      const on = len >= m.at - 2;
-      m.li.classList.toggle('reached', on);
-      m.pin.forEach((e) => e.classList.toggle('reached', on));
-    });
+    wipe.setAttribute('height', String(Math.max(0, y + 50)));
+    hits.forEach((h) => h.el.classList.toggle('hit', y >= h.y - 2));
   }
 
-  // progress is read straight from the map's position and eased toward, so it never depends
-  // on offsets cached before the page settled
+  // progress is read from the map's position and eased toward, like the rest of the site's scroll motion
   const state = { p: 0, goal: 0, raf: 0 };
-  // the walker sits a little below the middle of the screen
-  const target = () => innerHeight * 0.58 - map.getBoundingClientRect().top;
+  const target = () => innerHeight * 0.62 - map.getBoundingClientRect().top;
   const tick = () => {
-    state.p += (state.goal - state.p) * 0.18;
-    if (Math.abs(state.goal - state.p) < 0.3) state.p = state.goal;
+    state.p += (state.goal - state.p) * 0.16;
+    if (Math.abs(state.goal - state.p) < 0.4) state.p = state.goal;
     render(state.p);
     state.raf = state.p === state.goal ? 0 : requestAnimationFrame(tick);
   };
   build();
-  if (reduced) {
-    render(Infinity);
-  } else {
+  if (reduced) render(1e6);
+  else {
     state.p = state.goal = target();
     render(state.p);
     addEventListener('scroll', () => { state.goal = target(); if (!state.raf) state.raf = requestAnimationFrame(tick); }, { passive: true });
   }
   let rz = 0;
-  new ResizeObserver(() => { clearTimeout(rz); rz = window.setTimeout(() => { build(); render(reduced ? Infinity : state.p); }, 120); }).observe(map);
+  new ResizeObserver(() => { clearTimeout(rz); rz = window.setTimeout(() => { build(); render(reduced ? 1e6 : state.p); }, 120); }).observe(map);
+
+  // EC-Council's verify form asks for the certificate ID: copy it on the way out so it is ready to paste
+  map.querySelectorAll<HTMLAnchorElement>('a[data-copy]').forEach((a) => {
+    const hint = a.closest('.jc')?.querySelector<HTMLElement>('.hint');
+    a.addEventListener('click', async () => {
+      const id = a.dataset.copy!;
+      let ok = false;
+      try { await navigator.clipboard.writeText(id); ok = true; } catch { ok = false; }
+      if (hint) { hint.hidden = false; hint.textContent = ok ? `Copied ${id}, paste it in the ID field` : `Certificate ID: ${id}`; }
+    });
+  });
 </script>

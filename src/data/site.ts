@@ -61,14 +61,17 @@ export const manualProjects: ManualProject[] = [
 
 // What the home page's card grid reads: synced projects first (in the sync's own kind/name
 // order), then the manual ones, each normalised to the same shape.
-export type Project = { kind: 'Original' | 'Fork' | 'Field note' | 'Personal'; name: string; tagline: string; status: string; language?: string | null; href?: string; slug?: string; skillArea?: string };
+export type Project = { kind: 'Original' | 'Fork' | 'Field note' | 'Personal'; name: string; tagline: string; status: string; language?: string | null; href?: string; slug?: string; skillArea?: string; featured?: boolean };
+// Von Restorff effect: the one item that looks different is the one people remember, so exactly one
+// project is featured (listed first, with its own accent). Change this when something newer ships.
+export const FEATURED_PROJECT = 'isitatrap';
 // Display labels for the project kinds. The stored kind stays the same; these are
 // what the site shows. Each project lives in exactly one of these buckets.
 export const KIND_LABEL: Record<string, string> = { Original: 'Security tools', Fork: 'Forked & fixed', 'Field note': 'Field notes', Personal: 'Personal' };
 export const PROJECTS: Project[] = [
-  ...syncedProjects.map((p): Project => ({ kind: p.kind as Project['kind'], name: p.name, tagline: p.tagline, status: p.status, language: p.language, href: p.href, slug: p.slug, skillArea: p.skillArea })),
+  ...syncedProjects.map((p): Project => ({ kind: p.kind as Project['kind'], name: p.name, tagline: p.tagline, status: p.status, language: p.language, href: p.href, slug: p.slug, skillArea: p.skillArea, featured: p.slug === FEATURED_PROJECT })),
   ...manualProjects.map((p): Project => ({ ...p })),
-];
+].sort((a, b) => Number(!!b.featured) - Number(!!a.featured));
 
 export const STACK =['Kali', 'Linux', 'Windows', 'Python', 'Bash', 'PowerShell', 'JavaScript', 'SQL', 'Docker', 'GitHub'];
 
@@ -86,30 +89,55 @@ export const TECHNIQUES = ['OWASP Top 10', 'SQL injection', 'XSS', 'Password spr
 // certificates and CTF results, each with what can be downloaded or checked
 export interface Cert { title: string; issuer: string; when: string; result: string; detail?: string; ids: string[]; verify?: string; copyId?: string; files?: [string, string][] }
 export const CERTS: Cert[] = [
-  { title: 'CPENT', issuer: 'EC-Council', when: '2026', result: 'Certified', detail: 'Certified Penetration Testing Professional', ids: ['ECC9251076384'], verify: 'https://aspen.eccouncil.org/verify', copyId: 'ECC9251076384' },
+  { title: 'CPENT', issuer: 'EC-Council', when: '10 Oct 2026', result: 'Certified', detail: 'Certified Penetration Testing Professional', ids: ['ECC9251076384'], verify: 'https://aspen.eccouncil.org/verify', copyId: 'ECC9251076384',
+    files: [['Certificate', '/assets/certs/CPENT_Certificate_Farhan_Hussain.pdf']] },
   { title: 'SHINGEKI CTF 2026', issuer: 'Faseel Community', when: '12 Nov 2026', result: '1st place', detail: 'As a team, 2,950 of 3,550 points', ids: ['SHC26-A01', 'SHC26-0023'],
     files: [['Team certificate', '/assets/certs/SHINGEKI_CTF_2026_1st_Place_Team.pdf'], ['My certificate', '/assets/certs/SHINGEKI_CTF_2026_Participation_Farhan_Hussain.pdf']] },
   { title: 'HackTheWeb CTF 2026', issuer: 'Peshawar Pentesters', when: '05 Dec 2026', result: 'Participant', detail: 'Web security challenges', ids: ['HTW26-2CPV-2AVK'], verify: 'https://www.peshawarpentesters.org/verify?id=HTW26-2CPV-2AVK',
     files: [['Certificate', '/assets/certs/HackTheWeb_CTF_2026_Farhan_Hussain.pdf']] },
 ];
 
-export type StopLink = [string, string, ('file' | 'out' | 'in')?];
-export type Stop = { kind: 'main' | 'detour'; when: string; title: string; body: string; tags?: string[]; links?: StopLink[] };
-export const JOURNEY: Stop[] = [
-  { kind: 'main', when: '2023', title: 'Matric', body: 'Finished school and went straight into intermediate.' },
-  { kind: 'main', when: '2023 – 2025', title: 'Intermediate, ICS', body: 'Al-Hayat College, finished with 87%. Alongside classes I kept teaching myself other skills, to see which one would stick.' },
-  { kind: 'detour', when: 'Alongside ICS · 01', title: 'Front-end web development', body: 'I could build the page. Then I learned about AI, and saw that by the time I finished a BS in Software Engineering and started looking for a job, AI would be doing most of this work.', tags: ['HTML', 'CSS', 'Bootstrap', 'JavaScript'], links: [['How I use AI now', '#ai', 'in']] },
-  { kind: 'detour', when: 'Alongside ICS · 02', title: 'Graphic design', body: 'Same conclusion as front-end. By the time I was ready for the job market, AI would be doing most of it.', tags: ['Photoshop', 'Canva'] },
-  { kind: 'detour', when: 'Alongside ICS · 03', title: 'Digital marketing', body: 'Google Ads for two clients abroad and Facebook Ads for local ones. I learned how campaigns run and not much I wanted to keep doing.', tags: ['Google Ads', 'Facebook Ads'] },
-  { kind: 'detour', when: 'Alongside ICS · 04', title: 'Video editing', body: 'Clips and edits in DaVinci Resolve. Fun for a while, not for a career.', tags: ['DaVinci Resolve'] },
-  { kind: 'main', when: '2025', title: 'Penetration testing', body: 'Near the end of intermediate I found penetration testing, and this time it stuck.' },
-  { kind: 'main', when: 'Practice', title: 'Labs and public CTFs', body: 'TryHackMe, Hack The Box, PicoCTF, PortSwigger and Hacker101. Every box I finished became a written report, and the repetitive parts became Python and Bash tools.' },
-  { kind: 'main', when: '2026', title: 'CPENT certified', body: 'EC-Council Certified Penetration Testing Professional.' },
-  { kind: 'main', when: 'Nov 2026', title: '1st place, SHINGEKI CTF', body: 'Took first place as a team at SHINGEKI CTF 2026 (Faseel Community), scoring 2,950 of 3,550 points.',
-    links: [['Team certificate', '/assets/certs/SHINGEKI_CTF_2026_1st_Place_Team.pdf', 'file'], ['My certificate', '/assets/certs/SHINGEKI_CTF_2026_Participation_Farhan_Hussain.pdf', 'file']] },
-  { kind: 'main', when: 'Dec 2026', title: 'HackTheWeb CTF 2026', body: 'A web security CTF run by Peshawar Pentesters, three weeks after SHINGEKI.',
-    links: [['Certificate', '/assets/certs/HackTheWeb_CTF_2026_Farhan_Hussain.pdf', 'file'], ['Verify', 'https://www.peshawarpentesters.org/verify?id=HTW26-2CPV-2AVK', 'out']] },
-  { kind: 'main', when: 'Now', title: 'Open to work', body: 'One to two years of hands-on offensive security practice, ready to join a team and learn from real engagements.' },
+// a link on a journey card: [label, href, kind, id]. `id` is copied on click, for verify forms that ask for it
+export type StopLink = [string, string, ('file' | 'out' | 'in')?, string?];
+export type Lane = 'edu' | 'work' | 'ach';
+// `now` marks what is happening at the moment (labelled "Currently"); `planned` has not started yet (its line is dashed)
+export type JCard = { lane: Lane; kicker: string; title: string; body: string; links?: StopLink[]; now?: boolean; planned?: boolean };
+export type JRow = { when: string; cards: JCard[]; fields?: boolean };
+// the fields tried before security. depth: 3 went deep, 2 worked on it a bit, 1 barely started.
+// It sets the card's size and how heavy its thread is on the line.
+export type Field = { key: string; name: string; depth: 1 | 2 | 3; body: string; tools: string[]; path?: boolean };
+export const JOURNEY_FIELDS: Field[] = [
+  { key: 'fe', name: 'Front-end development', depth: 3, body: 'Responsive pages, from layout to interaction.', tools: ['HTML', 'CSS', 'Bootstrap', 'JavaScript'] },
+  { key: 'mk', name: 'Digital marketing', depth: 3, body: 'Ad campaigns for two clients abroad and for local businesses.', tools: ['Google Ads', 'Meta Ads', 'TikTok Ads'] },
+  { key: 've', name: 'Video editing', depth: 3, body: 'Started on Premiere Pro and tried most editors after it. DaVinci Resolve is still what I open for my own edits.', tools: ['Premiere Pro', 'After Effects', 'CapCut and others', 'DaVinci Resolve'], path: true },
+  { key: 'gd', name: 'Graphic design', depth: 2, body: 'Worked on it a bit, enough to find my way around both.', tools: ['Photoshop', 'Canva'] },
+  { key: 'gm', name: 'Game development', depth: 1, body: "My PC was not good enough for the bigger engines, so I tried Godot and followed a YouTube tutorial to make a game. Not for me either.", tools: ['Godot'] },
+];
+export const JOURNEY_START = { when: '2023', title: 'Matric', body: 'Finished school and went straight into intermediate.' };
+export const JOURNEY: JRow[] = [
+  { when: '2023 – 2025', fields: true, cards: [
+    { lane: 'edu', kicker: 'Intermediate', title: 'ICS, Al-Hayat College', body: 'Computer science, finished with 87%. Outside class I kept trying other skills to see which one would stick.' },
+    { lane: 'work', kicker: 'Alongside ICS', title: 'Five fields, real work', body: 'My own projects and client work. Three I went deep into, one I worked on a bit, one barely got started.' },
+  ] },
+  { when: '2025', cards: [
+    { lane: 'work', kicker: 'The one that stuck', title: "Fine. Let's try hacking.", body: 'Five fields in, none of them felt like mine, so I thought: why not hacking? Then I found out the corporate world calls it penetration testing. So I checked that out, and here I am.' },
+  ] },
+  { when: '2025 – now', cards: [
+    { lane: 'work', kicker: 'Practice', title: 'Labs and public CTFs', body: 'TryHackMe, Hack The Box, PicoCTF, PortSwigger and Hacker101. Every box I finished became a written report, and the repetitive parts became Python and Bash tools.' },
+  ] },
+  { when: '2026', cards: [
+    { lane: 'work', kicker: 'Dec 2026 · 8 weeks · Remote', title: 'Cybersecurity Intern, Falcon Nova Solutions', now: true, body: 'Started on 14 December 2026. I support the security team with assessments, vulnerability testing, monitoring and reporting, and security documentation.' },
+    { lane: 'ach', kicker: 'Oct 2026', title: 'CPENT certified', body: 'EC-Council Certified Penetration Testing Professional.',
+      links: [['Certificate', '/assets/certs/CPENT_Certificate_Farhan_Hussain.pdf', 'file'], ['Verify', 'https://aspen.eccouncil.org/verify', 'out', 'ECC9251076384']] },
+    { lane: 'ach', kicker: 'Nov 2026', title: '1st place, SHINGEKI CTF', body: 'As a team at SHINGEKI CTF 2026 (Faseel Community), 2,950 of 3,550 points.',
+      links: [['Team certificate', '/assets/certs/SHINGEKI_CTF_2026_1st_Place_Team.pdf', 'file'], ['My certificate', '/assets/certs/SHINGEKI_CTF_2026_Participation_Farhan_Hussain.pdf', 'file']] },
+    { lane: 'ach', kicker: 'Dec 2026', title: 'HackTheWeb CTF', body: 'A web security CTF run by Peshawar Pentesters.',
+      links: [['Certificate', '/assets/certs/HackTheWeb_CTF_2026_Farhan_Hussain.pdf', 'file'], ['Verify', 'https://www.peshawarpentesters.org/verify?id=HTW26-2CPV-2AVK', 'out']] },
+  ] },
+  { when: 'Next', cards: [
+    { lane: 'edu', kicker: '2027', title: "Bachelor's degree", planned: true, body: 'Starting university at The Islamia University of Bahawalpur.' },
+    { lane: 'work', kicker: 'Next', title: 'Open to work', planned: true, body: 'One to two years of hands-on offensive security practice, now with team experience, ready for a junior penetration testing role.' },
+  ] },
 ];
 
 export const CONTACT_FACTS = [

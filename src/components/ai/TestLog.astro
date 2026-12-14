@@ -13,28 +13,38 @@ const SUMMARY: [Verdict, string][] = [['driver', 'daily drivers'], ['escalation'
 <div class="ai-log" data-scout="testlog">
   <div class="ai-sub" data-reveal>
     <div><p class="label">{label}</p><h3>Nothing runs until it passes.</h3></div>
-    <p>All {MODELS.length} models on my drive have been through it, each tested on my own hardware for the job I wanted it for. The verdict goes into the filename, so the folder is the logbook.</p>
+    <p>All {MODELS.length} models on my drive have been through it, each tested on my own hardware for the job I wanted it for. The verdict goes into the filename, so the folder is the logbook. Open a model to see what each check found.</p>
   </div>
 
   <div class="matrix-wrap">
-    <table class="matrix">
-      <caption class="sr-only">Models with a specific test result, the checks each one went through, and the verdict</caption>
-      <thead><tr><th scope="col">Model</th>{CHECKS.map(([, l]) => <th scope="col">{l}</th>)}<th scope="col">Verdict</th></tr></thead>
-      <tbody>
-        {LOGGED.map((m, r) => (
-          <tr data-v={m.verdict} style={`--r:${r}`}>
-            <th scope="row"><b>{m.name}</b><small>{m.quant}{m.freed ? ` · ${m.freed.toLowerCase()}` : ''}</small></th>
-            {CHECKS.map(([c, l]) => {
-              const res = m.checks?.[c];
-              return res
-                ? <td class={res.ok ? 'ok' : 'no'} data-label={l}><span class="mk" aria-hidden="true"></span><span class="sr-only">{res.ok ? 'Pass' : 'Fail'}: </span><span class="why">{res.detail}</span></td>
-                : <td class="na" data-label={l}><span class="sr-only">Not part of its test</span></td>;
-            })}
-            <td class="out"><span class="vbadge">{m.verdict === 'driver' || m.verdict === 'escalation' ? VERDICT_LABEL[m.verdict] : m.outcome}</span></td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <p class="sr-only">Models with a specific test result, the checks each one went through, and the verdict. Open a model to read what each check found.</p>
+    <ol class="runs">
+      {LOGGED.map((m, r) => {
+        const ran = CHECKS.filter(([c]) => m.checks?.[c]);
+        return (
+          <li data-v={m.verdict} style={`--r:${r}`}>
+            <details>
+              <summary>
+                <span class="who"><b>{m.name}</b><small>{m.quant}{m.freed ? ` · ${m.freed.toLowerCase()}` : ''}</small></span>
+                <span class="ran">
+                  {ran.map(([c, l], k) => {
+                    const res = m.checks![c]!;
+                    return <span class:list={['chk', res.ok ? 'ok' : 'no']} style={`--k:${k}`}><span class="mk" aria-hidden="true"></span><span class="sr-only">{res.ok ? 'Pass' : 'Fail'}: </span>{l}</span>;
+                  })}
+                  {!ran.length && <span class="chk none">Side-by-side only</span>}
+                </span>
+                <span class="out"><span class="vbadge">{m.verdict === 'driver' || m.verdict === 'escalation' ? VERDICT_LABEL[m.verdict] : m.outcome}</span></span>
+                <span class="chev" aria-hidden="true"></span>
+              </summary>
+              <dl class="why-list">
+                {ran.map(([c, l]) => { const res = m.checks![c]!; return <div class={res.ok ? 'ok' : 'no'}><dt>{l}</dt><dd>{res.detail}</dd></div>; })}
+                {!ran.length && <div><dt>Result</dt><dd>{m.outcome}</dd></div>}
+              </dl>
+            </details>
+          </li>
+        );
+      })}
+    </ol>
 
     <div class="bench">
       <p class="bench-head"><span class="vbadge" data-v="benched">Benched</span> <span>Tried, good, not good enough for me</span></p>
@@ -54,25 +64,35 @@ const SUMMARY: [Verdict, string][] = [['driver', 'daily drivers'], ['escalation'
 
 <style>
   .matrix-wrap { border: 1px solid var(--rule); border-radius: 14px; background: var(--card); overflow: hidden; }
-  .matrix { width: 100%; border-collapse: collapse; table-layout: fixed; }
-  .matrix th, .matrix td { padding: 14px 14px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--rule); }
-  .matrix thead th { font: 500 10.5px/1.3 var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); background: var(--paper-2); }
-  .matrix thead th:first-child { width: 21%; }
-  .matrix thead th:last-child { width: 16%; }
-  .matrix tbody th { font-weight: 400; }
-  .matrix tbody th b { display: block; font: 400 1.15rem/1.15 var(--serif); }
-  .matrix tbody th small { font: 500 11px var(--mono); color: var(--muted); }
-  .matrix tbody tr[data-v='driver'] th b { color: var(--ink); }
-  .matrix tbody tr[data-v='driver'] th { box-shadow: inset 3px 0 0 var(--accent); }
-  .matrix td { font-size: 13.5px; line-height: 1.4; color: var(--soft); }
-  .mk { display: inline-grid; place-items: center; width: 20px; height: 20px; margin: 0 8px 6px 0; border-radius: 50%; vertical-align: middle; }
+  /* one compact row per model: only the checks it actually ran, as pass/fail pills, then the verdict.
+     The sentence behind each check opens on click, so the table no longer shows a wall of dashes */
+  .runs { list-style: none; margin: 0; padding: 0; }
+  .runs > li { border-bottom: 1px solid var(--rule); }
+  .runs summary { display: grid; grid-template-columns: minmax(170px, 24%) 1fr auto 14px; align-items: center; gap: 10px 16px; padding: 13px 18px; cursor: pointer; list-style: none; transition: background-color 0.3s var(--ease-out); }
+  .runs summary::-webkit-details-marker { display: none; }
+  .runs summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .runs li[data-v='driver'] summary { box-shadow: inset 3px 0 0 var(--accent); }
+  .who b { display: block; font: 400 1.12rem/1.15 var(--serif); }
+  .who small { font: 500 11px var(--mono); color: var(--muted); }
+  .ran { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chk { display: inline-flex; align-items: center; gap: 7px; padding: 4px 11px 4px 4px; border-radius: 999px; background: var(--paper-2); font-size: 12.5px; color: var(--soft); white-space: nowrap; }
+  .chk.none { padding-left: 11px; color: var(--muted); }
+  .mk { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; flex: none; }
   .ok .mk { background: color-mix(in srgb, var(--ok) 18%, transparent); color: var(--ok); }
   .no .mk { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
-  .ok .mk::after { content: '✓'; font: 700 12px/1 var(--sans); }
-  .no .mk::after { content: '✕'; font: 700 11px/1 var(--sans); }
-  .why { display: block; }
-  .na::before { content: ''; display: block; width: 14px; height: 1px; margin-top: 10px; background: var(--rule-strong); }
-  .out .vbadge { white-space: normal; }
+  .ok .mk::after { content: '✓'; font: 700 11px/1 var(--sans); }
+  .no .mk::after { content: '✕'; font: 700 10px/1 var(--sans); }
+  .out .vbadge { white-space: normal; text-align: right; }
+  .chev { width: 8px; height: 8px; border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted); rotate: 45deg; translate: 0 -2px; transition: rotate 0.3s var(--ease-out), translate 0.3s var(--ease-out); }
+  details[open] .chev { rotate: -135deg; translate: 0 2px; }
+  .why-list { display: grid; gap: 10px; margin: 0; padding: 2px 18px 18px calc(24% + 34px); }
+  .why-list div { display: grid; grid-template-columns: 130px 1fr; gap: 14px; }
+  .why-list dt { font: 500 10.5px/1.6 var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+  .why-list .ok dt { color: var(--ok); }
+  .why-list .no dt { color: var(--accent); }
+  .why-list dd { margin: 0; font-size: 14px; line-height: 1.5; color: var(--soft); }
+  details[open] .why-list { animation: why-in 0.35s var(--ease-out); }
+  @keyframes why-in { from { opacity: 0; translate: 0 -6px; } }
 
   .bench { padding: 18px 16px; border-top: 1px solid var(--rule); }
   .bench-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; color: var(--soft); font-size: 14.5px; margin-bottom: 12px; }
@@ -85,34 +105,28 @@ const SUMMARY: [Verdict, string][] = [['driver', 'daily drivers'], ['escalation'
   .summary b { font: 400 1.35rem/1 var(--serif); margin-right: 3px; color: var(--vc); }
   .summary [data-v='benched'] b, .summary [data-v='compare'] b { color: var(--soft); }
 
-  /* the suite runs once: row by row, each check spins, then lands on its verdict */
-  :global(.js-motion) .matrix:not(.lit) :is(.mk, .why, .vbadge) { opacity: 0; }
-  :global(.js-motion) .matrix:not(.lit) .mk { scale: 0.3; }
+  /* the suite runs once, row by row: each model's checks pop in, then its verdict lands */
+  :global(.js-motion) .matrix-wrap:not(.lit) :is(.chk, .vbadge) { opacity: 0; }
+  :global(.js-motion) .matrix-wrap.lit .chk { animation: chk-in 0.45s calc(var(--r) * 120ms + var(--k, 0) * 70ms) cubic-bezier(0.3, 1.6, 0.5, 1) both; }
+  :global(.js-motion) .matrix-wrap.lit .vbadge { transition: opacity 0.4s calc(var(--r) * 120ms + 320ms); }
+  :global(.js-motion) .matrix-wrap.lit .runs > li { animation: scan 0.7s calc(var(--r) * 120ms) var(--ease-out) backwards; }
   :global(.js-motion) .matrix-wrap:not(.lit) :is(.summary, .bench) { opacity: 0; translate: 0 8px; }
-  :global(.js-motion) .matrix.lit :is(.ok, .no) { position: relative; }
-  :global(.js-motion) .matrix.lit :is(.ok, .no)::before { content: ''; position: absolute; left: 14px; top: 14px; width: 20px; height: 20px; box-sizing: border-box; border-radius: 50%; border: 2px solid var(--rule-strong); border-top-color: var(--accent); animation: spin 0.6s linear infinite, gone 0s calc(var(--r) * 220ms + 520ms) forwards; }
-  :global(.js-motion) .matrix.lit .mk { transition: scale 0.4s calc(var(--r) * 220ms + 520ms) cubic-bezier(0.3, 1.6, 0.5, 1), opacity 0.2s calc(var(--r) * 220ms + 520ms); }
-  :global(.js-motion) .matrix.lit .why { transition: opacity 0.5s calc(var(--r) * 220ms + 600ms); }
-  :global(.js-motion) .matrix.lit .vbadge { transition: opacity 0.4s calc(var(--r) * 220ms + 700ms); }
-  :global(.js-motion) .matrix.lit tbody tr > * { animation: scan 0.7s calc(var(--r) * 220ms) var(--ease-out) backwards; }
-  :global(.js-motion) .matrix-wrap.lit :is(.summary, .bench) { transition: opacity 0.6s 3.1s, translate 0.6s 3.1s var(--ease-out); }
+  :global(.js-motion) .matrix-wrap.lit :is(.summary, .bench) { transition: opacity 0.6s 1.8s, translate 0.6s 1.8s var(--ease-out); }
+  @keyframes chk-in { from { opacity: 0; scale: 0.6; } }
   @keyframes spin { to { rotate: 1turn; } }
   @keyframes gone { to { opacity: 0; visibility: hidden; } }
   @keyframes scan { from { background: color-mix(in srgb, var(--accent) 9%, transparent); } }
 
   /* hover: each row answers in its own way. A pass pops its tick, a fail shakes its cross, a daily driver
      glows and its badge catches the light, a rejected one shakes slower, the rest just lift */
-  .matrix tbody tr > * { transition: background-color 0.3s var(--ease-out); }
-  .matrix tbody tr:hover > * { background-color: color-mix(in srgb, var(--vc) 7%, transparent); }
-  .matrix tbody tr { transition: box-shadow 0.3s var(--ease-out); }
-  .matrix tbody tr:hover th { box-shadow: inset 3px 0 0 var(--vc) !important; }
-  .matrix tbody tr:hover .ok .mk { animation: pop 0.5s cubic-bezier(0.3, 1.8, 0.5, 1); }
-  .matrix tbody tr:hover .no .mk { animation: shake 0.45s ease-in-out; }
-  .matrix tbody tr[data-v='rejected']:hover .no .mk { animation: shake 0.8s ease-in-out; }
-  .matrix tbody tr[data-v='driver']:hover .vbadge { background-image: linear-gradient(110deg, transparent 30%, rgb(255 255 255 / 0.55) 50%, transparent 70%); background-size: 250% 100%; animation: shine 0.9s var(--ease-out); }
-  .matrix tbody tr[data-v='driver']:hover > * { background-color: color-mix(in srgb, var(--accent) 10%, transparent); }
-  .matrix tbody tr:hover .why { color: var(--ink); }
-  .matrix tbody tr[data-v='escalation']:hover .vbadge, .matrix tbody tr[data-v='pass']:hover .vbadge { animation: lift 0.4s var(--ease-out) both; }
+  .runs summary:hover { background-color: color-mix(in srgb, var(--vc) 7%, transparent); }
+  .runs li[data-v='driver'] summary:hover { background-color: color-mix(in srgb, var(--accent) 10%, transparent); }
+  .runs summary:hover .ok .mk { animation: pop 0.5s cubic-bezier(0.3, 1.8, 0.5, 1); }
+  .runs summary:hover .no .mk { animation: shake 0.45s ease-in-out; }
+  .runs li[data-v='rejected'] summary:hover .no .mk { animation: shake 0.8s ease-in-out; }
+  .runs li[data-v='driver'] summary:hover .vbadge { background-image: linear-gradient(110deg, transparent 30%, rgb(255 255 255 / 0.55) 50%, transparent 70%); background-size: 250% 100%; animation: shine 0.9s var(--ease-out); }
+  .runs :is(li[data-v='escalation'], li[data-v='pass']) summary:hover .vbadge { animation: lift 0.4s var(--ease-out) both; }
+  .runs summary:hover .chev { border-color: var(--ink); }
   @keyframes pop { 0% { scale: 1; } 40% { scale: 1.45; } 100% { scale: 1; } }
   @keyframes shake { 0%, 100% { translate: 0 0; } 20% { translate: -4px 0; } 40% { translate: 4px 0; } 60% { translate: -3px 0; } 80% { translate: 2px 0; } }
   @keyframes shine { from { background-position: 120% 0; } to { background-position: -40% 0; } }
@@ -121,7 +135,7 @@ const SUMMARY: [Verdict, string][] = [['driver', 'daily drivers'], ['escalation'
   .bench li:hover { translate: 0 -3px; border-style: solid; border-color: var(--muted); background: var(--paper-2); }
   .findings li { transition: border-color 0.3s; }
   .findings li:hover { border-top-color: var(--accent); }
-  @media (prefers-reduced-motion: reduce) { .matrix tbody tr:hover :is(.mk, .vbadge) { animation: none !important; } }
+  @media (prefers-reduced-motion: reduce) { .runs summary:hover :is(.mk, .vbadge) { animation: none !important; } }
 
   .findings { list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-top: 22px; }
   .findings li { padding: 22px 4px 0; border-top: 2px solid var(--ink); }
@@ -129,23 +143,14 @@ const SUMMARY: [Verdict, string][] = [['driver', 'daily drivers'], ['escalation'
   .findings p { color: var(--soft); font-size: 15px; }
 
   @media (max-width: 900px) { .findings { grid-template-columns: 1fr; gap: 6px; } .findings li { padding-bottom: 14px; } }
-  /* below 980px each model becomes a card: name, verdict, then only the checks it ran */
-  @media (max-width: 980px) {
-    .matrix, .matrix tbody, .matrix th, .matrix td { display: block; }
-    .matrix thead { display: none; }
-    .matrix tr { position: relative; display: flex; flex-direction: column; align-items: flex-start; padding: 14px 16px; border-bottom: 1px solid var(--rule); }
-    .matrix tbody th { order: -2; padding: 0; border: 0; box-shadow: none !important; }
-    .matrix tbody tr[data-v='driver'] { box-shadow: inset 3px 0 0 var(--accent); }
-    .matrix td { padding: 0; border: 0; }
-    .matrix td.na { display: none; }
-    .matrix td.out { order: -1; margin-top: 8px; }
-    .matrix td.ok, .matrix td.no { position: relative; display: flex; flex-wrap: wrap; align-items: center; align-self: stretch; margin-top: 12px; }
-    .matrix td.ok::after, .matrix td.no::after { content: attr(data-label); order: 1; font: 500 10.5px var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
-    .mk { order: 0; margin: 0 8px 0 0; }
-    .why { order: 2; flex-basis: 100%; margin-top: 4px; }
-    :global(.js-motion) .matrix.lit :is(.ok, .no)::before { left: 0; top: 0; }
+  /* phones: name and verdict on the first line, the check pills underneath, details full width */
+  @media (max-width: 760px) {
+    .runs summary { grid-template-columns: minmax(0, 1fr) auto 14px; padding: 13px 14px; }
+    .out { max-width: 46vw; }
+    .ran { grid-column: 1 / -1; grid-row: 2; }
+    .why-list { padding: 0 14px 16px; }
+    .why-list div { grid-template-columns: 1fr; gap: 2px; }
   }
-  @media (prefers-reduced-motion: reduce) { .matrix :is(.ok, .no)::before { display: none; } }
 </style>
 
 <script>
@@ -158,7 +163,6 @@ const SUMMARY: [Verdict, string][] = [['driver', 'daily drivers'], ['escalation'
       if (!e.isIntersecting) return;
       io.disconnect();
       wrap.classList.add('lit');
-      wrap.querySelector('.matrix')!.classList.add('lit');
     }, { threshold: 0.25 });
     io.observe(wrap);
     initReveals(root);

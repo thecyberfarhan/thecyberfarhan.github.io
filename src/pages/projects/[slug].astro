@@ -254,6 +254,7 @@ const repoPath = p.href.replace('https://github.com/', '');
 <script>
   import { animate, onScroll, stagger } from 'animejs';
   import { reduced } from '../../scripts/motion';
+  import { confirmMorph } from '../../scripts/ux';
   import { initSidePanel } from '../../scripts/side-panel';
 
   const bar = document.getElementById('bar')!;
@@ -364,9 +365,9 @@ const repoPath = p.href.replace('https://github.com/', '');
     b.addEventListener('click', async () => {
       try {
         await navigator.clipboard.writeText(pre.querySelector('code')?.textContent ?? pre.textContent ?? '');
-        b.textContent = 'Copied';
         b.classList.add('done');
-        setTimeout(() => { b.textContent = 'Copy'; b.classList.remove('done'); }, 1500);
+        confirmMorph(b, 'Copied');
+        setTimeout(() => b.classList.remove('done'), 1500);
       } catch { /* clipboard blocked */ }
     });
     return b;

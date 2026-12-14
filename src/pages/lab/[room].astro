@@ -18,14 +18,14 @@ const tone = r.level === 'Hard' ? '#9e1b2c' : r.level === 'Medium' ? '#a8642a' :
       <div class="title-row">
         <div>
           <p class="label kicker">Room {n} · {r.level} · {r.minutes}</p>
-          <h1>{r.name}</h1>
+          <h1 style={`view-transition-name: lab-${r.slug}`}>{r.name}</h1>
         </div>
         <div class="stats">
           <div><span class="label">Progress</span><b id="prog-n">0 of {total}</b></div>
           {r.hints && <div><span class="label">Hints used</span><b id="hints-n">0</b></div>}
           {!r.hints && <span id="hints-n" hidden>0</span>}
           {r.limit > 0 && <div class="clock"><span class="label">Clock</span><b id="clock-n">{Math.floor(r.limit / 60)}:00</b></div>}
-          {r.strikes > 0 && <div><span class="label">Strikes</span><b id="strikes-n">0/{r.strikes}</b></div>}
+          {r.strikes > 0 && <div><span class="label">Strikes</span><b id="strikes-n"><span id="strikes-c">0</span>/{r.strikes}</b></div>}
         </div>
       </div>
       <div class="prog" aria-hidden="true"><span id="prog-bar"></span></div>
@@ -281,6 +281,15 @@ const tone = r.level === 'Hard' ? '#9e1b2c' : r.level === 'Medium' ? '#a8642a' :
   :global(.brw-login input) { padding: 8px; border: 1px solid #999; border-radius: 4px; }
   :global(.brw-login button) { padding: 8px; background: #16181d; color: #fff; border-radius: 4px; }
   :global(.brw-msg) { color: #b00020; min-height: 1.2em; }
+  :global(.brw-lock) { width: 34px; height: 34px; fill: none; stroke: #16181d; stroke-width: 2; stroke-linejoin: round; overflow: visible; }
+  :global(.brw-lock rect) { fill: #16181d; }
+  :global(.brw-lock circle) { fill: #fff; stroke: none; }
+  :global(.brw-lock .shackle) { transform-origin: 22px 14px; }
+  :global(.brw-lock.denied) { stroke: #b00020; animation: lock-jolt 0.55s cubic-bezier(0.36, 0.07, 0.19, 0.97); }
+  :global(.brw-lock.denied rect) { fill: #b00020; }
+  :global(.brw-lock.denied .shackle) { animation: shackle-rattle 0.55s ease-out; }
+  @keyframes lock-jolt { 0%, 100% { transform: none; } 20% { transform: rotate(-14deg) scale(1.15); } 45% { transform: rotate(11deg); } 70% { transform: rotate(-6deg); } }
+  @keyframes shackle-rattle { 0%, 100% { transform: none; } 25% { transform: translateY(-4px); } 50% { transform: translateY(0); } 70% { transform: translateY(-2px); } }
 
   .complete { margin-top: 30px; padding: 26px; background: var(--card); border: 1px solid var(--rule); border-left: 3px solid var(--ok); border-radius: 16px; }
   .complete h2 { font-size: clamp(1.8rem, 3.6vw, 2.6rem); margin: 10px 0 18px; }

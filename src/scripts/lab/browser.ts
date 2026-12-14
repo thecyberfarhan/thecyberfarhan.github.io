@@ -1,6 +1,7 @@
 // The browser window inside the lab box. It only ever "loads" the room's fake target site;
 // every page is built from data with createElement/textContent.
 import type { Page, Block } from '../../data/rooms';
+import { shake } from '../ux';
 
 type Opts = {
   site: (url: URL) => Page;
@@ -206,14 +207,21 @@ export class Browser {
     if (b[0] === 'login') {
       const f = document.createElement('form');
       f.className = 'brw-login';
-      f.innerHTML = '<label>Username<input name="u" autocomplete="off" autocapitalize="off" /></label><label>Password<input name="p" type="password" autocomplete="off" /></label><button type="submit">Log in</button><p class="brw-msg" role="alert"></p>';
+      f.innerHTML = '<svg class="brw-lock" viewBox="0 0 32 32" aria-hidden="true"><path class="shackle" d="M10 14v-4a6 6 0 0 1 12 0v4" /><rect x="6" y="14" width="20" height="14" rx="3" /><circle cx="16" cy="21" r="2" /></svg><label>Username<input name="u" autocomplete="off" autocapitalize="off" /></label><label>Password<input name="p" type="password" autocomplete="off" /></label><button type="submit">Log in</button><p class="brw-msg" role="alert"></p>';
       f.addEventListener('submit', (e) => {
         e.preventDefault();
         const u = (f.elements.namedItem('u') as HTMLInputElement).value.trim();
         const pw = (f.elements.namedItem('p') as HTMLInputElement).value;
         const ok = this.opts.onLogin?.(u, pw);
         if (ok) { this.page = ok; this.title = ok.title; this.opts.onLoad(ok); this.opts.onNav?.(ok.title); this.render(); }
-        else f.querySelector('.brw-msg')!.textContent = 'Invalid username or password.';
+        else {
+          f.querySelector('.brw-msg')!.textContent = 'Invalid username or password.';
+          // exaggeration: a wrong password doesn't just print an error, the whole lock shakes and its shackle rattles
+          shake(f, true);
+          const lock = f.querySelector('.brw-lock')!;
+          lock.classList.remove('denied'); void (lock as HTMLElement).getBoundingClientRect(); lock.classList.add('denied');
+          (f.elements.namedItem('p') as HTMLInputElement).select();
+        }
       });
       return f;
     }

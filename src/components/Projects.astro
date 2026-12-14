@@ -27,12 +27,12 @@ const repo = (p: (typeof PROJECTS)[number]) => (p.href ? p.href.replace('https:/
         const href = cardHref(p);
         const Tag = href ? 'a' : 'div';
         return (
-          <li data-kind={p.kind} style={`--tone:${TONE[p.kind]}`} data-scout={p.slug}>
+          <li data-kind={p.kind} class:list={[{ featured: p.featured }]} style={`--tone:${TONE[p.kind]}`} data-scout={p.slug}>
             <Tag class="case" {...(href ? { href } : {})}>
               <span class="tab">{TAB[p.kind]}</span>
               <span class="sheet" aria-hidden="true"><b>Case {String(i + 1).padStart(2, '0')}</b><span>{repo(p)}</span></span>
               <span class="front">
-                <span class="top"><span class="status">{p.status}</span>{href && <span class="go" aria-hidden="true">↗</span>}</span>
+                <span class="top"><span class="status">{p.featured && <span class="new">New</span>}{p.status}</span>{href && <span class="go" aria-hidden="true">↗</span>}</span>
                 <h3 style={p.slug ? `view-transition-name: p-${p.slug}` : undefined}>{p.name}</h3>
                 <p>{p.tagline}</p>
                 <ul class="tags">{[p.language, p.skillArea].filter(Boolean).map((t) => <li>{t}</li>)}</ul>
@@ -77,7 +77,12 @@ const repo = (p: (typeof PROJECTS)[number]) => (p.href ? p.href.replace('https:/
   .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
   .status { font: 500 11px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
   .go { font-size: 18px; color: var(--muted); transition: transform 0.35s var(--ease-out), color 0.25s; }
-  a.case:hover .go { color: var(--tone-ink); transform: translate(2px, -2px); }
+  /* anticipation: the arrow pulls back before it shoots off up-right */
+  a.case:hover .go { color: var(--tone-ink); animation: wind-up-diag 0.5s var(--ease-out) forwards; }
+  /* the featured project (Von Restorff): the only card in the accent colour, so it stands out from the set */
+  .featured .front { border-color: var(--accent); border-top-color: var(--accent); }
+  .featured .case::before { border-color: var(--accent); }
+  .new { display: inline-block; margin-right: 8px; padding: 3px 8px; border-radius: 999px; background: var(--accent); color: var(--on-accent); font: 600 10px/1.2 var(--mono); letter-spacing: 0.1em; vertical-align: 1px; }
   .front h3 { font-size: 1.65rem; margin-bottom: 10px; }
   .front p { color: var(--soft); font-size: 15px; flex: 1; }
   .tags { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; margin-top: 18px; }

@@ -30,8 +30,9 @@ import Base from '../../layouts/Base.astro';
 <script>
   import { say } from '../../scripts/scout';
   import { line } from '../../scripts/lines';
+  import { confirmMorph } from '../../scripts/ux';
   setTimeout(() => say(line('vault'), { state: 'suspicious', ms: 6000 }), 900);
   document.getElementById('copy-loot')!.addEventListener('click', async (e) => {
-    try { await navigator.clipboard.writeText(document.getElementById('loot')!.textContent!); (e.target as HTMLButtonElement).textContent = 'Copied'; } catch { /* blocked */ }
+    try { await navigator.clipboard.writeText(document.getElementById('loot')!.textContent!); confirmMorph(e.currentTarget as HTMLButtonElement, 'Copied', 2200); } catch { /* blocked */ }
   });
 </script>

@@ -50,6 +50,8 @@ const pos = { x: 0, y: 0, vx: 0, vy: 0 };
 const goal = { x: 0, y: 0 };
 let attached: { el: Element; side: 'left' | 'right' | 'top'; dy: number } | null = null;
 let springOn = false;
+// drag and fling: while held, the spring lets go; after a throw, free flight takes over until he settles
+let held = false, flying = false;
 
 // phones park Scout inside the nav bar, just left of the theme button, so he never sits on top of the page
 // (the bottom edge holds lab terminals, buttons and the browser's own toolbar, and anywhere under the nav
@@ -75,6 +77,7 @@ function place() {
 }
 function kick() { if (!springOn) { springOn = true; requestAnimationFrame(step); } }
 function step() {
+  if (held || flying) { springOn = false; return; }
   if (attached) {
     const r = attached.el.getBoundingClientRect();
     if (r.bottom < 70 || r.top > innerHeight - 70) { aimHome(); }
@@ -163,7 +166,9 @@ function mount() {
   tab.addEventListener('click', () => setHidden(false));
 
   let pokes = 0, pokeReset = 0;
-  dock.querySelector('.scout-body')!.addEventListener('click', () => {
+  dock.querySelector('.scout-body')!.addEventListener('click', (e) => {
+    // the click that ends a drag or a throw is not a poke
+    if (justThrown) { justThrown = false; e.preventDefault(); return; }
     pokes += 1;
     clearTimeout(pokeReset);
     pokeReset = window.setTimeout(() => { pokes = 0; }, 20000);
@@ -174,11 +179,123 @@ function mount() {
     say(pokes >= 5 ? line('pokeTooMuch') : line('poke'), { state: pokes >= 5 ? 'angry' : 'playful', ms: 3500, priority: true });
   });
 
+  initFling(dock.querySelector('.scout-body') as HTMLElement);
+
   addEventListener('resize', () => { if (!attached) aimHome(); else kick(); });
   document.addEventListener('visibilitychange', () => (document.hidden ? avatar.pause() : !reduced && avatar.resume()));
 
   if (store.get(HIDE_KEY) === '1') setHidden(true, true);
   requestAnimationFrame(() => dock.classList.add('in'));
+}
+
+// ---------------- drag, fling, rubber band, squash ----------------
+let justThrown = false;
+// rubber banding: past the edge of the screen he still follows the pointer, but with growing
+// resistance, like iOS overscroll, so you feel where the boundary is instead of hitting a wall
+function rubber(over: number, limit = 120) { return (1 - 1 / ((over * 0.55) / limit + 1)) * limit; }
+function clampRubber(v: number, min: number, max: number) {
+  if (v < min) return min - rubber(min - v);
+  if (v > max) return max + rubber(v - max);
+  return v;
+}
+// squash and stretch: hitting a wall flattens him against it for a moment, then he springs back
+function squash(axis: 'x' | 'y', force: number) {
+  if (reduced) return;
+  const k = Math.min(0.32, 0.08 + force / 90);
+  const squashed = axis === 'x' ? `${1 - k} ${1 + k * 0.8}` : `${1 + k * 0.8} ${1 - k}`;
+  rig.animate([{ scale: '1 1' }, { scale: squashed, offset: 0.25 }, { scale: '1 1' }], { duration: 380, easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)' });
+}
+function initFling(body: HTMLElement) {
+  body.style.touchAction = 'none';
+  let start = { x: 0, y: 0, px: 0, py: 0 }, dragging = false;
+  const trail: { x: number; y: number; t: number }[] = [];
+  body.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || hidden) return;
+    start = { x: pos.x, y: pos.y, px: e.clientX, py: e.clientY };
+    dragging = false;
+    trail.length = 0;
+    body.setPointerCapture(e.pointerId);
+  });
+  body.addEventListener('pointermove', (e) => {
+    if (!body.hasPointerCapture(e.pointerId)) return;
+    const dx = e.clientX - start.px, dy = e.clientY - start.py;
+    if (!dragging) {
+      if (Math.hypot(dx, dy) < 7) return;   // small wobbles stay a click
+      dragging = true; held = true; flying = false; attached = null; roaming = false;
+      dock.classList.add('held');
+      quiet();
+    }
+    const s = size();
+    pos.x = clampRubber(start.x + dx, 0, innerWidth - s);
+    pos.y = clampRubber(start.y + dy, 0, innerHeight - s);
+    trail.push({ x: e.clientX, y: e.clientY, t: performance.now() });
+    while (trail.length > 6) trail.shift();
+    const v = trail.length > 1 ? (e.clientX - trail[0].x) / Math.max(16, performance.now() - trail[0].t) * 16 : 0;
+    rig.style.setProperty('--tilt', `${Math.max(-20, Math.min(20, v * 2))}deg`);
+    place();
+  });
+  const release = (e: PointerEvent) => {
+    if (!body.hasPointerCapture(e.pointerId)) return;
+    body.releasePointerCapture(e.pointerId);
+    if (!dragging) return;
+    dragging = false; held = false; justThrown = true;
+    setTimeout(() => { justThrown = false; }, 50);
+    dock.classList.remove('held');
+    rig.style.setProperty('--tilt', '0deg');
+    // fling: the release velocity comes from the last few pointer positions
+    // fling speed comes from the last ~100 ms of movement before the pointer stopped; if the pointer
+    // was held still for a moment before letting go, that is a drop, not a throw
+    const now = performance.now();
+    const last = trail[trail.length - 1];
+    const first = last ? trail.find((p) => last.t - p.t < 100) ?? last : undefined;
+    const still = !last || now - last.t > 160;
+    const dt = Math.max(16, (last?.t ?? now) - (first?.t ?? now));
+    const vx = !still && last && first ? ((last.x - first.x) / dt) * 16 : 0;
+    const vy = !still && last && first ? ((last.y - first.y) / dt) * 16 : 0;
+    if (reduced || Math.hypot(vx, vy) < 4) {
+      say(line('dropped'), { state: 'suspicious', ms: 2600, priority: true });
+      setTimeout(aimHome, 900);
+      return;
+    }
+    fly(vx, vy);
+  };
+  body.addEventListener('pointerup', release);
+  body.addEventListener('pointercancel', release);
+}
+function fly(vx: number, vy: number) {
+  flying = true;
+  pos.vx = Math.max(-70, Math.min(70, vx));
+  pos.vy = Math.max(-70, Math.min(70, vy));
+  const hard = Math.hypot(pos.vx, pos.vy) > 40;
+  let bounces = 0;
+  const tick = () => {
+    if (!flying) return;
+    const s = size();
+    pos.vy += 0.6;                        // a little gravity, so throws arc
+    pos.vx *= 0.985; pos.vy *= 0.985;     // air drag
+    pos.x += pos.vx; pos.y += pos.vy;
+    const minX = 0, maxX = innerWidth - s, minY = 60, maxY = innerHeight - s;
+    if (pos.x < minX || pos.x > maxX) { squash('x', Math.abs(pos.vx)); pos.x = Math.max(minX, Math.min(maxX, pos.x)); pos.vx *= -0.55; bounces++; }
+    if (pos.y < minY || pos.y > maxY) { squash('y', Math.abs(pos.vy)); pos.y = Math.max(minY, Math.min(maxY, pos.y)); pos.vy *= -0.5; pos.vx *= 0.8; bounces++; }
+    const speed = Math.hypot(pos.vx, pos.vy);
+    rig.style.setProperty('--tilt', `${Math.max(-25, Math.min(25, pos.vx * 1.6))}deg`);
+    rig.style.setProperty('--stretch', String(1 + Math.min(0.18, speed / 160)));
+    dock.classList.toggle('flying', speed > 2.5);
+    place();
+    const resting = speed < 0.9 && pos.y >= maxY - 0.5;
+    if (resting || bounces > 9) {
+      flying = false;
+      rig.style.setProperty('--tilt', '0deg');
+      rig.style.setProperty('--stretch', '1');
+      dock.classList.remove('flying', 'perched');
+      land();
+      say(line(hard ? 'flungHard' : 'flung'), { state: hard ? 'scared' : 'excited', gesture: 'bounce', ms: 3000, priority: true });
+      setTimeout(() => { if (!held && !flying) aimHome(); }, 1800);
+      return;
+    }
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
 }
 
 function setHidden(on: boolean, silent = false) {
@@ -395,10 +512,19 @@ export function boot() {
     if (document.hidden) awayAt = Date.now();
     else if (awayAt && Date.now() - awayAt > 20000) setTimeout(() => say(line('back'), { state: 'happy', priority: true }), 600);
   });
-  let resized = 0, rzT = 0;
-  addEventListener('resize', () => {
+  // Only a real window resize on a desktop gets a comment. Phones fire 'resize' every time the address
+  // bar slides away and on every rotation, and a normal visitor reading on a phone is not "testing"
+  // anything, so touch devices and height-only changes are ignored, and it speaks at most once a visit.
+  let resizedOnce = false, rzT = 0, lastW = innerWidth;
+  if (finePointer) addEventListener('resize', () => {
     clearTimeout(rzT);
-    rzT = window.setTimeout(() => { if (Date.now() - resized > 60000) { resized = Date.now(); say(line('resize'), { state: 'proud', ms: 3200 }); } }, 500);
+    rzT = window.setTimeout(() => {
+      const changed = Math.abs(innerWidth - lastW);
+      lastW = innerWidth;
+      if (resizedOnce || changed < 160) return;
+      resizedOnce = true;
+      say(line('resize'), { state: 'proud', ms: 3200 });
+    }, 600);
   });
   addEventListener('fh:theme', (e) => say(line((e as CustomEvent).detail === 'dark' ? 'themeDark' : 'themeLight'), { state: 'playful', gesture: 'nod', ms: 3200, priority: true }));
   const contact = document.getElementById('contact');

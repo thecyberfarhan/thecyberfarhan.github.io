@@ -88,6 +88,13 @@ const toc = [
           : <section class="missing"><p class="label">Key takeaway · not written yet</p><p>The takeaway so far is that Farhan owes this page a takeaway. It is on the list.</p></section>}
         {w.againHtml && <section id="again"><h2>If I did it again</h2><Fragment set:html={againHtml} /></section>}
 
+        <!-- peak-end rule: people remember an experience by its best moment and by how it ended,
+             so the end of a writeup gets its own moment instead of trailing off into the footer -->
+        <div class="finish" id="finish">
+          <p class="stamp" aria-hidden="true">Flag captured</p>
+          <p class="label">End of writeup</p>
+          <p class="sum">You made it through all {sections.length} sections{w.tools.length ? `, ${w.tools.length} tools` : ''} and about {minutes} minutes of {w.title}.{older ? ' Ready for the next box?' : ''}</p>
+        </div>
         <div class="end">
           <a class="btn solid" href={w.github} target="_blank" rel="noopener">Full writeup on GitHub ↗</a>
           <a class="btn line" href="/writeups/">All writeups</a>
@@ -172,6 +179,14 @@ const toc = [
   .tldr .label, .takeaway .label { color: var(--tone-ink); margin-bottom: 8px; }
   .tldr p:last-child, .takeaway p:last-child { margin: 0; }
   .takeaway { font: 400 1.25rem/1.5 var(--serif); }
+  .finish { position: relative; margin-top: 70px; padding: 34px 30px 28px; border: 1px solid var(--rule); border-radius: 16px; background: var(--card); overflow: hidden; }
+  .finish .stamp { position: absolute; top: 18px; right: 22px; margin: 0; padding: 6px 14px; border: 2px solid var(--ok); border-radius: 8px; color: var(--ok); font: 700 13px/1 var(--mono); letter-spacing: 0.12em; text-transform: uppercase; transform: rotate(-8deg); }
+  .finish .sum { margin: 10px 0 0; max-width: 46ch; font: 400 clamp(1.15rem, 2.2vw, 1.45rem)/1.45 var(--serif); color: var(--soft); }
+  :global(.js-motion) .finish .stamp { opacity: 0; }
+  .finish.hit .stamp { animation: stamp 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.3) both; }
+  /* anticipation (it hangs big in the air), then a squash as it lands */
+  @keyframes stamp { 0% { opacity: 0; transform: rotate(-14deg) scale(2.4); } 55% { opacity: 1; transform: rotate(-8deg) scale(0.9, 0.8); } 75% { transform: rotate(-8deg) scale(1.06, 1.04); } 100% { opacity: 1; transform: rotate(-8deg) scale(1); } }
+  @media (max-width: 560px) { .finish .stamp { position: static; display: inline-block; margin-bottom: 14px; } }
   .end { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 60px; padding-top: 30px; border-top: 1px solid var(--rule); }
   .pn { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 30px; }
   .pn a { display: flex; flex-direction: column; gap: 6px; padding: 18px; border: 1px solid var(--rule); border-radius: 12px; text-decoration: none; background: var(--card); transition: border-color 0.2s; }
@@ -191,6 +206,7 @@ const toc = [
 <script>
   import { animate, onScroll, stagger } from 'animejs';
   import { reduced } from '../../scripts/motion';
+  import { confirmMorph } from '../../scripts/ux';
   import { initSidePanel } from '../../scripts/side-panel';
 
   // reading progress, scrubbed to the article
@@ -205,6 +221,18 @@ const toc = [
     animate(morphed ? '.head > :not(h1)' : '.head > *', { opacity: [0, 1], y: [18, 0], duration: 800, delay: stagger(80), ease: 'outQuart' });
   }
 
+  // the finish card's stamp lands once, when the reader actually gets there
+  const finish = document.getElementById('finish');
+  if (finish) {
+    const fio = new IntersectionObserver(([e]) => {
+      if (!e.isIntersecting) return;
+      fio.disconnect();
+      finish.classList.add('hit');
+      import('../../scripts/scout').then(({ say }) => import('../../scripts/lines').then(({ line }) => say(line('writeupEnd'), { state: 'celebrate', gesture: 'bounce', ms: 4200 })));
+    }, { threshold: 0.6 });
+    fio.observe(finish);
+  }
+
   // copy buttons on every code block
   prose.querySelectorAll('pre').forEach((pre) => {
     const b = document.createElement('button');
@@ -215,9 +243,9 @@ const toc = [
     b.addEventListener('click', async () => {
       try {
         await navigator.clipboard.writeText(pre.querySelector('code')?.textContent ?? pre.textContent ?? '');
-        b.textContent = 'Copied';
         b.classList.add('done');
-        setTimeout(() => { b.textContent = 'Copy'; b.classList.remove('done'); }, 1500);
+        confirmMorph(b, 'Copied');
+        setTimeout(() => b.classList.remove('done'), 1500);
       } catch { /* clipboard blocked */ }
     });
     pre.appendChild(b);

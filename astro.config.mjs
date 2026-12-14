@@ -28,6 +28,9 @@ export default defineConfig({
   // 'preserve' keeps the old public URLs exactly (writeups/internal.html), which
   // scheduled LinkedIn posts and search results already point at
   build: { format: 'preserve' },
+  // Doherty threshold: a page that answers within ~400 ms keeps people in flow. Hovering (or touching)
+  // a link starts loading the next page, so by the time the click lands it is usually already there
+  prefetch: { prefetchAll: true, defaultStrategy: 'hover' },
   // a Content Security Policy on every page (as a <meta>, since GitHub Pages cannot set headers):
   // scripts only from this site or with a build-time hash, nothing loaded from anywhere else.
   // Styles allow inline because components pass colours through style="--tone: ..." attributes.

@@ -29,7 +29,7 @@ const description = `All ${syncedProjects.length} of Farhan Hussain's public pro
         <select id="skill"><option value="">All skills</option>{skills.map((s) => <option value={s}>{s}</option>)}</select>
       </label>
     </form>
-    <p class="count label" id="count" aria-live="polite">Showing {syncedProjects.length} of {syncedProjects.length}</p>
+    <p class="count label" id="count"><span aria-hidden="true">Showing <span id="count-n">{syncedProjects.length}</span> of {syncedProjects.length}</span><span class="sr-only" id="count-sr" aria-live="polite">Showing {syncedProjects.length} of {syncedProjects.length}</span></p>
 
     <ol class="list" id="list">
       {syncedProjects.map((p, i) => (
@@ -88,12 +88,15 @@ const description = `All ${syncedProjects.length} of Farhan Hussain's public pro
 <script>
   import { animate, stagger } from 'animejs';
   import { reduced } from '../../scripts/motion';
+  import { rollNumber, pulse } from '../../scripts/ux';
 
   const q = document.getElementById('q') as HTMLInputElement;
   const kind = document.getElementById('kind') as HTMLSelectElement;
   const skill = document.getElementById('skill') as HTMLSelectElement;
   const items = [...document.querySelectorAll<HTMLLIElement>('#list > li')];
   const count = document.getElementById('count')!;
+  const countN = document.getElementById('count-n')!;
+  const countSr = document.getElementById('count-sr')!;
   const empty = document.getElementById('empty')!;
 
   function apply() {
@@ -106,7 +109,11 @@ const description = `All ${syncedProjects.length} of Farhan Hussain's public pro
       if (ok && !was) shown.push(li);
     });
     const n = items.filter((li) => !li.hidden).length;
-    count.textContent = `Showing ${n} of ${items.length}`;
+    // the count rolls up or down so you see which way the filter moved it, and flashes so the change is noticed
+    const before = Number(countN.dataset.rollValue ?? countN.textContent);
+    rollNumber(countN, n);
+    if (n !== before) pulse(count);
+    countSr.textContent = `Showing ${n} of ${items.length}`;
     empty.hidden = n > 0;
     if (!reduced && shown.length) animate(shown, { opacity: [0, 1], x: [-12, 0], duration: 450, delay: stagger(30), ease: 'outQuart' });
   }

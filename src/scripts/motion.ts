@@ -1,4 +1,5 @@
 import { animate, onScroll, stagger } from 'animejs';
+import { rollNumber } from './ux';
 
 export const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 (window as unknown as { __motionReady: boolean }).__motionReady = true;
@@ -23,12 +24,11 @@ export function initReveals(root: ParentNode = document) {
   });
 }
 
+// stats roll up like an odometer from zero: the ones column spins a full lap, higher columns less
 export function countUp(el: HTMLElement, delay = 0) {
   const to = Number(el.dataset.to);
   if (reduced || !Number.isFinite(to)) return;
-  const o = { v: 0 };
-  el.textContent = '0';
-  animate(o, { v: to, duration: 1600, delay, ease: 'outExpo', onUpdate: () => { el.textContent = String(Math.round(o.v)); } });
+  rollNumber(el, to, { from: 0, delay, laps: 1 });
 }
 
 export function countOnView(scope: ParentNode = document) {

@@ -28,10 +28,10 @@ const links = [
     <button class="menu" id="menu-btn" aria-expanded="false" aria-controls="menu" aria-label="Open menu"><span></span><span></span></button>
   </div>
 </header>
-<div class="sheet" id="menu" hidden>
+<div class="sheet" id="menu" inert aria-hidden="true">
   <nav aria-label="Mobile">
-    {links.map(([label, href], i) => <a href={href}><span class="label">{String(i + 1).padStart(2, '0')}</span>{label}</a>)}
-    <a href={SITE.resume}><span class="label">PDF</span>Résumé</a>
+    {links.map(([label, href], i) => <a href={href} style={`--i:${i}`}><span class="label">{String(i + 1).padStart(2, '0')}</span>{label}</a>)}
+    <a href={SITE.resume} style={`--i:${links.length}`}><span class="label">PDF</span>Résumé</a>
   </nav>
 </div>
 
@@ -71,9 +71,19 @@ const links = [
   .menu span:last-child { top: 24px; }
   .menu[aria-expanded='true'] span:first-child { transform: translateY(4px) rotate(45deg); }
   .menu[aria-expanded='true'] span:last-child { transform: translateY(-4px) rotate(-45deg); }
-  .sheet { position: fixed; inset: 0; z-index: 45; background: var(--paper); padding: 90px var(--gutter) 30px; overflow-y: auto; }
+  /* the menu grows out of the button that opened it (origin awareness) and shrinks back into it.
+     Transitions, not keyframes, so a second tap halfway through reverses it from where it is
+     instead of jumping (interruptible motion); the links follow one after another (stagger) */
+  .sheet {
+    position: fixed; inset: 0; z-index: 45; background: var(--paper); padding: 90px var(--gutter) 30px; overflow-y: auto;
+    clip-path: circle(0px at var(--ox, calc(100% - 40px)) var(--oy, 34px)); visibility: hidden;
+    transition: clip-path 0.45s cubic-bezier(0.4, 0, 0.2, 1), visibility 0s linear 0.45s;
+  }
+  .sheet.open { clip-path: circle(150vmax at var(--ox, calc(100% - 40px)) var(--oy, 34px)); visibility: visible; transition: clip-path 0.6s var(--ease-out), visibility 0s; }
   .sheet nav { display: flex; flex-direction: column; }
-  .sheet a { display: flex; align-items: baseline; gap: 16px; padding: 16px 0; border-bottom: 1px solid var(--rule); font: 400 1.9rem/1.1 var(--serif); letter-spacing: -0.02em; text-decoration: none; }
+  .sheet a { display: flex; align-items: baseline; gap: 16px; padding: 16px 0; border-bottom: 1px solid var(--rule); font: 400 1.9rem/1.1 var(--serif); letter-spacing: -0.02em; text-decoration: none;
+    opacity: 0; transform: translateY(14px); transition: opacity 0.2s, transform 0.2s; }
+  .sheet.open a { opacity: 1; transform: none; transition: opacity 0.4s var(--ease-out) calc(0.12s + var(--i) * 0.04s), transform 0.5s var(--ease-out) calc(0.12s + var(--i) * 0.04s); }
   @media (max-width: 960px) {
     .links { display: none; }
     .menu { display: block; }
@@ -88,15 +98,22 @@ const links = [
   const onScroll = () => nav.classList.toggle('scrolled', scrollY > 8);
   addEventListener('scroll', onScroll, { passive: true });
   onScroll();
+  const isOpen = () => sheet.classList.contains('open');
   const setOpen = (open: boolean) => {
+    // the circle starts (and ends) at the menu button, wherever the button is
+    const r = btn.getBoundingClientRect();
+    sheet.style.setProperty('--ox', `${r.left + r.width / 2}px`);
+    sheet.style.setProperty('--oy', `${r.top + r.height / 2}px`);
     btn.setAttribute('aria-expanded', String(open));
     btn.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
-    sheet.hidden = !open;
+    sheet.classList.toggle('open', open);
+    sheet.inert = !open;
+    sheet.setAttribute('aria-hidden', String(!open));
     document.body.style.overflow = open ? 'hidden' : '';
   };
-  btn.addEventListener('click', () => setOpen(sheet.hidden));
+  btn.addEventListener('click', () => setOpen(!isOpen()));
   sheet.addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('a')) setOpen(false); });
-  addEventListener('keydown', (e) => { if (e.key === 'Escape' && !sheet.hidden) { setOpen(false); btn.focus(); } });
+  addEventListener('keydown', (e) => { if (e.key === 'Escape' && isOpen()) { setOpen(false); btn.focus(); } });
   // theme toggle: the new theme spreads out from the button as a circle (View Transitions where supported)
   const themeBtn = document.getElementById('theme-btn')!;
   const root = document.documentElement;

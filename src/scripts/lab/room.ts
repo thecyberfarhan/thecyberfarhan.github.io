@@ -4,6 +4,7 @@ import { Terminal, type TermSnap } from './terminal';
 import { Browser, type BrwSnap } from './browser';
 import { getRoom, saveRoom, resetRoom, award, type BadgeId, BADGES } from './state';
 import { reduced } from '../motion';
+import { rollNumber, pulse } from '../ux';
 import { line as quip, clock } from '../lines';
 
 const $ = <T extends Element = HTMLElement>(s: string, r: ParentNode = document) => r.querySelector(s) as T;
@@ -639,7 +640,8 @@ export function initRoom() {
       return (a.needs ?? []).every((n) => tokens.has(n));
     });
     if (hit && machine === 'on') {
-      term.print(hit.out, hit.strike ? 'r' : 'a');
+      if (/^(nmap|gobuster|ffuf|feroxbuster|nikto|hashcat|john|wpscan|hydra|sqlmap)$/.test(name)) term.stream(hit.out, hit.strike ? 'r' : 'a');
+      else term.print(hit.out, hit.strike ? 'r' : 'a');
       if (hit.gives && !hit.ask) tokens.add(hit.gives);
       if (hit.save) { files.set(hit.save.name, hit.save.content); }
       if (hit.shell) { shells.set(term, hit.shell); term.setUser(hit.shell); }
@@ -705,7 +707,9 @@ export function initRoom() {
   function strike(why: string) {
     if (!room.strikes || locked || finished) return;
     strikes += 1;
-    $('#strikes-n').textContent = `${strikes}/${room.strikes}`;
+    // the strike count rolls up and flashes, so the jump from 2/5 to 3/5 can't be missed
+    rollNumber($('#strikes-c'), strikes);
+    pulse($('#strikes-n'));
     terms.forEach((t) => t.print(`STRIKE ${strikes}/${room.strikes}: ${why}`, 'r'));
     page.classList.remove('shake'); void page.offsetWidth; page.classList.add('shake');
     persist();
@@ -836,7 +840,7 @@ export function initRoom() {
     env = { ...env, ...back.env, TARGET: IP, LHOST };
     termSeq = back.seq;
     if (back.machine === 'on') { startedAt = back.startedAt || Date.now(); showUp(); }
-    if (room.strikes) { strikes = back.strikes; $('#strikes-n').textContent = `${strikes}/${room.strikes}`; }
+    if (room.strikes) { strikes = back.strikes; $('#strikes-c').textContent = String(strikes); }
     if (back.boxUp) {
       boxUp = true;
       $('#box-start').hidden = true;

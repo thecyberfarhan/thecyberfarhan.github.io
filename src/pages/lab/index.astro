@@ -21,7 +21,7 @@ const tones: Record<string, string> = { Easy: '#3f6e8c', Medium: '#a8642a', Hard
         <li>
           <a class="room-card" data-enter href={`/lab/${r.slug}.html`} data-slug={r.slug} data-total={countQuestions(r)} style={`--tone:${tones[r.level]}`}>
             <div class="top"><span class="label">Room {i + 1}</span><span class="lvl">{r.level}</span></div>
-            <h2>{r.name}</h2>
+            <h2 style={`view-transition-name: lab-${r.slug}`}>{r.name}</h2>
             <p>{r.blurb}</p>
             <ul class="tags">{r.tags.map((t) => <li>{t}</li>)}<li>{r.minutes}</li></ul>
             <div class="state"><span class="ring"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15" /><circle class="fg" cx="18" cy="18" r="15" /></svg></span><span class="st">Not started</span><span class="go">Enter room →</span></div>
