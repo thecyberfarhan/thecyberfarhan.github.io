@@ -3,142 +3,126 @@ import { JOURNEY, JOURNEY_FIELDS, JOURNEY_START, type JCard } from '../data/site
 const LANES = [['edu', 'Education'], ['work', 'Work'], ['ach', 'Achievements']] as const;
 const DEPTH = { 3: 'Went deep', 2: 'Some work', 1: 'Barely started' } as const;
 const lane = (cards: JCard[], k: string) => cards.filter((c) => c.lane === k);
-// the year counter in the corner of the pinned stage: one entry per row, plus the start
-const YEARS = [JOURNEY_START.when, ...JOURNEY.map((r) => r.when)];
-// short form for phones: 2023 – 2025 becomes '23–'25
-const short = (y: string) => y.replace(/20(\d\d)/g, "'$1").replace(/\s*–\s*/g, '–');
 ---
 <section class="block journey" id="journey" aria-labelledby="journey-title">
   <div class="wrap">
     <div class="sec-head" data-reveal>
-      <div><p class="label accent">Journey</p><h2 id="journey-title">How I got here.</h2></div>
+      <div><p class="label accent">Journey</p><h2 id="journey-title">How I got <em>here.</em></h2></div>
       <p>One line from school. In intermediate it split three ways: what I studied, the work I did, and what it earned.</p>
     </div>
-  </div>
 
-  <!-- with motion on, the track gives the scroll length and the stage pins while a camera follows the lines -->
-  <div class="jtrack">
-    <div class="jstage">
-      <ol class="jsteps" aria-hidden="true">{YEARS.map((y) => <li><span class="lg">{y}</span><span class="sm">{short(y)}</span></li>)}</ol>
-      <div class="jview">
-      <div class="wrap jwrap">
+    <div class="jmap" id="journey-map" data-scout="journey">
+      <svg class="lines" aria-hidden="true">
+        <defs><mask id="jm-ink" maskUnits="userSpaceOnUse"><rect x="-400" y="-400" width="8000" height="0" fill="#fff" /></mask></defs>
+        <g class="trk"></g>
+        <g class="ink" mask="url(#jm-ink)"></g>
+        <g class="fx"></g>
+        <g class="heads"></g>
+      </svg>
 
-        <div class="jmap" id="journey-map" data-scout="journey">
-          <svg class="lines" aria-hidden="true">
-            <defs>
-              {['trunk', 'edu', 'work', 'ach'].map((k) => (
-                <mask id={`jm-${k}`} maskUnits="userSpaceOnUse"><rect x="-400" y="-400" width="8000" height="0" fill="#fff" data-m={k} /></mask>
-              ))}
-            </defs>
-            <g class="trk"></g>
-            {['trunk', 'edu', 'work', 'ach'].map((k) => <g class="ink" data-g={k} mask={`url(#jm-${k})`}></g>)}
-            <g class="fx"></g>
-            <g class="heads"></g>
-          </svg>
+      <ul class="lanes" aria-hidden="true">
+        <li></li>
+        {LANES.map(([k, name]) => <li class={`l-${k}`} data-col={k}>{name}</li>)}
+      </ul>
 
-          <ul class="lanes" aria-hidden="true">
-            <li></li>
-            {LANES.map(([k, name]) => <li class={`l-${k}`} data-col={k}>{name}</li>)}
-          </ul>
+      <div class="jrow start">
+        <p class="when">{JOURNEY_START.when}</p>
+        <div class="start-cell">
+          <article class="jc l-trunk" data-lane="trunk">
+            <p class="k">Start</p>
+            <h3>{JOURNEY_START.title}</h3>
+            <p class="body">{JOURNEY_START.body}</p>
+          </article>
+        </div>
+      </div>
 
-          <div class="jrow start">
-            <p class="when">{JOURNEY_START.when}</p>
-            <div class="start-cell">
-              <article class="jc l-trunk" data-lane="trunk">
-                <p class="k">Start</p>
-                <h3>{JOURNEY_START.title}</h3>
-                <p class="body">{JOURNEY_START.body}</p>
-              </article>
-            </div>
-          </div>
-
-          {JOURNEY.map((row) => (
-            <div class="jrow">
-              <p class:list={['when', { cur: row.cards.some((c) => c.now) }]}>{row.when}</p>
-              {LANES.map(([k, name]) => (
-                <div class={`lane l-${k}`} data-col={k}>
-                  {lane(row.cards, k).map((c) => (
-                    <article class:list={['jc', `l-${k}`, { now: c.now, planned: c.planned }]} data-lane={k} data-merge={c.fix ? '' : undefined}>
-                      <p class="k"><span class="sr-only">{name}: </span>{c.kicker}{c.now && <span class="cur-badge">Currently</span>}</p>
-                      {c.fix
-                        ? <h3 class="typed" aria-label={`${c.title.replace(c.fix[0], c.fix[0].replace(/\.$/, ''))}, I mean ${c.fix[1]}`}><span class="ta">{c.title.slice(0, c.title.indexOf(c.fix[0]))}</span><s class="tb struck">{c.fix[0]}</s><ins class="tc">{' ' + c.fix[1]}</ins><span class="caret" aria-hidden="true"></span></h3>
-                        : <h3>{c.title}</h3>}
-                      <p class="body">{c.body}</p>
-                      {c.links && (
-                        <p class="links">
-                          {c.links.map(([label, href, kind, id], j) =>
-                            kind === 'file' ? <a class="link-arrow" style={`--i:${j}`} href={href} download>{label} <span aria-hidden="true">↓</span><span class="sr-only"> (PDF)</span></a>
-                            : kind === 'out' ? <a class="link-arrow" style={`--i:${j}`} href={href} target="_blank" rel="noopener" data-copy={id}>{label} <span aria-hidden="true">↗</span></a>
-                            : <a class="link-arrow" style={`--i:${j}`} href={href}>{label}</a>)}
-                        </p>
-                      )}
-                      {c.links?.some((l) => l[3]) && <p class="hint" role="status" aria-live="polite" hidden></p>}
-                    </article>
-                  ))}
-                  {k === 'work' && row.fields && (
-                    <ul class="fields">
-                      {JOURNEY_FIELDS.map((f, i) => (
-                        <li class:list={['jc', 'field', `l-${f.key}`, `d${f.depth}`]} data-lane={f.key} data-depth={f.depth}>
-                          <p class="k">
-                            <span>Field 0{i + 1}</span>
-                            <span class="depth" title={DEPTH[f.depth]}><span class="bars" aria-hidden="true"><i></i><i></i><i></i></span>{DEPTH[f.depth]}</span>
-                          </p>
-                          <h3>{f.name}</h3>
-                          <p class="body">{f.body}</p>
-                          {f.path
-                            ? <ol class="tools path" aria-label="Editors, in the order I used them">{f.tools.map((t, j) => <li style={`--i:${j}`} class:list={{ fav: j === f.tools.length - 1 }}>{t}</li>)}</ol>
-                            : <ul class="tools">{f.tools.map((t, j) => <li style={`--i:${j}`}>{t}</li>)}</ul>}
-                        </li>
-                      ))}
-                    </ul>
+      {JOURNEY.map((row) => (
+        <div class="jrow">
+          <p class:list={['when', { cur: row.cards.some((c) => c.now) }]}>{row.when}</p>
+          {LANES.map(([k, name]) => (
+            <div class={`lane l-${k}`} data-col={k}>
+              {lane(row.cards, k).map((c) => (
+                <article class:list={['jc', `l-${k}`, { now: c.now, planned: c.planned }]} data-lane={k} data-merge={c.fix ? '' : undefined}>
+                  <p class="k"><span class="sr-only">{name}: </span>{c.kicker}{c.now && <span class="cur-badge">Currently</span>}</p>
+                  {c.fix
+                    ? <h3 class="typed" aria-label={`${c.title.replace(c.fix[0], c.fix[0].replace(/\.$/, ''))}, I mean ${c.fix[1]}`}><span class="ta">{c.title.slice(0, c.title.indexOf(c.fix[0]))}</span><s class="tb struck">{c.fix[0]}</s><ins class="tc">{' ' + c.fix[1]}</ins><span class="caret" aria-hidden="true"></span></h3>
+                    : <h3>{c.title}</h3>}
+                  <p class="body">{c.body}</p>
+                  {c.links && (
+                    <p class="links">
+                      {c.links.map(([label, href, kind, id], j) =>
+                        kind === 'file' ? <a class="link-arrow" style={`--i:${j}`} href={href} download>{label} <span aria-hidden="true">↓</span><span class="sr-only"> (PDF)</span></a>
+                        : kind === 'out' ? <a class="link-arrow" style={`--i:${j}`} href={href} target="_blank" rel="noopener" data-copy={id}>{label} <span aria-hidden="true">↗</span></a>
+                        : <a class="link-arrow" style={`--i:${j}`} href={href}>{label}</a>)}
+                    </p>
                   )}
-                </div>
+                  {c.links?.some((l) => l[3]) && <p class="hint" role="status" aria-live="polite" hidden></p>}
+                </article>
               ))}
+              {k === 'work' && row.fields && (
+                <ul class="fields">
+                  {JOURNEY_FIELDS.map((f, i) => (
+                    <li class:list={['jc', 'field', `l-${f.key}`, `d${f.depth}`]} data-lane={f.key} data-depth={f.depth}>
+                      <p class="k">
+                        <span>Field 0{i + 1}</span>
+                        <span class="depth" title={DEPTH[f.depth]}><span class="bars" aria-hidden="true"><i></i><i></i><i></i></span>{DEPTH[f.depth]}</span>
+                      </p>
+                      <h3>{f.name}</h3>
+                      <p class="body">{f.body}</p>
+                      {f.path
+                        ? <ol class="tools path" aria-label="Editors, in the order I used them">{f.tools.map((t, j) => <li style={`--i:${j}`} class:list={{ fav: j === f.tools.length - 1 }}>{t}</li>)}</ol>
+                        : <ul class="tools">{f.tools.map((t, j) => <li style={`--i:${j}`}>{t}</li>)}</ul>}
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
           ))}
         </div>
-      </div>
-      </div>
+      ))}
     </div>
   </div>
 </section>
 
 <style>
-  /* lane and field colours: one set per theme, readable on both papers */
-  .journey { --edu: #2f6bb0; --work: var(--accent); --ach: #9a6210; --trunk: var(--muted); --plan: var(--ok);
-    --fe: #13808f; --mk: #c4561c; --ve: #3d5cc4; --gd: #9440ad; --gm: #4b8a2c; }
-  :global(:root[data-theme='dark']) .journey { --edu: #6f9fd8; --ach: #d29a4a;
-    --fe: #5fb8c9; --mk: #e08a4f; --ve: #7fa1e0; --gd: #c98ad9; --gm: #86c46a; }
+  /* the site's own palette: ink, one red for the path that matters, amber for wins (the site's signal
+     colour), green only for what is live or still ahead. The five fields are all strands of the red
+     work line; how far I went into each shows as weight, not as a new colour. */
+  .journey { --edu: var(--muted); --work: var(--accent); --ach: var(--warn); --trunk: var(--muted); --plan: var(--ok);
+    --fe: var(--accent); --mk: var(--accent); --ve: var(--accent);
+    --gd: color-mix(in srgb, var(--accent) 60%, var(--paper)); --gm: color-mix(in srgb, var(--accent) 38%, var(--paper)); }
   .l-trunk { --c: var(--trunk); } .l-edu { --c: var(--edu); } .l-work { --c: var(--work); } .l-ach { --c: var(--ach); }
   .l-fe { --c: var(--fe); } .l-mk { --c: var(--mk); } .l-ve { --c: var(--ve); } .l-gd { --c: var(--gd); } .l-gm { --c: var(--gm); }
 
-  .jmap { position: relative; --when: 72px; --gap: 24px; --pad: 32px; }
+  .journey h2 em { color: var(--accent); }
+  .jmap { position: relative; --when: 72px; --gap: 24px; --pad: 40px; }
   .lines { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: 0; }
   .lines :global(path) { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
   .lines :global(circle) { fill: currentColor; stroke: var(--paper); stroke-width: 3; }
-  .lines :global(.trk) { opacity: 0.1; }
+  .lines :global(.trk) { opacity: 0.09; }
   .lines :global(.c-trunk) { color: var(--trunk); } .lines :global(.c-edu) { color: var(--edu); } .lines :global(.c-work) { color: var(--work); }
   .lines :global(.c-ach) { color: var(--ach); } .lines :global(.c-plan) { color: var(--plan); }
   .lines :global(.c-fe) { color: var(--fe); } .lines :global(.c-mk) { color: var(--mk); } .lines :global(.c-ve) { color: var(--ve); }
   .lines :global(.c-gd) { color: var(--gd); } .lines :global(.c-gm) { color: var(--gm); }
-  /* the lines still to come march slowly, like a route that is planned but not walked yet */
+  /* the planned lines flow forward, toward what has not happened yet */
   .lines :global(.march) { animation: j-march 1.4s linear infinite; }
   @keyframes j-march { to { stroke-dashoffset: -18; } }
-  /* the merge shockwave, and the slow ring on what is happening now */
+  /* the achievements line hangs slack and dotted until the first win pulls it taut */
+  .lines :global(.slack) { transition: stroke-dasharray 0.35s var(--ease-out), stroke-width 0.35s var(--ease-out), opacity 0.35s; opacity: 0.75; }
+  .lines :global(.slack.taut) { stroke-dasharray: 9 0; stroke-width: 2.5; opacity: 1; }
   .lines :global(.ring) { fill: none; stroke: currentColor; stroke-width: 1.5; opacity: 0; transform-box: fill-box; transform-origin: center; }
   .lines :global(.ring.hit) { animation: j-ring 1.1s var(--ease-out); }
   .lines :global(.ring.big.hit) { animation: j-ring-big 1.3s var(--ease-out); }
   .lines :global(.ring.live.hit) { animation: j-ring 2.4s var(--ease-out) infinite; }
   @keyframes j-ring { from { opacity: 0.9; transform: scale(1); } to { opacity: 0; transform: scale(3); } }
-  @keyframes j-ring-big { from { opacity: 1; transform: scale(1); stroke-width: 3; } to { opacity: 0; transform: scale(9); stroke-width: 0.5; } }
-  /* a medal burst: short strokes flying out of the pin */
+  @keyframes j-ring-big { from { opacity: 1; transform: scale(1); stroke-width: 3; } to { opacity: 0; transform: scale(8); stroke-width: 0.5; } }
   .lines :global(.burst line) { stroke: currentColor; stroke-width: 2; stroke-linecap: round; opacity: 0; }
   .lines :global(.burst.hit line) { animation: j-burst 0.7s var(--ease-out); }
   @keyframes j-burst { 0% { opacity: 1; translate: 0 0; } 100% { opacity: 0; translate: var(--dx) var(--dy); } }
-  /* the drawing heads: a dot with an outline around it, one per line that is moving */
-  .lines :global(.head) { opacity: 0; transition: opacity 0.25s; }
+  /* the pen tips: where each line is being drawn right now */
+  .lines :global(.head) { opacity: 0; transition: opacity 0.2s; }
   .lines :global(.head.on) { opacity: 1; }
-  .lines :global(.head .o) { fill: none; stroke: currentColor; stroke-width: 1.5; opacity: 0.45; }
+  .lines :global(.head .o) { fill: none; stroke: currentColor; stroke-width: 1.5; opacity: 0.4; }
 
   .lanes, .jrow { position: relative; display: grid; grid-template-columns: var(--when) minmax(0, 1fr) minmax(0, 1.9fr) minmax(0, 1fr); column-gap: var(--gap); }
   .lanes { list-style: none; margin-bottom: 18px; font: 600 11px var(--mono); letter-spacing: 0.14em; text-transform: uppercase; }
@@ -147,7 +131,7 @@ const short = (y: string) => y.replace(/20(\d\d)/g, "'$1").replace(/\s*–\s*/g,
   .jrow.start { padding-bottom: 72px; }
   .start-cell { grid-column: 2 / -1; display: flex; justify-content: center; }
   .start-cell .jc { width: min(420px, 100%); text-align: center; }
-  .when { font: 600 12px var(--mono); color: var(--muted); padding-top: 16px; line-height: 1.5; }
+  .when { font: 600 12px var(--mono); color: var(--muted); padding-top: 16px; line-height: 1.5; transition: color 0.4s; }
   .when.cur { color: var(--ok); }
   .lane { display: flex; flex-direction: column; gap: 12px; padding-left: var(--pad); min-width: 0; }
 
@@ -163,83 +147,53 @@ const short = (y: string) => y.replace(/20(\d\d)/g, "'$1").replace(/\s*–\s*/g,
   .hint { margin-top: 8px; font: 500 11px var(--mono); color: var(--muted); }
 
   /* the hacking card's title: "hacking." gets struck out and corrected */
-  .typed s { text-decoration: none; background: linear-gradient(currentColor, currentColor) no-repeat 0 58% / 0% 2px; transition: background-size 0.35s var(--ease-out), color 0.35s; }
+  .typed s { text-decoration: none; background: linear-gradient(currentColor, currentColor) no-repeat 0 58% / 0% 2px; transition: background-size 0.3s var(--ease-out), color 0.3s; }
   .typed s.struck { background-size: 100% 2px; color: var(--muted); }
   .typed ins { text-decoration: none; color: var(--accent); }
   .caret { display: none; width: 2px; height: 0.95em; margin-left: 2px; vertical-align: -0.1em; background: var(--accent); animation: j-caret 0.9s steps(1) infinite; }
   .caret.on { display: inline-block; }
   @keyframes j-caret { 50% { opacity: 0; } }
 
-  /* the fields: the three I went deep into get full cards, the lighter two sit smaller underneath */
-  .fields { list-style: none; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  .field { padding: 13px 15px 15px; }
-  .field h3 { font-size: 1.2rem; }
-  .field .body { font-size: 13.5px; }
+  /* the fields: one card per thread, in the order I went deepest */
+  .fields { list-style: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .field { padding: 13px 16px 15px; }
+  .field h3 { font-size: 1.22rem; }
+  .field .body { font-size: 13.8px; }
   .field .k { justify-content: space-between; }
-  .field.d1 { grid-column: 1 / -1; }
   .depth { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); letter-spacing: 0.08em; }
   .bars { display: inline-flex; gap: 2px; }
   .bars i { width: 4px; height: 9px; border-radius: 1px; background: var(--rule-strong); transform-origin: 50% 100%; }
   .d3 .bars i, .d2 .bars i:nth-child(-n + 2), .d1 .bars i:first-child { background: var(--c); }
   .tools { list-style: none; display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 10px; }
   .tools li { font: 500 10.5px var(--mono); padding: 3px 7px; border-radius: 6px; border: 1px solid var(--rule); color: var(--muted); }
-  /* the editors in the order I used them: small steps down a rail, ending on the one I kept */
-  .path { flex-direction: column; align-items: flex-start; gap: 0; }
-  .path li { position: relative; border: 0; padding: 3px 0 3px 16px; }
-  .path li::before { content: ''; position: absolute; left: 3px; top: 50%; width: 5px; height: 5px; margin-top: -2.5px; border-radius: 50%; background: var(--rule-strong); }
-  .path li:not(:last-child)::after { content: ''; position: absolute; left: 5px; top: calc(50% + 4px); height: calc(100% - 6px); width: 1px; background: var(--rule-strong); }
-  .path li.fav { margin-top: 2px; padding: 3px 8px 3px 16px; border: 1px solid var(--c); border-radius: 6px; color: var(--ink); background: color-mix(in srgb, var(--c) 14%, transparent); }
-  .path li.fav::before { left: 5px; background: var(--c); }
+  /* the editors in the order I used them, ending on the one I kept */
+  .path li { position: relative; border: 0; padding: 3px 0; }
+  .path li:not(:last-child)::after { content: '→'; margin-left: 7px; color: var(--rule-strong); font-family: var(--sans); }
+  .path li.fav { padding: 3px 8px; border: 1px solid var(--c); border-radius: 6px; color: var(--ink); background: color-mix(in srgb, var(--c) 14%, transparent); }
 
-  .jsteps { display: none; }
-
-  /* ---------- the pinned, camera-followed version (motion on) ---------- */
-  .scrolly .jtrack { height: calc(100svh + var(--dist, 600vh)); }
-  .scrolly .jstage { position: sticky; top: 0; height: 100svh; overflow: hidden; }
-  .scrolly .jview { position: absolute; inset: 0; }
-  .scrolly .jwrap { position: relative; height: 100%; }
-  .scrolly .jmap { position: absolute; top: 0; left: var(--gutter); right: var(--gutter); transform-origin: 0 0; will-change: transform; }
-  .scrolly .when { visibility: hidden; }
-  /* the edges of the stage fade out, so cards slide in and out of view instead of being cut */
-  .scrolly .jview { mask: linear-gradient(to bottom, transparent 64px, #000 128px, #000 calc(100% - 60px), transparent); }
-
-  /* the year bar, like the step bar in How I work: where the story is, and what is done */
-  .scrolly .jsteps { display: flex; position: absolute; top: 76px; left: 50%; translate: -50% 0; gap: 4px; list-style: none; z-index: 3; padding: 5px; border-radius: 999px; background: color-mix(in srgb, var(--paper) 96%, transparent); border: 1px solid var(--rule); backdrop-filter: blur(6px); }
-  .jsteps li { font: 500 11px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); padding: 6px 11px; border-radius: 999px; transition: color 0.3s, background 0.3s; white-space: nowrap; }
-  .jsteps li.done { color: var(--ink); }
-  .jsteps li.on { background: var(--ink); color: var(--paper); }
-  .jsteps .sm { display: none; }
-
-  .scrolly .lanes li { transition: opacity 0.5s var(--ease-out), translate 0.5s var(--ease-out); transition-delay: calc(var(--n, 0) * 90ms); }
-  .scrolly .lanes li:nth-child(3) { --n: 1; } .scrolly .lanes li:nth-child(4) { --n: 2; }
-  .scrolly .lanes li:not(.hit) { opacity: 0; translate: 0 -8px; }
-
-  /* every card waits off its line and arrives the moment the line reaches it, each lane in its own way */
-  .scrolly .jc[data-lane] { transition: opacity 0.45s var(--ease-out), translate 0.6s var(--ease-out), scale 0.6s cubic-bezier(0.3, 1.45, 0.5, 1); }
-  .scrolly .jc[data-lane]:not(.hit) { opacity: 0.07; translate: 0 22px; scale: 0.97; }
-  .scrolly .jc.l-trunk:not(.hit) { translate: 0 10px; scale: 0.88; }
-  .scrolly .jc.l-edu:not(.hit) { translate: -24px 0; scale: 1; }
-  .scrolly .field:not(.hit) { translate: -34px 0; scale: 0.94; }
-  .scrolly .jc.l-ach:not(.hit) { translate: 0 0; scale: 0.78; }
-  .scrolly .jc.planned:not(.hit) { translate: 0 14px; scale: 1; }
-  .scrolly .jc[data-merge]:not(.hit) { translate: 0 0; scale: 0.9; }
-  /* inside a card: tools, depth bars and links follow it in, one after another */
-  .scrolly .jc .tools li, .scrolly .jc .links a { transition: opacity 0.35s var(--ease-out), translate 0.35s var(--ease-out); transition-delay: calc(260ms + var(--i, 0) * 70ms); }
-  .scrolly .jc:not(.hit) .tools li, .scrolly .jc:not(.hit) .links a { opacity: 0; translate: 0 6px; transition-delay: 0s; }
-  .scrolly .path li { transition-delay: calc(260ms + var(--i, 0) * 150ms); }
-  .scrolly .path li.fav { transition: opacity 0.35s, translate 0.45s cubic-bezier(0.3, 1.6, 0.5, 1), scale 0.45s cubic-bezier(0.3, 1.6, 0.5, 1); transition-delay: calc(260ms + var(--i, 0) * 150ms); }
-  .scrolly .jc:not(.hit) .path li.fav { scale: 0.7; }
-  .scrolly .bars i { transition: scale 0.3s cubic-bezier(0.3, 1.6, 0.5, 1); transition-delay: 0.3s; }
-  .scrolly .bars i:nth-child(2) { transition-delay: 0.4s; } .scrolly .bars i:nth-child(3) { transition-delay: 0.5s; }
-  .scrolly .jc:not(.hit) .bars i { scale: 1 0; transition-delay: 0s; }
-  .scrolly .jc[data-merge] .body { transition: opacity 0.5s var(--ease-out), translate 0.5s var(--ease-out); }
-  .scrolly .jc[data-merge]:not(.told) .body { opacity: 0; translate: 0 8px; }
+  /* ---------- motion on ---------- */
+  /* a card is invisible until its line reaches it; then it is hung on the line (see hang() below) */
+  .alive .jc[data-lane]:not(.hit) { opacity: 0; transition: opacity 0.2s; }
+  .alive .jc[data-lane] { transform-origin: 0 24px; }
+  .alive .jc.l-trunk { transform-origin: 50% 0; }
+  .alive .when:not(.hit) { color: color-mix(in srgb, var(--muted) 35%, transparent); }
+  .alive .when.hit:not(.cur) { color: var(--ink); }
+  .alive .lanes li { transition: opacity 0.5s var(--ease-out), letter-spacing 0.6s var(--ease-out); }
+  .alive .lanes li:not(.hit) { opacity: 0; letter-spacing: 0.4em; }
+  /* inside a card: tools, depth bars and links follow it, one after another */
+  .alive .jc .tools li, .alive .jc .links a { transition: opacity 0.3s var(--ease-out), translate 0.3s var(--ease-out); transition-delay: calc(380ms + var(--i, 0) * 80ms); }
+  .alive .jc:not(.hit) .tools li, .alive .jc:not(.hit) .links a { opacity: 0; translate: 0 5px; transition-delay: 0s; }
+  .alive .bars i { transition: scale 0.3s cubic-bezier(0.3, 1.6, 0.5, 1); transition-delay: 0.45s; }
+  .alive .bars i:nth-child(2) { transition-delay: 0.55s; } .alive .bars i:nth-child(3) { transition-delay: 0.65s; }
+  .alive .jc:not(.hit) .bars i { scale: 1 0; transition-delay: 0s; }
+  .alive .jc[data-merge] .body { transition: opacity 0.5s var(--ease-out), translate 0.5s var(--ease-out); }
+  .alive .jc[data-merge]:not(.told) .body { opacity: 0; translate: 0 8px; }
 
   @media (prefers-reduced-motion: reduce) { .lines :global(.ring), .lines :global(.march) { animation: none !important; } }
 
   /* phones and narrow tablets: three thin lines down the left, every card at full width */
   @media (max-width: 900px) {
-    .jmap { --pad: 0px; padding-left: 52px; }
+    .jmap { --pad: 0px; padding-left: 54px; }
     .lanes { display: flex; flex-direction: column; gap: 4px; margin-bottom: 14px; }
     .lanes li:first-child { display: none; }
     .lanes li { padding: 0; display: flex; align-items: center; gap: 8px; }
@@ -247,311 +201,347 @@ const short = (y: string) => y.replace(/20(\d\d)/g, "'$1").replace(/\s*–\s*/g,
     .jrow, .jrow.start { grid-template-columns: minmax(0, 1fr); row-gap: 12px; padding: 12px 0; }
     .start-cell { grid-column: 1; justify-content: flex-start; }
     .start-cell .jc { width: 100%; text-align: left; }
+    .alive .jc.l-trunk { transform-origin: 0 20px; }
     .when { padding-top: 6px; }
     .lane:empty { display: none; }
     .jc h3 { font-size: 1.35rem; }
-    .scrolly .when { display: none; }
-    .scrolly .jsteps { top: 70px; left: var(--gutter); right: var(--gutter); translate: none; justify-content: space-between; }
-    .jsteps li { padding: 6px 7px; font-size: 10px; letter-spacing: 0.02em; }
-    .jsteps .lg { display: none; }
-    .jsteps .sm { display: inline; }
-  }
-  @media (max-width: 520px) {
-    .fields { grid-template-columns: minmax(0, 1fr); }
-    .field.d1 { grid-column: auto; }
+    .alive .jc[data-lane] { transform-origin: 0 20px; }
   }
 </style>
 
 <script>
   import { initReveals, reduced } from '../scripts/motion';
 
+  /* The journey is drawn as strings. A pen draws each one as you read; cards hang off their string
+     when it reaches them; the work string unravels into five threads and braids back into one;
+     the achievements string hangs slack until its first win snaps it taut; and every string can be
+     plucked, by the story or by sweeping the mouse across it. */
   const root = document.getElementById('journey')!;
   initReveals(root);
   const map = root.querySelector<HTMLElement>('#journey-map')!;
-  const trackEl = root.querySelector<HTMLElement>('.jtrack')!;
-  const stage = root.querySelector<HTMLElement>('.jstage')!;
   const svg = map.querySelector<SVGSVGElement>('svg.lines')!;
   const trk = svg.querySelector<SVGGElement>('.trk')!;
+  const ink = svg.querySelector<SVGGElement>('.ink')!;
   const fxG = svg.querySelector<SVGGElement>('.fx')!;
   const headsG = svg.querySelector<SVGGElement>('.heads')!;
+  const maskRect = svg.querySelector<SVGRectElement>('mask rect')!;
   const cards = [...map.querySelectorAll<HTMLElement>('.jc[data-lane]')];
   const laneHeads = [...map.querySelectorAll<HTMLElement>('.lanes li[data-col]')];
-  const steps = [...root.querySelectorAll<HTMLElement>('.jsteps li')];
+  const whens = [...map.querySelectorAll<HTMLElement>('.when')];
   const merge = map.querySelector<HTMLElement>('[data-merge]')!;
   const ta = merge.querySelector<HTMLElement>('.ta')!, tb = merge.querySelector<HTMLElement>('.tb')!, tc = merge.querySelector<HTMLElement>('.tc')!;
   const caret = merge.querySelector<HTMLElement>('.caret')!;
   const TXT = { a: ta.textContent ?? '', b: tb.textContent ?? '', c: tc.textContent ?? '' };
   const FIELDS = ['fe', 'mk', 've', 'gd', 'gm'];
-  const scrolly = !reduced;
-  if (scrolly) root.classList.add('scrolly');
-
-  /* ---------- the story, in beats ----------
-     T runs from 0 to TOTAL as the pinned section scrolls. Every line has a head whose height on the
-     map is keyed to T, each card arrives when its line reaches it, and a camera follows the action. */
-  const B = {
-    trunk: [300, 700], fork: [700, 1400], fray: [1600, 4800], typeA: [4900, 5450], strike: 5560, typeC: [5700, 6150], told: 6200,
-    labs: [6400, 7000], intern: [7100, 7600], cpent: 7900, shingeki: 8300, htw: 8700, next: [8900, 9600], outro: [9800, 10500],
-  };
-  const TOTAL = 11000;
-  // when the year counter turns over
-  const YEAR_AT = [0, 1000, 4800, 6400, 7100, 8900];
+  const alive = !reduced;
+  if (alive) root.classList.add('alive');
 
   type Box = { x: number; y: number; w: number; h: number };
-  type KF = [number, number, 1?][]; // [T, height on the map, linear?]
-  type V = number | ((T: number) => number);
-  type Cam = { t: number; fx: V; fy: V; s: number };
-  let KFs: Record<string, KF> = {};
-  let cams: Cam[] = [];
-  let hits: { el: Element; on: (T: number) => boolean }[] = [];
-  let samples: Record<string, { x: number; y: number }[]> = {};
-  let X: Record<string, number> = {};
-  let fray = { y0: 0, y1: 0 };
-  let place = { left: 0, top: 0 };
-  const masks = Object.fromEntries([...svg.querySelectorAll<SVGRectElement>('mask rect')].map((r) => [r.dataset.m!, r]));
-  const ease = (u: number) => 0.5 - Math.cos(Math.PI * Math.min(1, Math.max(0, u))) / 2;
-  const at = (kf: KF, T: number) => {
-    if (T <= kf[0][0]) return kf[0][1];
-    for (let i = 1; i < kf.length; i++) {
-      const [t1, y1, lin] = kf[i], [t0, y0] = kf[i - 1];
-      if (T <= t1) { const u = (T - t0) / Math.max(1, t1 - t0); return y0 + (y1 - y0) * (lin ? u : ease(u)); }
-    }
-    return kf[kf.length - 1][1];
-  };
-  const laneY = (k: string, T: number) => at(KFs[k], T);
+  type Str = { id: string; c: string; w: number; dash?: string; cls?: string; y0: number; y1: number; x: (y: number) => number; fine?: number };
+  type Mark = { y: number; on: boolean; enter: () => void; leave?: () => void };
+  let strs: Str[] = [];
+  let marks: Mark[] = [];
+  const pathEl = new Map<string, SVGPathElement>();
+  const plucks: { id: string; yp: number; t0: number; amp: number }[] = [];
+  const sag = { v: 7, from: 7, to: 7, t0: 0 }; // the slack in the achievements string
+  let H = 0;
+  const sm = (u: number) => { const t = Math.min(1, Math.max(0, u)); return t * t * (3 - 2 * t); };
 
-  // the lines are measured from where the cards sit with the camera switched off, so they fit any width
+  // a string's sideways offset at height y right now: every pluck rings for a moment, fixed at both ends
+  function wobble(s: Str, y: number, now: number) {
+    let off = 0;
+    for (const p of plucks) {
+      if (p.id !== s.id) continue;
+      const dt = (now - p.t0) / 1000;
+      const u = (y - s.y0) / Math.max(1, s.y1 - s.y0);
+      off += p.amp * Math.sin(2 * Math.PI * 4.2 * dt) * Math.exp(-dt / 0.45) * Math.sin(Math.PI * u) * Math.exp(-(((y - p.yp) / 220) ** 2));
+    }
+    return off;
+  }
+  function dOf(s: Str, now: number, still = false) {
+    let d = '';
+    const step = s.fine ?? 6;
+    for (let y = s.y0; ; y = Math.min(s.y1, y + step)) {
+      const x = s.x(y) + (still ? 0 : wobble(s, y, now));
+      d += `${d ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`;
+      if (y >= s.y1) break;
+    }
+    return d;
+  }
+  function pluck(id: string, yp: number, amp: number) {
+    if (!alive) return;
+    const now = performance.now();
+    if (plucks.some((p) => p.id === id && now - p.t0 < 120)) return;
+    plucks.push({ id, yp, t0: now, amp });
+    wake();
+  }
+
+  // the lines are measured from where the cards actually sit, so they fit any width or text length
   function build() {
-    map.style.transform = '';
     const b = map.getBoundingClientRect();
-    place = { left: b.left, top: b.top - stage.getBoundingClientRect().top };
     const rel = (el: Element): Box => { const r = el.getBoundingClientRect(); return { x: r.left - b.left, y: r.top - b.top, w: r.width, h: r.height }; };
     const narrow = matchMedia('(max-width: 900px)').matches;
     const of = (k: string) => cards.filter((c) => c.dataset.lane === k);
     const pinY = (r: Box) => r.y + (narrow ? 20 : 24);
-    X = narrow ? { edu: 10, work: 24, ach: 38 } : Object.fromEntries(laneHeads.map((li) => [li.dataset.col!, rel(li).x + 11]));
-    const cardX = narrow ? 52 : 0;
-    const W = map.offsetWidth, H = map.offsetHeight;
+    const X: Record<string, number> = narrow ? { edu: 10, work: 26, ach: 42 } : Object.fromEntries(laneHeads.map((li) => [li.dataset.col!, rel(li).x + 13]));
+    const cardX = narrow ? 54 : 0;
+    H = map.offsetHeight;
+    strs = [];
+    marks = [];
+    let stat = '', fx = '';
+    const pin = (x: number, y: number, c: string, r = 6) => { stat += `<circle class="c-${c}" cx="${x}" cy="${y}" r="${r}"/>`; };
+    const dots = (x1: number, x2: number, y: number, c: string) => { if (x2 - x1 > 10) stat += `<path class="c-${c}" d="M${x1 + 6} ${y} L${x2 - 6} ${y}" stroke-width="1.4" stroke-dasharray="1 5"/>`; };
 
-    const out: Record<string, string> = { trunk: '', edu: '', work: '', ach: '' };
-    const P = (g: string, dd: string, c: string, w = 2.5, dash = '', extra = '') => { out[g] += `<path class="c-${c}${dash && c === 'plan' ? ' march' : ''}" d="${dd}" stroke-width="${w}"${dash ? ` stroke-dasharray="${dash}"` : ''}${extra}/>`; };
-    const pin = (g: string, x: number, y: number, c: string, r = 6) => { out[g] += `<circle class="c-${c}" cx="${x}" cy="${y}" r="${r}"/>`; };
-    let fx = '';
-    hits = [];
-
-    // trunk: out of Matric, then it forks three ways
+    // the start: one string out of Matric, splitting three ways
     const startEl = of('trunk')[0], start = rel(startEl);
     const tx = narrow ? X.work : start.x + start.w / 2;
     const ty = narrow ? pinY(start) : start.y + start.h;
     const firstTop = Math.min(...[...of('edu'), ...of('work')].slice(0, 2).map((c) => rel(c).y));
-    const split = narrow ? start.y + start.h + 4 : ty + 12;
-    const sweep = narrow ? 18 : Math.max(24, firstTop - split - 10);
-    P('trunk', `M${tx} ${narrow ? ty : ty - 1} L${tx} ${split}`, 'trunk', 2.5, '', ' data-head="trunk"');
-    if (narrow) pin('trunk', tx, ty, 'trunk', 5);
-    const fork = (x: number) => `M${tx} ${split} C${tx} ${split + sweep * 0.7} ${x} ${split + sweep * 0.3} ${x} ${split + sweep}`;
-    const step = (g: string, x: number, y: number, r: Box, c: string) => { if (r.x - 6 > x + 6) P(g, `M${x + 6} ${y} L${r.x - 6} ${y}`, c, 1.5, '1 5'); };
+    const split = narrow ? start.y + start.h + 6 : ty + 14;
+    const sweep = narrow ? 22 : Math.max(30, firstTop - split - 8);
+    const forkX = (to: number) => (y: number) => tx + (to - tx) * sm((y - split) / sweep);
+    strs.push({ id: 'trunk', c: 'trunk', w: 3, y0: ty - (narrow ? 0 : 1), y1: split, x: () => tx });
+    if (narrow) pin(tx, ty, 'trunk', 5);
 
-    // education: solid through ICS, then dashed into the degree that has not started yet
+    // education: through ICS, then dashed and flowing toward the degree that starts next year
     const eduEls = of('edu'), edu = eduEls.map(rel);
-    const eduNowI = eduEls.filter((c) => !c.classList.contains('planned')).length - 1;
-    const eduEnd = pinY(edu[eduNowI]), eduLast = pinY(edu[edu.length - 1]);
-    P('edu', `${fork(X.edu)} L${X.edu} ${eduEnd}`, 'edu', 2.5, '', ' data-head="edu"');
-    P('edu', `M${X.edu} ${eduEnd} L${X.edu} ${eduLast}`, 'plan', 2.5, '2 7');
+    const eduNow = eduEls.filter((c) => !c.classList.contains('planned')).length - 1;
+    const eduEnd = pinY(edu[eduNow]), eduLast = pinY(edu[edu.length - 1]);
+    strs.push({ id: 'edu', c: 'edu', w: 2.5, y0: split, y1: eduEnd, x: forkX(X.edu), fine: 2 });
+    strs.push({ id: 'edu-next', c: 'plan', w: 2.5, dash: '2 7', cls: 'march', y0: eduEnd, y1: eduLast, x: () => X.edu });
 
-    // achievements: the lane exists from the fork, but stays faint and dotted until the first win
-    const ach = of('ach').map(rel);
-    P('ach', `${fork(X.ach)} L${X.ach} ${pinY(ach[0])}`, 'ach', 1.5, '2 7', ' data-head="ach"');
-    P('ach', `M${X.ach} ${pinY(ach[0])} L${X.ach} ${pinY(ach[ach.length - 1])}`, 'ach');
+    // achievements: slack and dotted from the split; the first win pulls it taut
+    const achEls = of('ach'), ach = achEls.map(rel);
+    const a0 = pinY(ach[0]);
+    const achTop = split + sweep;
+    strs.push({ id: 'ach-slack', c: 'ach', w: 1.6, dash: '2 7', cls: 'slack', y0: split, y1: a0, fine: 3,
+      x: (y) => forkX(X.ach)(y) + (y > achTop ? sag.v * Math.sin(Math.PI * ((y - achTop) / Math.max(1, a0 - achTop))) : 0) });
+    for (let i = 1; i < ach.length; i++) strs.push({ id: `ach-${i}`, c: 'ach', w: 2.5, y0: pinY(ach[i - 1]), y1: pinY(ach[i]), x: () => X.ach });
 
-    // work: frays into one thread per field, weighted by how far I went into it, and braids back at hacking
+    // work: out of the split, then it unravels into five threads that weave apart, run beside their
+    // cards, and braid back into one rope at the hacking card
     const workEls = of('work'), work = workEls.map(rel);
     const iMerge = workEls.indexOf(merge);
     const y0 = pinY(work[0]), y1 = pinY(work[iMerge]);
-    fray = { y0, y1 };
-    P('work', `${fork(X.work)} L${X.work} ${y0}`, 'work', 2.5, '', ' data-head="work"');
-    const spread = narrow ? 3 : 5.5;
-    const xs = FIELDS.map((f) => Math.round(rel(of(f)[0]).x));
-    const stacked = xs.every((x) => x === xs[0]);
+    strs.push({ id: 'work', c: 'work', w: 3, y0: split, y1: y0, x: forkX(X.work), fine: 2 });
+    const gap = narrow ? 3.2 : 6.5, amp = narrow ? 5 : 9;
     FIELDS.forEach((f, i) => {
       const el = of(f)[0], r = rel(el), depth = Number(el.dataset.depth);
-      const x = X.work + (i - 2) * spread;
-      const w = depth === 3 ? 2.2 : depth === 2 ? 1.6 : 1.3;
-      const e = Math.min(50, (y1 - y0) / 6);
-      P('work', `M${X.work} ${y0 + 6} C${X.work} ${y0 + e}, ${x} ${y0 + e * 0.4}, ${x} ${y0 + e * 1.4} L${x} ${y1 - e * 1.4} C${x} ${y1 - e * 0.4}, ${X.work} ${y1 - e}, ${X.work} ${y1 - 6}`, f, w, depth === 1 ? '3 5' : '', ` data-head="${f}"`);
+      const phase = (i / 5) * Math.PI * 2;
+      const lane = (i - 2) * gap;
+      const L = y1 - y0;
+      const x = (y: number) => {
+        const t = (y - y0) / L;
+        // near both ends the threads twist around each other; in between they run side by side
+        const open = sm((t - 0.05) / 0.12) * (1 - sm((t - 0.83) / 0.12));
+        const twist = Math.min(1, t / 0.03, (1 - t) / 0.03) * amp * Math.sin(t * Math.PI * 2 * 9 + phase);
+        return X.work + twist * (1 - open) + lane * open;
+      };
+      const w = depth === 3 ? 2.3 : depth === 2 ? 1.7 : 1.2;
+      strs.push({ id: f, c: f, w, dash: depth === 1 ? '3 5' : undefined, y0, y1, x, fine: 3 });
       const fy = pinY(r);
-      if (stacked) { P('work', `M${x} ${fy} L${(narrow ? cardX : r.x) - 6} ${fy}`, f, 1.3, '1 5'); out.work += `<circle class="c-${f}" cx="${x}" cy="${fy}" r="3" stroke-width="2"/>`; }
-      // a field card slides off its thread when the thread reaches it (side-by-side cards arrive a beat apart)
-      const lag = stacked ? 0 : (i % 2) * 40;
-      hits.push({ el, on: (T) => laneY('work', T) >= fy - 2 + lag });
+      dots(x(fy), narrow ? cardX : r.x, fy, f);
+      stat += `<circle class="c-${f}" cx="${x(fy).toFixed(1)}" cy="${fy}" r="2.5" stroke-width="2"/>`;
+      marks.push({ y: fy, on: false, enter: () => { hang(el); pluck(f, fy, depth === 1 ? 4 : 7); }, leave: () => el.classList.remove('hit') });
     });
     const plannedI = workEls.findIndex((c) => c.classList.contains('planned'));
     const lastReal = plannedI > 0 ? plannedI - 1 : work.length - 1;
-    P('work', `M${X.work} ${y1} L${X.work} ${pinY(work[lastReal])}`, 'work');
-    if (plannedI > 0) P('work', `M${X.work} ${pinY(work[lastReal])} L${X.work} ${pinY(work[plannedI])}`, 'plan', 2.5, '2 7');
+    for (let i = iMerge + 1; i <= lastReal; i++) strs.push({ id: `work-${i}`, c: 'work', w: 3, y0: pinY(work[i - 1]), y1: pinY(work[i]), x: () => X.work });
+    if (plannedI > 0) strs.push({ id: 'work-next', c: 'plan', w: 2.5, dash: '2 7', cls: 'march', y0: pinY(work[lastReal]), y1: pinY(work[plannedI]), x: () => X.work });
 
-    // a pin on its lane for every card, a ring for the merge and for now, a burst for every win
-    const burst = (x: number, y: number, c: string, k: string, n = 8) => {
-      let s = `<g class="burst c-${c}" data-hit="${y}" data-k="${k}">`;
+    // pins, steps to the cards, and what happens when the pen reaches each card
+    const burst = (x: number, y: number, c: string, n: number) => {
+      let s = `<g class="burst c-${c}" data-y="${y}">`;
       for (let i = 0; i < n; i++) {
         const a = (i / n) * Math.PI * 2 + 0.3, ca = Math.cos(a), sa = Math.sin(a);
         s += `<line x1="${(x + ca * 11).toFixed(1)}" y1="${(y + sa * 11).toFixed(1)}" x2="${(x + ca * 17).toFixed(1)}" y2="${(y + sa * 17).toFixed(1)}" style="--dx:${(ca * 12).toFixed(1)}px;--dy:${(sa * 12).toFixed(1)}px"/>`;
       }
       return s + '</g>';
     };
-    (['edu', 'work', 'ach'] as const).forEach((k) => of(k).forEach((el) => {
+    (['edu', 'work', 'ach'] as const).forEach((k) => of(k).forEach((el, idx) => {
       const r = rel(el), y = pinY(r);
       const c = el.classList.contains('planned') ? 'plan' : k;
-      step(k, X[k], y, narrow ? { ...r, x: cardX } : r, c);
+      dots(X[k], narrow ? cardX : r.x, y, c);
       const big = el === merge;
-      pin(k, X[k], y, c, big ? 8 : narrow ? 5 : 6);
-      if (!big) hits.push({ el, on: (T) => laneY(k, T) >= y - 2 });
-      if (big) fx += `<circle class="ring big c-${c}" data-hit="m" cx="${X[k]}" cy="${y}" r="8"/>` + burst(X[k], y, c, k, 12);
-      if (el.classList.contains('now')) fx += `<circle class="ring live c-${c}" data-hit="${y}" data-k="${k}" cx="${X[k]}" cy="${y}" r="6"/>`;
-      if (k === 'ach') fx += burst(X[k], y, c, k);
+      pin(X[k], y, c, big ? 8 : narrow ? 5 : 6);
+      if (big) fx += `<circle class="ring big c-${c}" data-y="${y}" cx="${X[k]}" cy="${y}" r="8"/>` + burst(X[k], y, c, 12);
+      if (el.classList.contains('now')) fx += `<circle class="ring live c-${c}" data-y="${y}" cx="${X[k]}" cy="${y}" r="6"/>`;
+      if (k === 'ach') fx += burst(X[k], y, c, 8);
+      const enter = () => {
+        hang(el, big ? 'drop' : 'swing');
+        if (big) {
+          // the five threads become one rope: the rope rings hard, then the title corrects itself
+          FIELDS.forEach((f) => pluck(f, y1 - 80, 6));
+          pluck(`work-${iMerge + 1}`, y + 40, 13);
+          typeTitle();
+        } else if (k === 'ach' && idx === 0) {
+          // the first win pulls the slack achievements string taut, with a twang
+          tension(0);
+        } else if (k === 'ach') pluck(`ach-${idx}`, y - 30, 5);
+        else if (k === 'work' && idx > iMerge && !el.classList.contains('planned')) pluck(`work-${idx}`, y - 40, 4);
+        else if (k === 'edu' && idx === 0) pluck('edu', y - 40, 4);
+      };
+      const leave = () => {
+        el.classList.remove('hit');
+        if (big) resetTitle();
+        if (k === 'ach' && idx === 0) tension(7);
+      };
+      marks.push({ y, on: false, enter, leave });
     }));
-    hits.push({ el: startEl, on: (T) => T >= 60 });
-    laneHeads.forEach((li) => hits.push({ el: li, on: (T) => T >= B.fork[0] + 60 }));
-    hits.push({ el: merge, on: (T) => T >= B.fray[1] - 40 });
+    // Matric, the lane names at the split, and each year as the pen reaches its row
+    marks.push({ y: start.y - 40, on: false, enter: () => hang(startEl, 'settle'), leave: () => startEl.classList.remove('hit') });
+    marks.push({ y: split + 4, on: false, enter: () => { laneHeads.forEach((li) => li.classList.add('hit')); pluck('edu', split + sweep, 3); pluck('work', split + sweep, 3); }, leave: () => laneHeads.forEach((li) => li.classList.remove('hit')) });
+    whens.forEach((w) => { const y = rel(w).y + 10; marks.push({ y, on: false, enter: () => w.classList.add('hit'), leave: () => w.classList.remove('hit') }); });
 
-    trk.innerHTML = out.trunk + out.edu + out.work + out.ach;
-    (['trunk', 'edu', 'work', 'ach'] as const).forEach((k) => { svg.querySelector(`.ink[data-g="${k}"]`)!.innerHTML = out[k]; });
+    // draw: a faint copy of the whole route underneath, the inked strings on top
+    trk.innerHTML = strs.map((s) => `<path class="c-${s.c}" d="${dOf(s, 0, true)}" stroke-width="${s.w}"${s.dash ? ` stroke-dasharray="${s.dash}"` : ''}/>`).join('');
+    ink.innerHTML = strs.map((s) => `<path data-s="${s.id}" class="c-${s.c}${s.cls ? ' ' + s.cls : ''}" d="${dOf(s, 0, true)}" stroke-width="${s.w}"${s.dash ? ` stroke-dasharray="${s.dash}"` : ''}/>`).join('') + stat;
+    pathEl.clear();
+    ink.querySelectorAll<SVGPathElement>('[data-s]').forEach((p) => pathEl.set(p.dataset.s!, p));
     fxG.innerHTML = fx;
-    fxG.querySelectorAll<SVGElement>('[data-hit]').forEach((el) => {
-      const h = el.dataset.hit!;
-      if (h === 'm') hits.push({ el, on: (T) => T >= B.fray[1] });
-      else hits.push({ el, on: (T) => laneY(el.dataset.k!, T) >= Number(h) - 2 });
+    fxG.querySelectorAll<SVGElement>('[data-y]').forEach((el) => {
+      const y = Number(el.dataset.y);
+      marks.push({ y, on: false, enter: () => el.classList.add('hit'), leave: () => el.classList.remove('hit') });
     });
+    headsG.innerHTML = strs.map((s) => (FIELDS.includes(s.id)
+      ? `<g class="head c-${s.c}" data-s="${s.id}"><circle r="2.8"/></g>`
+      : `<g class="head c-${s.c}" data-s="${s.id}"><circle class="o" r="9"/><circle r="4.5"/></g>`)).join('');
+    marks.sort((a, b) => a.y - b.y);
+  }
 
-    // the heads ride the real paths, so they follow every curve of the fork and the threads
-    samples = {};
-    svg.querySelectorAll<SVGPathElement>('.ink [data-head]').forEach((p) => {
-      const L = p.getTotalLength(), n = Math.max(2, Math.ceil(L / 5)), pts = [];
-      for (let i = 0; i <= n; i++) { const q = p.getPointAtLength((i / n) * L); pts.push({ x: q.x, y: q.y }); }
-      samples[p.dataset.head!] = pts;
-    });
-    headsG.innerHTML = ['trunk', 'edu', 'work', 'ach', ...FIELDS].map((k) => (FIELDS.includes(k) ? `<g class="head c-${k}" data-h="${k}"><circle r="2.6" stroke-width="1.5"/></g>` : `<g class="head c-${k}" data-h="${k}"><circle class="o" r="9"/><circle r="4.5" stroke-width="2"/></g>`)).join('');
+  /* ---------- cards hang on their string ----------
+     swing: hooked on at the left by the step from the string, it swings and settles.
+     drop: the hacking card lands with weight. settle: Matric, the knot everything hangs from. */
+  function hang(el: HTMLElement, how: 'swing' | 'drop' | 'settle' = 'swing') {
+    el.classList.add('hit');
+    if (!alive) return;
+    const k = how === 'drop'
+      ? [{ opacity: 0, transform: 'translateY(-26px)' }, { opacity: 1, transform: 'translateY(4px)', offset: 0.45 }, { transform: 'translateY(-2px)', offset: 0.7 }, { opacity: 1, transform: 'none' }]
+      : how === 'settle'
+        ? [{ opacity: 0, transform: 'scale(0.94)' }, { opacity: 1, transform: 'scale(1.01)', offset: 0.6 }, { opacity: 1, transform: 'none' }]
+        : [{ opacity: 0, transform: 'rotate(-5deg) translateX(-6px)' }, { opacity: 1, transform: 'rotate(1.6deg)', offset: 0.34 },
+           { transform: 'rotate(-0.6deg)', offset: 0.6 }, { transform: 'rotate(0.2deg)', offset: 0.8 }, { opacity: 1, transform: 'none' }];
+    el.animate(k, { duration: how === 'swing' ? 1050 : 750, easing: 'cubic-bezier(0.25, 0.8, 0.3, 1)' });
+  }
 
-    // when each line moves: [T, height on the map]
-    const labsY = pinY(work[iMerge + 1]);
-    KFs = {
-      trunk: [[B.trunk[0], narrow ? ty : ty - 1], [B.trunk[1], split]],
-      edu: [[B.fork[0], split], [B.fork[1], eduEnd], [B.next[0], eduEnd], [B.next[1], eduLast]],
-      work: [[B.fork[0], split], [B.fork[1], y0], [B.fray[0], y0], [B.fray[1], y1], [B.labs[0], y1], [B.labs[1], labsY],
-        [B.intern[0], labsY], [B.intern[1], pinY(work[lastReal])], [B.next[0], pinY(work[lastReal])], [B.next[1], pinY(work[work.length - 1])]],
-      // the achievements lane creeps along at an even pace the whole time, waiting for its first win
-      ach: [[B.fork[0], split], [B.fork[1], split + sweep + 30], [B.cpent, pinY(ach[0]), 1], [B.shingeki, pinY(ach[1] ?? ach[0])], [B.htw, pinY(ach[ach.length - 1])]],
+  // the achievements string: slack until the first win; going taut overshoots and settles, like a rope pulled straight
+  function tension(to: number) {
+    const s = pathEl.get('ach-slack');
+    s?.classList.toggle('taut', to === 0);
+    sag.from = sag.v; sag.to = to; sag.t0 = performance.now();
+    wake();
+  }
+
+  // the hacking card types its title, strikes "hacking." and corrects it
+  let typing = 0;
+  function typeTitle() {
+    cancelAnimationFrame(typing);
+    const t0 = performance.now(), aLen = TXT.a.length + TXT.b.length;
+    const A = aLen * 42, P1 = 380, S = 300, C = TXT.c.length * 38;
+    caret.classList.add('on');
+    tb.classList.remove('struck');
+    merge.classList.remove('told');
+    const step = () => {
+      const t = performance.now() - t0;
+      const nA = Math.min(aLen, Math.floor(t / 42));
+      ta.textContent = TXT.a.slice(0, nA);
+      tb.textContent = TXT.b.slice(0, Math.max(0, nA - TXT.a.length));
+      tb.classList.toggle('struck', t > A + P1);
+      const nC = Math.max(0, Math.min(TXT.c.length, Math.floor((t - A - P1 - S) / 38)));
+      tc.textContent = TXT.c.slice(0, nC);
+      if (t > A + P1 + S + C + 200) { caret.classList.remove('on'); merge.classList.add('told'); return; }
+      typing = requestAnimationFrame(step);
     };
-
-    // the camera: where it looks (fx, fy on the map) and how close (s), keyed to T like everything else
-    const mid = W / 2;
-    const fb = rel(map.querySelector('.fields')!), mb = rel(merge);
-    const fieldsX = narrow ? mid : fb.x + fb.w / 2;
-    const mergeX = narrow ? mid : mb.x + mb.w / 2, mergeY = mb.y + mb.h / 2;
-    const fit = Math.min(1, (innerHeight - 64 - 70) / H, (innerWidth - 40) / W);
-    const S = (v: number) => (narrow ? 1 : v);
-    const startC = start.y + start.h / 2;
-    const followWork = (T: number) => laneY('work', T) + (narrow ? 230 : 180);
-    const followWork2 = (T: number) => laneY('work', T) + (narrow ? 180 : 140);
-    const followAch = (T: number) => laneY('ach', T) + (narrow ? 200 : 110);
-    const followNext = (T: number) => Math.max(laneY('edu', T), laneY('work', T)) + (narrow ? 120 : -40);
-    const achX = narrow ? mid : W * 0.64;
-    cams = [
-      { t: 0, fx: mid, fy: startC, s: S(1.1) },
-      { t: B.trunk[0] + 50, fx: mid, fy: startC, s: S(1.1) },
-      { t: B.fork[1] - 100, fx: mid, fy: (startC + firstTop + 160) / 2 + (narrow ? 120 : 60), s: S(0.9) },
-      { t: B.fray[0] + 100, fx: fieldsX, fy: followWork, s: S(1) },
-      { t: B.fray[1] - 300, fx: fieldsX, fy: followWork, s: S(1) },
-      { t: B.typeA[0], fx: mergeX, fy: mergeY, s: S(1.14) },
-      { t: B.told + 150, fx: mergeX, fy: mergeY, s: S(1.14) },
-      { t: B.labs[1], fx: mid, fy: followWork2, s: S(1) },
-      { t: B.intern[1], fx: mid, fy: followWork2, s: S(1) },
-      { t: B.cpent + 100, fx: achX, fy: followAch, s: S(1) },
-      { t: B.htw + 100, fx: achX, fy: followAch, s: S(1) },
-      { t: B.next[1], fx: mid, fy: followNext, s: S(0.96) },
-      { t: B.outro[0], fx: mid, fy: followNext, s: S(0.96) },
-      // the outro steps back to show the whole road at once (phones stay on the last cards)
-      ...(narrow ? [] : [{ t: B.outro[1], fx: mid, fy: H / 2, s: fit }, { t: TOTAL, fx: mid, fy: H / 2, s: fit }]),
-    ];
-    if (scrolly) trackEl.style.setProperty('--dist', `${Math.round(innerHeight * (narrow ? 8 : 7))}px`);
+    ta.textContent = tb.textContent = tc.textContent = '';
+    typing = requestAnimationFrame(step);
   }
+  function resetTitle() { cancelAnimationFrame(typing); caret.classList.remove('on'); merge.classList.remove('told'); }
+  function finalTitle() { ta.textContent = TXT.a; tb.textContent = TXT.b; tc.textContent = TXT.c; tb.classList.add('struck'); merge.classList.add('told'); }
 
-  const val = (v: V, T: number) => (typeof v === 'function' ? v(T) : v);
-  function camera(T: number) {
-    let a = cams[cams.length - 1], b = a;
-    for (let i = 1; i < cams.length; i++) if (T <= cams[i].t) { a = cams[i - 1]; b = cams[i]; break; }
-    const u = a === b ? 0 : ease((T - a.t) / Math.max(1, b.t - a.t));
-    const fx = val(a.fx, T) + (val(b.fx, T) - val(a.fx, T)) * u;
-    const fy = val(a.fy, T) + (val(b.fy, T) - val(a.fy, T)) * u;
-    const s = a.s + (b.s - a.s) * u;
-    const VX = document.documentElement.clientWidth / 2, VY = 64 + (innerHeight - 64) * 0.47;
-    map.style.transform = `translate3d(${(VX - place.left - fx * s).toFixed(1)}px, ${(VY - place.top - fy * s).toFixed(1)}px, 0) scale(${s.toFixed(4)})`;
-  }
-
-  const xAt = (k: string, y: number) => {
-    const pts = samples[k];
-    if (!pts || y > pts[pts.length - 1].y) return X[k] ?? X.work;
-    const i = pts.findIndex((p) => p.y >= y);
-    if (i <= 0) return pts[0].x;
-    const p = pts[i - 1], q = pts[i];
-    return p.x + (q.x - p.x) * ((y - p.y) / Math.max(0.001, q.y - p.y));
-  };
-  const moving = (k: string, T: number) => Math.abs(laneY(k, T + 50) - laneY(k, T - 50)) > 0.3;
-  const heads = () => [...headsG.querySelectorAll<SVGGElement>('.head')];
-  let lastYear = -1;
-  const typed = { a: -1, c: -1 };
-
-  function render(T: number) {
-    // ink: each lane is revealed down to its head
-    (['trunk', 'edu', 'work', 'ach'] as const).forEach((k) => masks[k].setAttribute('height', (laneY(k, T) + 401).toFixed(1)));
-    // heads ride the lines while they move; in the fray the work head becomes five, one per field
-    if (scrolly) heads().forEach((h) => {
-      const k = h.dataset.h!, isField = FIELDS.includes(k);
-      const lk = isField ? 'work' : k;
-      const y = laneY(lk, T);
-      const inFray = y > fray.y0 + 4 && y < fray.y1 - 4;
-      const on = moving(lk, T) && (isField ? inFray : k === 'work' ? !inFray : true);
+  /* ---------- the loop: the pen follows the reading line, strings ring, slack settles ---------- */
+  const read = { y: 0, goal: 0 };
+  let raf = 0;
+  const goal = () => innerHeight * 0.86 - map.getBoundingClientRect().top;
+  function frame(now: number) {
+    read.y += (read.goal - read.y) * 0.2;
+    if (Math.abs(read.goal - read.y) < 0.5) read.y = read.goal;
+    const Y = read.y;
+    maskRect.setAttribute('height', (Y + 400).toFixed(1));
+    // marks: cards, rings, years, the lane names
+    for (const m of marks) {
+      const on = Y >= m.y;
+      if (on !== m.on) { m.on = on; on ? m.enter() : m.leave?.(); }
+    }
+    // slack spring
+    let sagMoving = false;
+    if (sag.v !== sag.to || now - sag.t0 < 900) {
+      const t = (now - sag.t0) / 1000;
+      sag.v = sag.to + (sag.from - sag.to) * Math.cos(2 * Math.PI * 3.2 * t) * Math.exp(-t / 0.18);
+      if (t > 0.9) sag.v = sag.to;
+      sagMoving = true;
+    }
+    // strings that are ringing (or the slack one, while it moves) are redrawn
+    for (let i = plucks.length - 1; i >= 0; i--) if (now - plucks[i].t0 > 2200) plucks.splice(i, 1);
+    const ringing = new Set(plucks.map((p) => p.id));
+    if (sagMoving) ringing.add('ach-slack');
+    for (const s of strs) {
+      const p = pathEl.get(s.id)!;
+      const live = ringing.has(s.id);
+      if (live || p.dataset.live) { p.setAttribute('d', dOf(s, now, !live)); live ? (p.dataset.live = '1') : delete p.dataset.live; }
+    }
+    // pen tips on every string the reading line is crossing
+    headsG.querySelectorAll<SVGGElement>('.head').forEach((h) => {
+      const s = strs.find((q) => q.id === h.dataset.s)!;
+      const on = Y > s.y0 + 2 && Y < s.y1 - 2 && Math.abs(read.goal - read.y) > 0.5;
       h.classList.toggle('on', on);
-      if (on) h.setAttribute('transform', `translate(${xAt(k, y).toFixed(1)} ${y.toFixed(1)})`);
+      if (on) h.setAttribute('transform', `translate(${(s.x(Y) + wobble(s, Y, now)).toFixed(1)} ${Y.toFixed(1)})`);
     });
-    hits.forEach((h) => h.el.classList.toggle('hit', h.on(T)));
-    // the hacking card types its title, strikes "hacking." and corrects it
-    const prog = (r: number[]) => Math.min(1, Math.max(0, (T - r[0]) / (r[1] - r[0])));
-    const nA = Math.round(prog(B.typeA) * (TXT.a.length + TXT.b.length));
-    const nC = Math.round(prog(B.typeC) * TXT.c.length);
-    if (nA !== typed.a) { typed.a = nA; ta.textContent = TXT.a.slice(0, nA); tb.textContent = TXT.b.slice(0, Math.max(0, nA - TXT.a.length)); }
-    if (nC !== typed.c) { typed.c = nC; tc.textContent = TXT.c.slice(0, nC); }
-    tb.classList.toggle('struck', T >= B.strike);
-    caret.classList.toggle('on', scrolly && T >= B.typeA[0] - 150 && T < B.told + 200);
-    merge.classList.toggle('told', T >= B.told);
-    // the year counter
-    const yi = YEAR_AT.reduce((n, t, i) => (T >= t ? i : n), 0);
-    if (yi !== lastYear) { lastYear = yi; steps.forEach((d, i) => { d.classList.toggle('on', i === yi); d.classList.toggle('done', i < yi); }); }
-    if (scrolly) camera(T);
+    raf = read.y !== read.goal || plucks.length || sagMoving ? requestAnimationFrame(frame) : 0;
   }
+  function wake() { if (!raf && alive) raf = requestAnimationFrame(frame); }
 
-  // progress through the pinned track, eased toward so a flick of the wheel still plays smoothly
-  const state = { T: 0, goal: 0, raf: 0 };
-  const goal = () => {
-    const r = trackEl.getBoundingClientRect();
-    return Math.min(1, Math.max(0, -r.top / Math.max(1, r.height - innerHeight))) * TOTAL;
-  };
-  const tick = () => {
-    state.T += (state.goal - state.T) * 0.13;
-    if (Math.abs(state.goal - state.T) < 1) state.T = state.goal;
-    render(state.T);
-    state.raf = state.T === state.goal ? 0 : requestAnimationFrame(tick);
-  };
-  const go = () => { state.goal = goal(); if (!state.raf) state.raf = requestAnimationFrame(tick); };
+  // sweeping the mouse across a string plucks it, harder the faster you go
+  let last: { x: number; y: number } | null = null;
+  if (alive) {
+    map.addEventListener('pointermove', (e) => {
+      if (e.pointerType !== 'mouse') return;
+      const b = map.getBoundingClientRect();
+      const p = { x: e.clientX - b.left, y: e.clientY - b.top };
+      if (last && p.y < read.y) {
+        for (const s of strs) {
+          if (p.y < s.y0 + 8 || p.y > s.y1 - 8) continue;
+          const sx = s.x(p.y);
+          if ((last.x - sx) * (p.x - sx) < 0) pluck(s.id, p.y, Math.min(15, 4 + Math.abs(p.x - last.x) * 0.5));
+        }
+      }
+      last = p;
+    });
+    map.addEventListener('pointerleave', () => { last = null; });
+  }
 
   build();
-  if (!scrolly) render(TOTAL);
-  else {
-    state.T = state.goal = goal();
-    render(state.T);
-    addEventListener('scroll', go, { passive: true });
+  if (!alive) {
+    maskRect.setAttribute('height', String(1e5));
+    cards.forEach((c) => c.classList.add('hit'));
+    sag.v = sag.to = 0; pathEl.get('ach-slack')?.classList.add('taut');
+    pathEl.get('ach-slack')?.setAttribute('d', dOf(strs.find((s) => s.id === 'ach-slack')!, 0, true));
+    finalTitle();
+  } else {
+    // landing below the section (a reload, a link to #contact): everything above is already told
+    read.y = read.goal = goal();
+    if (read.y > H) { marks.forEach((m) => { m.on = true; }); cards.forEach((c) => c.classList.add('hit')); laneHeads.forEach((l) => l.classList.add('hit')); whens.forEach((w) => w.classList.add('hit')); sag.v = sag.to = 0; pathEl.get('ach-slack')?.classList.add('taut'); finalTitle(); }
+    wake();
+    addEventListener('scroll', () => { read.goal = goal(); wake(); }, { passive: true });
   }
   let rz = 0, lastW = innerWidth;
-  const rebuild = () => { clearTimeout(rz); rz = window.setTimeout(() => { build(); typed.a = typed.c = -1; render(scrolly ? state.T : TOTAL); }, 150); };
-  // phones fire resize when the address bar hides; only rebuild on a real width change
+  const rebuild = () => { clearTimeout(rz); rz = window.setTimeout(() => {
+    build();
+    // keep what has already been told; only what is still ahead waits for the pen
+    marks.forEach((m) => { m.on = alive && read.y >= m.y; });
+    if (sag.to === 0) pathEl.get('ach-slack')?.classList.add('taut');
+    if (!alive) { maskRect.setAttribute('height', String(1e5)); }
+    wake();
+  }, 150); };
   addEventListener('resize', () => { if (innerWidth === lastW) return; lastW = innerWidth; rebuild(); });
   document.fonts?.ready.then(rebuild);
 
