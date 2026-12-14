@@ -101,7 +101,8 @@ export const CERTS: Cert[] = [
 export type StopLink = [string, string, ('file' | 'out' | 'in')?, string?];
 export type Lane = 'edu' | 'work' | 'ach';
 // `now` marks what is happening at the moment (labelled "Currently"); `planned` has not started yet (its line is dashed)
-export type JCard = { lane: Lane; kicker: string; title: string; body: string; links?: StopLink[]; now?: boolean; planned?: boolean };
+// `fix`: [the part of the title that gets struck out, what replaces it]
+export type JCard = { lane: Lane; kicker: string; title: string; body: string; links?: StopLink[]; now?: boolean; planned?: boolean; fix?: [string, string] };
 export type JRow = { when: string; cards: JCard[]; fields?: boolean };
 // the fields tried before security. depth: 3 went deep, 2 worked on it a bit, 1 barely started.
 // It sets the card's size and how heavy its thread is on the line.
@@ -120,7 +121,7 @@ export const JOURNEY: JRow[] = [
     { lane: 'work', kicker: 'Alongside ICS', title: 'Five fields, real work', body: 'My own projects and client work. Three I went deep into, one I worked on a bit, one barely got started.' },
   ] },
   { when: '2025', cards: [
-    { lane: 'work', kicker: 'The one that stuck', title: "Fine. Let's try hacking.", body: 'Five fields in, none of them felt like mine, so I thought: why not hacking? Then I found out the corporate world calls it penetration testing. So I checked that out, and here I am.' },
+    { lane: 'work', kicker: 'The one that stuck', title: "Fine. Let's try hacking.", fix: ['hacking.', 'penetration testing.'], body: 'Five fields in, none of them felt like mine, so I thought: why not hacking? Then I found out the corporate world calls it penetration testing. So I checked that out, and here I am.' },
   ] },
   { when: '2025 – now', cards: [
     { lane: 'work', kicker: 'Practice', title: 'Labs and public CTFs', body: 'TryHackMe, Hack The Box, PicoCTF, PortSwigger and Hacker101. Every box I finished became a written report, and the repetitive parts became Python and Bash tools.' },
