@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-16",
+ "generated": "2026-12-17",
  "projects": [
   {
    "slug": "apicheck",
@@ -635,7 +635,7 @@
    "requires": "Python 3.11+",
    "license": "GPL-3.0 (upstream's own licence file; see License)",
    "upstream": "ticarpi/jwt_tool",
-   "upstreamStars": 6849,
+   "upstreamStars": 6850,
    "scope": "Authorized testing only",
    "skillArea": "Web and API testing",
    "stars": 0,
@@ -986,7 +986,7 @@
    "requires": "Python 3.10+",
    "license": "MIT",
    "upstream": "sherlock-project/sherlock",
-   "upstreamStars": 123155,
+   "upstreamStars": 123178,
    "scope": "Authorized testing only",
    "skillArea": "OSINT",
    "stars": 0,
