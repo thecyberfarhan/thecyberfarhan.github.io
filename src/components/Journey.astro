@@ -43,11 +43,25 @@ const lane = (cards: JCard[], k: string) => cards.filter((c) => c.lane === k);
             <div class={`lane l-${k}`} data-col={k}>
               {lane(row.cards, k).map((c) => (
                 <article class:list={['jc', `l-${k}`, { now: c.now, planned: c.planned }]} data-lane={k} data-merge={c.fix ? '' : undefined}>
-                  <p class="k"><span class="sr-only">{name}: </span>{c.kicker}{c.now && <span class="cur-badge">Currently</span>}</p>
-                  {c.fix
-                    ? <h3 class="typed" aria-label={`${c.title.replace(c.fix[0], c.fix[0].replace(/\.$/, ''))}, I mean ${c.fix[1]}`}><span class="ta">{c.title.slice(0, c.title.indexOf(c.fix[0]))}</span><s class="tb struck">{c.fix[0]}</s><ins class="tc">{' ' + c.fix[1]}</ins><span class="caret" aria-hidden="true"></span></h3>
-                    : <h3>{c.title}</h3>}
-                  <p class="body">{c.body}</p>
+                  {c.short ? (
+                    <details class="more">
+                      <summary>
+                        <span class="k"><span class="sr-only">{name}: </span>{c.kicker}{c.now && <span class="cur-badge">Currently</span>}</span>
+                        <h3>{c.title}</h3>
+                        <span class="short">{c.short}</span>
+                        <span class="chev" aria-hidden="true"></span>
+                      </summary>
+                      <div class="detail"><p class="body">{c.body}</p></div>
+                    </details>
+                  ) : (
+                    <Fragment>
+                      <p class="k"><span class="sr-only">{name}: </span>{c.kicker}{c.now && <span class="cur-badge">Currently</span>}</p>
+                      {c.fix
+                        ? <h3 class="typed" aria-label={`${c.title.replace(c.fix[0], c.fix[0].replace(/\.$/, ''))}, I mean ${c.fix[1]}`}><span class="ta">{c.title.slice(0, c.title.indexOf(c.fix[0]))}</span><s class="tb struck">{c.fix[0]}</s><ins class="tc">{' ' + c.fix[1]}</ins><span class="caret" aria-hidden="true"></span></h3>
+                        : <h3>{c.title}</h3>}
+                      <p class="body">{c.body}</p>
+                    </Fragment>
+                  )}
                   {c.links && (
                     <p class="links">
                       {c.links.map(([label, href, kind, id], j) =>
@@ -63,15 +77,19 @@ const lane = (cards: JCard[], k: string) => cards.filter((c) => c.lane === k);
                 <ul class="fields">
                   {JOURNEY_FIELDS.map((f, i) => (
                     <li class:list={['jc', 'field', `l-${f.key}`, `d${f.depth}`]} data-lane={f.key} data-depth={f.depth}>
-                      <p class="k">
-                        <span>Field 0{i + 1}</span>
-                        <span class="depth" title={DEPTH[f.depth]}><span class="bars" aria-hidden="true"><i></i><i></i><i></i></span>{DEPTH[f.depth]}</span>
-                      </p>
-                      <h3>{f.name}</h3>
-                      <p class="body">{f.body}</p>
-                      {f.path
-                        ? <ol class="tools path" aria-label="Editors, in the order I used them">{f.tools.map((t, j) => <li style={`--i:${j}`} class:list={{ fav: j === f.tools.length - 1 }}>{t}</li>)}</ol>
-                        : <ul class="tools">{f.tools.map((t, j) => <li style={`--i:${j}`}>{t}</li>)}</ul>}
+                      <details class="more">
+                        <summary>
+                          <h3>{f.name}</h3>
+                          <span class="depth" title={DEPTH[f.depth]}><span class="bars" aria-hidden="true"><i></i><i></i><i></i></span><span class="dw">{DEPTH[f.depth]}</span></span>
+                          <span class="chev" aria-hidden="true"></span>
+                        </summary>
+                        <div class="detail">
+                          <p class="body">{f.body}</p>
+                          {f.path
+                            ? <ol class="tools path" aria-label="Editors, in the order I used them">{f.tools.map((t, j) => <li style={`--i:${j}`} class:list={{ fav: j === f.tools.length - 1 }}>{t}</li>)}</ol>
+                            : <ul class="tools">{f.tools.map((t, j) => <li style={`--i:${j}`}>{t}</li>)}</ul>}
+                        </div>
+                      </details>
                     </li>
                   ))}
                 </ul>
@@ -127,7 +145,7 @@ const lane = (cards: JCard[], k: string) => cards.filter((c) => c.lane === k);
   .lanes, .jrow { position: relative; display: grid; grid-template-columns: var(--when) minmax(0, 1fr) minmax(0, 1.9fr) minmax(0, 1fr); column-gap: var(--gap); }
   .lanes { list-style: none; margin-bottom: 18px; font: 600 11px var(--mono); letter-spacing: 0.14em; text-transform: uppercase; }
   .lanes li { padding-left: var(--pad); color: var(--c); }
-  .jrow { padding: 18px 0; z-index: 1; }
+  .jrow { padding: 14px 0; z-index: 1; }
   .jrow.start { padding-bottom: 72px; }
   .start-cell { grid-column: 2 / -1; display: flex; justify-content: center; }
   .start-cell .jc { width: min(420px, 100%); text-align: center; }
@@ -155,11 +173,33 @@ const lane = (cards: JCard[], k: string) => cards.filter((c) => c.lane === k);
   @keyframes j-caret { 50% { opacity: 0; } }
 
   /* the fields: one card per thread, in the order I went deepest */
-  .fields { list-style: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
-  .field { padding: 13px 16px 15px; }
-  .field h3 { font-size: 1.22rem; }
-  .field .body { font-size: 13.8px; }
-  .field .k { justify-content: space-between; }
+  /* a card shows its one line; tap it and it opens in place. The chevron says it can. */
+  .journey { interpolate-size: allow-keywords; }
+  .more > summary { display: block; position: relative; padding-right: 26px; cursor: pointer; list-style: none; border-radius: 8px; }
+  .more > summary::-webkit-details-marker { display: none; }
+  .more > summary:focus-visible { outline: 2px solid var(--c); outline-offset: 6px; }
+  .more > summary h3 { transition: color 0.2s; }
+  .more > summary:hover h3 { color: var(--c); }
+  .short { display: block; color: var(--soft); font-size: 14.5px; line-height: 1.5; }
+  .more[open] .short { display: none; }
+  .chev { position: absolute; right: 2px; top: 4px; width: 9px; height: 9px; border-right: 1.6px solid var(--muted); border-bottom: 1.6px solid var(--muted); rotate: 45deg; transition: rotate 0.3s var(--ease-out), border-color 0.2s; }
+  .more > summary:hover .chev { border-color: var(--c); }
+  .more[open] > summary .chev { rotate: 225deg; translate: 0 4px; }
+  .more::details-content { block-size: 0; overflow: clip; transition: block-size 0.34s var(--ease-out), content-visibility 0.34s allow-discrete; }
+  .more[open]::details-content { block-size: auto; }
+  .detail { padding-top: 2px; }
+  .more[open] .detail { animation: j-open 0.4s var(--ease-out); }
+  @keyframes j-open { from { opacity: 0; translate: 0 -4px; } }
+  @media (prefers-reduced-motion: reduce) { .more::details-content { transition: none; } .more[open] .detail { animation: none; } }
+
+  /* the fields: one compact row per thread, deepest first; open one for the story and the tools */
+  .fields { list-style: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .field { padding: 11px 15px; }
+  .field .more > summary { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; padding-right: 24px; }
+  .field .chev { top: 50%; margin-top: -6px; }
+  .field .more[open] > summary .chev { margin-top: -2px; }
+  .field h3 { font-size: 1.16rem; margin: 0; }
+  .field .body { font-size: 13.8px; margin-top: 8px; }
   .depth { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); letter-spacing: 0.08em; }
   .bars { display: inline-flex; gap: 2px; }
   .bars i { width: 4px; height: 9px; border-radius: 1px; background: var(--rule-strong); transform-origin: 50% 100%; }
@@ -206,6 +246,11 @@ const lane = (cards: JCard[], k: string) => cards.filter((c) => c.lane === k);
     .lane:empty { display: none; }
     .jc h3 { font-size: 1.35rem; }
     .alive .jc[data-lane] { transform-origin: 0 20px; }
+  }
+  /* phones: the bars carry the depth; the words stay for screen readers */
+  @media (max-width: 520px) {
+    .depth .dw { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    .field h3 { font-size: 1.1rem; }
   }
 </style>
 
@@ -533,17 +578,31 @@ const lane = (cards: JCard[], k: string) => cards.filter((c) => c.lane === k);
     wake();
     addEventListener('scroll', () => { read.goal = goal(); wake(); }, { passive: true });
   }
-  let rz = 0, lastW = innerWidth;
-  const rebuild = () => { clearTimeout(rz); rz = window.setTimeout(() => {
+  // the strings follow the cards: whenever the map changes size (a card opening, fonts arriving,
+  // a new width) they are re-measured on the next frame, so they stay attached while a card animates open
+  let rq = 0;
+  const relayout = () => {
+    rq = 0;
     build();
     // keep what has already been told; only what is still ahead waits for the pen
     marks.forEach((m) => { m.on = alive && read.y >= m.y; });
     if (sag.to === 0) pathEl.get('ach-slack')?.classList.add('taut');
-    if (!alive) { maskRect.setAttribute('height', String(1e5)); }
+    if (!alive) maskRect.setAttribute('height', String(1e5));
     wake();
-  }, 150); };
-  addEventListener('resize', () => { if (innerWidth === lastW) return; lastW = innerWidth; rebuild(); });
-  document.fonts?.ready.then(rebuild);
+  };
+  new ResizeObserver(() => { if (!rq) rq = requestAnimationFrame(relayout); }).observe(map);
+  document.fonts?.ready.then(() => { if (!rq) rq = requestAnimationFrame(relayout); });
+
+  // opening a card gives its string a small pluck, as if the card was tugged
+  map.addEventListener('toggle', (e) => {
+    const card = (e.target as HTMLElement).closest<HTMLElement>('.jc[data-lane]');
+    if (!card || !(e.target as HTMLDetailsElement).open) return;
+    const k = card.dataset.lane!;
+    const y = card.getBoundingClientRect().top - map.getBoundingClientRect().top + (matchMedia('(max-width: 900px)').matches ? 20 : 24);
+    if (FIELDS.includes(k)) { pluck(k, y, 6); return; }
+    const s = strs.find((q) => (q.id === k || q.id.startsWith(k + '-')) && Math.abs(q.y1 - y) < 4);
+    if (s) pluck(s.id, Math.max(s.y0 + 10, y - 60), 6);
+  }, true);
 
   // EC-Council's verify form asks for the certificate ID: copy it on the way out so it is ready to paste
   map.querySelectorAll<HTMLAnchorElement>('a[data-copy]').forEach((a) => {

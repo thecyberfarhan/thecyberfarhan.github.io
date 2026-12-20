@@ -102,7 +102,8 @@ export type StopLink = [string, string, ('file' | 'out' | 'in')?, string?];
 export type Lane = 'edu' | 'work' | 'ach';
 // `now` marks what is happening at the moment (labelled "Currently"); `planned` has not started yet (its line is dashed)
 // `fix`: [the part of the title that gets struck out, what replaces it]
-export type JCard = { lane: Lane; kicker: string; title: string; body: string; links?: StopLink[]; now?: boolean; planned?: boolean; fix?: [string, string] };
+// `short`: the one line shown before the card is opened; cards without it always show their full text
+export type JCard = { lane: Lane; kicker: string; title: string; short?: string; body: string; links?: StopLink[]; now?: boolean; planned?: boolean; fix?: [string, string] };
 export type JRow = { when: string; cards: JCard[]; fields?: boolean };
 // the fields tried before security. depth: 3 went deep, 2 worked on it a bit, 1 barely started.
 // It sets the card's size and how heavy its thread is on the line.
@@ -117,17 +118,17 @@ export const JOURNEY_FIELDS: Field[] = [
 export const JOURNEY_START = { when: '2023', title: 'Matric', body: 'Finished school and went straight into intermediate.' };
 export const JOURNEY: JRow[] = [
   { when: '2023 – 2025', fields: true, cards: [
-    { lane: 'edu', kicker: 'Intermediate', title: 'ICS, Al-Hayat College', body: 'Computer science, finished with 87%. Outside class I kept trying other skills to see which one would stick.' },
-    { lane: 'work', kicker: 'Alongside ICS', title: 'Five fields, real work', body: 'My own projects and client work. Three I went deep into, one I worked on a bit, one barely got started.' },
+    { lane: 'edu', kicker: 'Intermediate', title: 'ICS, Al-Hayat College', short: 'Computer science, finished with 87%.', body: 'Computer science, finished with 87%. Outside class I kept trying other skills to see which one would stick.' },
+    { lane: 'work', kicker: 'Alongside ICS', title: 'Five fields, real work', short: 'Own projects and client work, before security.', body: 'My own projects and client work. Three I went deep into, one I worked on a bit, one barely got started.' },
   ] },
   { when: '2025', cards: [
     { lane: 'work', kicker: 'The one that stuck', title: "Fine. Let's try hacking.", fix: ['hacking.', 'penetration testing.'], body: 'Five fields in, none of them felt like mine, so I thought: why not hacking? Then I found out the corporate world calls it penetration testing. So I checked that out, and here I am.' },
   ] },
   { when: '2025 – now', cards: [
-    { lane: 'work', kicker: 'Practice', title: 'Labs and public CTFs', body: 'TryHackMe, Hack The Box, PicoCTF, PortSwigger and Hacker101. Every box I finished became a written report, and the repetitive parts became Python and Bash tools.' },
+    { lane: 'work', kicker: 'Practice', title: 'Labs and public CTFs', short: 'TryHackMe, Hack The Box, PicoCTF, PortSwigger, Hacker101.', body: 'TryHackMe, Hack The Box, PicoCTF, PortSwigger and Hacker101. Every box I finished became a written report, and the repetitive parts became Python and Bash tools.' },
   ] },
   { when: '2026', cards: [
-    { lane: 'work', kicker: 'Dec 2026 · 8 weeks · Remote', title: 'Cybersecurity Intern, Falcon Nova Solutions', now: true, body: 'Started on 14 December 2026. I support the security team with assessments, vulnerability testing, monitoring and reporting, and security documentation.' },
+    { lane: 'work', kicker: 'Dec 2026 · 8 weeks · Remote', title: 'Cybersecurity Intern, Falcon Nova Solutions', now: true, short: 'Remote, 8 weeks, started 14 Dec 2026.', body: 'Started on 14 December 2026. I support the security team with assessments, vulnerability testing, monitoring and reporting, and security documentation.' },
     { lane: 'ach', kicker: 'Oct 2026', title: 'CPENT certified', body: 'EC-Council Certified Penetration Testing Professional.',
       links: [['Certificate', '/assets/certs/CPENT_Certificate_Farhan_Hussain.pdf', 'file'], ['Verify', 'https://aspen.eccouncil.org/verify', 'out', 'ECC9251076384']] },
     { lane: 'ach', kicker: 'Nov 2026', title: '1st place, SHINGEKI CTF', body: 'As a team at SHINGEKI CTF 2026 (Faseel Community), 2,950 of 3,550 points.',
@@ -137,7 +138,7 @@ export const JOURNEY: JRow[] = [
   ] },
   { when: 'Next', cards: [
     { lane: 'edu', kicker: '2027', title: "Bachelor's degree", planned: true, body: 'Starting university at The Islamia University of Bahawalpur.' },
-    { lane: 'work', kicker: 'Next', title: 'Open to work', planned: true, body: 'One to two years of hands-on offensive security practice, now with team experience, ready for a junior penetration testing role.' },
+    { lane: 'work', kicker: 'Next', title: 'Open to work', planned: true, short: 'Junior penetration testing roles.', body: 'One to two years of hands-on offensive security practice, now with team experience, ready for a junior penetration testing role.' },
   ] },
 ];
 
