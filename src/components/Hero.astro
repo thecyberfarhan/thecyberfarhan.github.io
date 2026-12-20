@@ -176,7 +176,7 @@ const NOTES = [
       let ok = false;
       try { await navigator.clipboard.writeText(id); ok = true; } catch { ok = false; }
       hint.hidden = false;
-      hint.textContent = ok ? `copied ${id} — paste it in the ID field` : `certificate ID: ${id}`;
+      hint.textContent = ok ? `copied ${id}, paste it in the ID field` : `certificate ID: ${id}`;
       hint.setAttribute('data-show', '');
       clearTimeout(clear);
       clear = window.setTimeout(() => {

@@ -33,7 +33,7 @@ export const METHOD = [
   { n: '02', name: 'Recon', title: 'Map what is exposed', body: 'Domains, open ports, forgotten pages and old services. Most findings start with something nobody remembered was public.' },
   { n: '03', name: 'Exploit', title: 'Prove the weakness, safely', body: 'A login form, an outdated plugin, an API that trusts too much. I prove it is real with the smallest safe step.' },
   { n: '04', name: 'Escalate', title: 'Show how far it goes', body: 'One foothold rarely stays small. I follow it to show the real impact: more privileges, other systems, sensitive data.' },
-  { n: '05', name: 'Report', title: 'Explain it so it gets fixed', body: 'Every finding gets evidence, a risk rating and a clear fix, written so a manager can act on it, not just an engineer.' },
+  { n: '05', name: 'Report', title: 'Explain it so it gets fixed', body: 'Every finding gets evidence, a risk rating and a clear fix, written so a manager can act on it as well as an engineer.' },
   { n: '06', name: 'Retest', title: 'Check the fix holds', body: 'After the fix ships, I test again and close the finding only when the way in is really gone.' },
 ];
 
@@ -42,7 +42,7 @@ export const ABOUT = {
   columns: [
     { title: 'How I work', body: 'Hands-on labs, public writeups and a method I can explain step by step to a technical or non-technical audience.' },
     { title: 'What I build', body: 'Small Python tools that automate recon, and AI workflows on local models and agents that take the repetitive parts out of the rest.' },
-    { title: 'Learning next', body: 'Deeper web and API testing (authentication and access-control flaws), Active Directory labs, and my first client projects.' },
+    { title: 'Learning next', body: 'Deeper web and API testing (authentication and access-control flaws), Active Directory labs, and my first bug bounty reports.' },
   ],
 };
 
@@ -78,7 +78,7 @@ export const STACK =['Kali', 'Linux', 'Windows', 'Python', 'Bash', 'PowerShell',
 export const TOOL_PHASES = [
   { phase: 'Recon and scanning', tools: [['Nmap', 'Port and service scans'], ['Nessus', 'Vulnerability scanning'], ['Nikto', 'Web server scanning'], ['RustScan', 'Fast port discovery'], ['Masscan', 'Large-scale scanning'], ['Subfinder', 'Subdomain discovery'], ['Shodan', 'Internet-wide search'], ['Maltego', 'OSINT link analysis']] },
   { phase: 'Web and API', tools: [['Burp Suite', 'Proxy and scanner'], ['OWASP ZAP', 'Proxy and scanner'], ['FFUF', 'Web fuzzing'], ['Feroxbuster', 'Content discovery'], ['SQLMap', 'SQL injection'], ['Caido', 'Web proxy'], ['XSStrike', 'XSS detection'], ['WPScan', 'WordPress scanning']] },
-  { phase: 'Exploitation and AD', tools: [['Metasploit', 'Exploitation framework'], ['Cobalt Strike', 'Red team C2'], ['Mythic', 'C2 framework'], ['BloodHound', 'AD attack paths'], ['Impacket', 'Windows protocols'], ['NetExec', 'SMB and AD testing'], ['Mimikatz', 'Credential extraction'], ['Evil-WinRM', 'WinRM shell']] },
+  { phase: 'Exploitation and AD', tools: [['Metasploit', 'Exploitation framework'], ['Cobalt Strike', 'C2 basics, in labs'], ['Mythic', 'C2 basics, in labs'], ['BloodHound', 'AD attack paths'], ['Impacket', 'Windows protocols'], ['NetExec', 'SMB and AD testing'], ['Mimikatz', 'Credential extraction'], ['Evil-WinRM', 'WinRM shell']] },
   { phase: 'Passwords and network', tools: [['Hydra', 'Online brute force'], ['John the Ripper', 'Password cracking'], ['Hashcat', 'GPU hash cracking'], ['Wireshark', 'Packet analysis'], ['Tcpdump', 'Packet capture'], ['Aircrack-ng', 'Wi-Fi auditing'], ['Bettercap', 'MITM framework'], ['Ligolo-ng', 'Tunneling and pivoting']] },
 ] as const;
 
@@ -146,7 +146,7 @@ export const CONTACT_FACTS = [
   ['Availability', 'Full-time, immediately'],
   ['Location', 'Remote, or on-site in Pakistan; open to relocation'],
   ['Languages', 'English (advanced), Urdu (fluent)'],
-  ['Interested in', 'Offensive security, and the security field around it'],
+  ['Interested in', 'Web and API security, Active Directory, bug bounty'],
 ];
 
 // difficulty colours: muted, readable on paper, ordered light to serious

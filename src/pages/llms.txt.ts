@@ -9,7 +9,7 @@ export function GET() {
 
 ## Start here
 - [Portfolio](${SITE.url}/): how I work, proof of work, projects, toolkit, journey and contact.
-- [Resume (PDF, one page)](${SITE.url}${SITE.resume}): skills, certification, projects, education.
+- [Resume (PDF, two pages)](${SITE.url}${SITE.resume}): experience, skills, certification, projects, education.
 - [Sample penetration test report (PDF)](${SITE.url}${SITE.report}): fictional company, written in plain language for executives and managers.
 - [Technical appendix to the sample report (PDF)](${SITE.url}${SITE.appendix}): evidence, reproduction steps and fix examples for the IT team.
 - [All writeups](${SITE.url}/writeups/): ${STATS.writeups} structured writeups from TryHackMe and Hack The Box, searchable and filterable.
