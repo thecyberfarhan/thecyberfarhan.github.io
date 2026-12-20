@@ -68,8 +68,8 @@ function parseWriteup(md, platform) {
   const titleMatch = /^#\s+([^\n]+)/.exec(md.slice(0, 120));
   let title = titleMatch
     ? titleMatch[1]
-      .replace(/^(THM|HTB)\s*[—-]\s*/i, '')
-      .replace(/\s*[—-]\s*(TryHackMe|Hack\s*The\s*Box)\s*(Writeup)?\s*$/i, '')
+      .replace(/^(THM|HTB)\s*[—:-]\s*/i, '')
+      .replace(/\s*[—:-]\s*(TryHackMe|Hack\s*The\s*Box)\s*(Writeup)?\s*$/i, '')
       .trim()
     : null;
 
@@ -79,7 +79,7 @@ function parseWriteup(md, platform) {
     const lines = bannerMatch[1].split('\n').map((l) => l.trim()).filter(Boolean);
     bannerTail = lines[lines.length - 1] || null;
   }
-  if (!title && bannerTail) title = bannerTail.replace(/^(TryHackMe|HackTheBox|Hack The Box)\s*[—-]\s*/i, '').trim();
+  if (!title && bannerTail) title = bannerTail.replace(/^(TryHackMe|HackTheBox|Hack The Box)\s*[—:-]\s*/i, '').trim();
 
   let difficulty = null;
   const diffMatch = /\*\*Difficulty:\*\*\s*([^|\n]+)/i.exec(head);
@@ -240,7 +240,7 @@ function toolList(section) {
   }
   return section.split('\n').filter((l) => /^[-*]\s+/.test(l)).map((l) => {
     const rest = l.replace(/^[-*]\s+/, '').replace(/^(\p{Emoji_Presentation}|\p{Extended_Pictographic})️?\s*/u, '');
-    return rest.split(/\s+[—-]\s+/)[0].replace(/[*`]/g, '').trim();
+    return rest.split(/\s+[—-]\s+|:\s+/)[0].replace(/[*`]/g, '').trim();
   }).filter(Boolean);
 }
 
