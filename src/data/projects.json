@@ -986,11 +986,11 @@
    "requires": "Python 3.10+",
    "license": "MIT",
    "upstream": "sherlock-project/sherlock",
-   "upstreamStars": 123643,
+   "upstreamStars": 123651,
    "scope": "Authorized testing only",
    "skillArea": "OSINT",
    "stars": 0,
-   "pushedAt": "2026-11-15",
+   "pushedAt": "2026-12-20",
    "href": "https://github.com/thecyberfarhan/sherlock",
    "stats": {
     "fixes": 2,
@@ -1009,7 +1009,7 @@
      "id": "what-this-shows",
      "label": "What this shows",
      "known": true,
-     "html": "<ul><li>OSINT: judging whether a tool's detection logic is actually trustworthy, not just whether it runs. <code>--verify</code> below is a method for catching a detector's own false positives, demonstrated against a real site.</li><li>Finding and fixing real data-loss bugs (the <code>{?}</code> wildcard and the <code>--csv</code>/<code>--xlsx</code> cases below), both reproduced before being fixed.</li><li>Contributing upstream: the export fixes are filed as <a href=\"https://github.com/sherlock-project/sherlock/pull/3172\" target=\"_blank\" rel=\"noopener noreferrer\">sherlock-project/sherlock#3172</a>, open at the time of writing.</li></ul>"
+     "html": "<ul><li>OSINT: judging whether a tool's detection logic is actually trustworthy, not just whether it runs. <code>--verify</code> below is a method for catching a detector's own false positives, demonstrated against a real site.</li><li>Finding and fixing real data-loss bugs (the <code>{?}</code> wildcard and the <code>--csv</code>/<code>--xlsx</code> cases below), both reproduced before being fixed.</li><li>Contributing upstream: the export fixes were accepted into Sherlock itself, shipped in <a href=\"https://github.com/sherlock-project/sherlock/pull/3331\" target=\"_blank\" rel=\"noopener noreferrer\">sherlock-project/sherlock#3331</a> (Dec 2026) from my <a href=\"https://github.com/sherlock-project/sherlock/pull/3172\" target=\"_blank\" rel=\"noopener noreferrer\">#3172</a>.</li></ul>"
     },
     {
      "id": "requirements",
@@ -1051,7 +1051,7 @@
      "id": "comparison",
      "label": "Comparison",
      "known": true,
-     "html": "<div class=\"table-wrap\"><table><thead><tr><th></th><th>Upstream <code>sherlock-project/sherlock</code></th><th>This fork</th></tr></thead><tbody><tr><td>Confidence on a hit</td><td>None — every claimed result is reported the same way, soft-404s included</td><td><code>--verify</code> flags low-confidence results</td></tr><tr><td>A transient error (timeout, rate limit)</td><td>Reported <code>Unknown</code> and left there</td><td><code>--retry N</code> re-checks only the <code>Unknown</code> sites</td></tr><tr><td>A run where every request fails</td><td>Prints &quot;0 results&quot;, exit <code>0</code> — identical to a clean empty search</td><td>Explicit warning, exit <code>2</code></td></tr><tr><td><code>--output</code> + a <code>{?}</code> wildcard</td><td>Silently overwrites itself; only the last variant survives</td><td>Rejected up front with a clear error*</td></tr><tr><td><code>--csv</code>/<code>--xlsx</code> + <code>--output</code>/<code>--folderoutput</code></td><td>Ignored — always writes to the current directory</td><td>Honoured, same as every other export format*</td></tr><tr><td>Structured export</td><td>None</td><td><code>--export-json</code></td></tr><tr><td>Report format</td><td><code>.txt</code>, <code>.csv</code>, <code>.xlsx</code></td><td>Adds <code>--markdown</code></td></tr></tbody></table></div>\n<p>\\* Also submitted upstream as <a href=\"https://github.com/sherlock-project/sherlock/pull/3172\" target=\"_blank\" rel=\"noopener noreferrer\">sherlock-project/sherlock#3172</a>; if that's merged, those two rows stop being a difference.</p>"
+     "html": "<div class=\"table-wrap\"><table><thead><tr><th></th><th>Upstream <code>sherlock-project/sherlock</code></th><th>This fork</th></tr></thead><tbody><tr><td>Confidence on a hit</td><td>None — every claimed result is reported the same way, soft-404s included</td><td><code>--verify</code> flags low-confidence results</td></tr><tr><td>A transient error (timeout, rate limit)</td><td>Reported <code>Unknown</code> and left there</td><td><code>--retry N</code> re-checks only the <code>Unknown</code> sites</td></tr><tr><td>A run where every request fails</td><td>Prints &quot;0 results&quot;, exit <code>0</code> — identical to a clean empty search</td><td>Explicit warning, exit <code>2</code></td></tr><tr><td><code>--output</code> + a <code>{?}</code> wildcard</td><td>Silently overwrites itself; only the last variant survives</td><td>Rejected up front with a clear error*</td></tr><tr><td><code>--csv</code>/<code>--xlsx</code> + <code>--output</code>/<code>--folderoutput</code></td><td>Ignored — always writes to the current directory</td><td>Honoured, same as every other export format*</td></tr><tr><td>Structured export</td><td>None</td><td><code>--export-json</code></td></tr><tr><td>Report format</td><td><code>.txt</code>, <code>.csv</code>, <code>.xlsx</code></td><td>Adds <code>--markdown</code></td></tr></tbody></table></div>\n<p>\\* Accepted upstream: these two fixes shipped in Sherlock itself with <a href=\"https://github.com/sherlock-project/sherlock/pull/3331\" target=\"_blank\" rel=\"noopener noreferrer\">sherlock-project/sherlock#3331</a> (Dec 2026, from my <a href=\"https://github.com/sherlock-project/sherlock/pull/3172\" target=\"_blank\" rel=\"noopener noreferrer\">#3172</a>), so current upstream behaves the same on these two rows. The upstream column shows how it behaved before.</p>"
     },
     {
      "id": "what-changed",
