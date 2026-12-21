@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-20",
+ "generated": "2026-12-21",
  "projects": [
   {
    "slug": "apicheck",
@@ -986,7 +986,7 @@
    "requires": "Python 3.10+",
    "license": "MIT",
    "upstream": "sherlock-project/sherlock",
-   "upstreamStars": 123656,
+   "upstreamStars": 123666,
    "scope": "Authorized testing only",
    "skillArea": "OSINT",
    "stars": 0,
