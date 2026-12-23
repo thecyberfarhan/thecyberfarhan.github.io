@@ -15,7 +15,7 @@ const repo = (p: (typeof PROJECTS)[number]) => (p.href ? p.href.replace('https:/
   <div class="wrap">
     <div class="sec-head" data-reveal>
       <div><p class="label accent">Projects</p><h2 id="projects-title">What I built, and what I fixed.</h2></div>
-      <p>Small, tested tools and written reports, each with its own write-up. <a class="link-arrow" href="/projects/">Browse all projects</a>, or see the source on <a class="link-arrow" href={SITE.github} target="_blank" rel="noopener">GitHub</a>. My fixes are also part of <a class="link-arrow" href="https://github.com/sherlock-project/sherlock/pull/3331" target="_blank" rel="noopener">Sherlock</a> and ProjectDiscovery's <a class="link-arrow" href="https://github.com/projectdiscovery/nuclei-templates/pull/18614" target="_blank" rel="noopener">nuclei-templates</a>.</p>
+      <p>Small, tested tools and written reports, each with its own write-up. <a class="link-arrow" href="/projects/">Browse all projects</a>, or see the source on <a class="link-arrow" href={SITE.github} target="_blank" rel="noopener">GitHub</a>. My fixes are also part of <a class="link-arrow" href="https://github.com/sherlock-project/sherlock/pull/3331" target="_blank" rel="noopener">Sherlock</a> and ProjectDiscovery's <a class="link-arrow" href="https://github.com/projectdiscovery/nuclei-templates/pull/18614" target="_blank" rel="noopener">nuclei-templates</a>, with another under review in <a class="link-arrow" href="https://github.com/EnableSecurity/wafw00f/pull/277" target="_blank" rel="noopener">wafw00f</a>.</p>
     </div>
     <ul class="grid" data-reveal="stagger">
       {SHOWN.map((p, i) => {
