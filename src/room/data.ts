@@ -1,0 +1,21 @@
+// Collects what the room needs from the site's own data. Nothing here is written twice: change src/data and the
+// room, its books, cards and desktop apps change with it.
+import { SITE, STATS, METHOD, ABOUT, CERTS, PROJECTS, KIND_LABEL, TOOL_PHASES, TECHNIQUES, STACK, CONTACT_FACTS, JOURNEY, writeups, toneOf, fmtDate } from '../data/site';
+import { RIG, DRIVERS, HEAVY } from '../data/ai';
+import type { RoomData } from './types';
+
+const flat = (s: string) => s.replace(/\s+/g, ' ').trim();
+export function roomData(): RoomData {
+  // the short list: the featured project first, then other original tools, newest update first
+  const top = PROJECTS.filter((p) => p.slug && (p.featured || p.kind === 'Original')).slice(0, 4).map((p) => p.slug!);
+  return {
+    name: SITE.name, role: SITE.role, focus: SITE.focus, email: SITE.email, resume: SITE.resume, report: SITE.report, appendix: SITE.appendix, linkedin: SITE.linkedin, github: SITE.github, tryhackme: SITE.tryhackme, writeupsRepo: SITE.writeupsRepo,
+    statement: ABOUT.statement, thmRank: STATS.thmRank, rooms: STATS.rooms, top,
+    method: METHOD, certs: CERTS,
+    projects: PROJECTS.map((p) => ({ slug: p.slug, name: p.name, tagline: flat(p.tagline), kind: p.kind, group: KIND_LABEL[p.kind] ?? p.kind, language: p.language ?? '', status: p.status, href: p.href, area: p.skillArea })),
+    writeups: writeups.map((w) => ({ slug: w.slug, title: w.title, platform: w.platform, level: w.difficulty ?? 'Lab', date: fmtDate(w.date), summary: flat(w.summary ?? ''), tone: toneOf(w.difficulty) })),
+    skills: TOOL_PHASES.map((p) => ({ phase: p.phase, tools: p.tools.map((t) => t[0]) })), techniques: [...TECHNIQUES], stack: [...STACK], facts: CONTACT_FACTS as [string, string][],
+    ai: { rig: RIG.map((r) => [r.name, r.tools.join(', ')] as [string, string]), drivers: [...DRIVERS.map((m) => ({ name: m.name, outcome: m.outcome })), { name: HEAVY.name, outcome: 'Heavy tier' }] },
+    timeline: JOURNEY.flatMap((r) => r.cards.map((c) => ({ when: r.when, kicker: c.kicker, title: c.fix ? c.title.replace(c.fix[0], c.fix[1]) : c.title, body: c.body, now: c.now, planned: c.planned, lane: c.lane }))),
+  };
+}

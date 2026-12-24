@@ -73,3 +73,22 @@ Checks every `portfolio-project` repo's README against the standard: an H1 and t
 "At a glance" table with a `Kind`, and every section that kind requires. Read-only.
 
 Run: `npm run lint:readmes` (every repo), or `npm run lint:readmes -- corsy` (one repo).
+
+# The room (`/room/`)
+
+A 3D room with a working old computer, built from the site's own data. Page: `src/pages/room/index.astro`. Code: `src/room/`.
+
+| To change | Edit | Then run |
+|---|---|---|
+| Projects, writeups, certificates, contact, method | nothing here, the room reads `src/data/` | nothing |
+| Words on posters, notes and cards | `src/room/art.ts` | nothing |
+| What an object says or does | the `things` list in `src/room/main.ts` | nothing |
+| FarhanOS windows | `src/room/os/registry.ts` and `src/room/os/apps/` | nothing |
+| Shape or place of an object | `src/room/scene.ts`, `src/room/layout.ts` | `npm run room:bake`, then `npm run room:stills` |
+| The desktop wallpaper | `scripts/room/dunes.c` | `npm run room:wallpaper` |
+
+How the light works: the browser does not light the room. `scripts/room/bake.c` is a small path tracer that works out how much light every surface gets from each source (sun, sky, desk lamp, shelf strips, monitor, hall door) and saves one small picture per source. The page adds up the ones that are switched on, which is why the lamp and the time of day can change instantly, even on a phone. A bake needs a C compiler with OpenMP and takes 10 to 15 minutes; `npm run room:bake -- 8 1024` gives a rough one in under a minute. If surfaces are added or removed without a new bake, the page falls back to the plain desktop.
+
+Handy links: `/room/?open=resume` (or `projects`, `writeups`, `contact`, `terminal`, `writeups/<slug>`) opens a window straight away, and `/room/?sky=night` picks the time of day.
+
+Everything in the room was made for this site: no copied models, textures, icons or sounds. Third party: three.js (MIT); fonts Inter, Instrument Serif, JetBrains Mono and Caveat (SIL OFL 1.1). The idea of a portfolio inside an old computer in a 3D room comes from [Kayzee XP](https://github.com/lefotugrapher/kayzee-xp) by Kshitiz Mittal; none of its code or art is used.

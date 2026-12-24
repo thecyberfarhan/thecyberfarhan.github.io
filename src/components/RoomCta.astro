@@ -1,0 +1,34 @@
+---
+// The way into /room/. One picture and one link: nothing from the room itself is loaded on this page.
+import { STATS } from '../data/site';
+---
+<section class="room-cta wrap" id="room" aria-labelledby="room-title">
+  <a class="door" href="/room/" data-reveal>
+    <img src="/room/still-1200.webp" srcset="/room/still-700.webp 700w, /room/still-1200.webp 1200w" sizes="(max-width: 860px) 100vw, 1130px" width="1200" height="560" loading="lazy" decoding="async" alt="A 3D room at dusk: an old computer on a wooden desk under a lamp, a cork board above it and a shelf of books" />
+    <div class="copy">
+      <h2 id="room-title">Or skip the page and <em>walk in.</em></h2>
+      <p>My desk in 3D. The old computer works, and there are {STATS.writeups} books on the shelf, one per writeup.</p>
+      <span class="btn">Open the door →</span>
+    </div>
+  </a>
+</section>
+
+<style>
+  .room-cta { padding-bottom: clamp(84px, 11vw, 140px); }
+  .door { position: relative; display: block; overflow: hidden; border-radius: 22px; background: #120d0c; color: #f2ead8; text-decoration: none; isolation: isolate; }
+  .door img { width: 100%; height: auto; min-height: 380px; object-fit: cover; transition: transform 1.1s var(--ease-out); }
+  .door:hover img { transform: scale(1.025); }
+  .copy { position: absolute; inset: auto 0 0; padding: 90px clamp(20px, 4vw, 44px) clamp(22px, 3.4vw, 38px); background: linear-gradient(transparent, rgba(12, 8, 7, 0.9) 62%); }
+  h2 { font-size: clamp(2rem, 4vw, 3rem); margin-bottom: 8px; }
+  h2 em { color: var(--hi); }
+  p { max-width: 52ch; margin-bottom: 18px; color: #d6cbb6; }
+  .btn { background: #f2ead8; color: #191c21; border-color: #f2ead8; }
+  .door:hover .btn { background: var(--hi); border-color: var(--hi); }
+  @media (max-width: 860px) { .door img { min-height: 440px; } }
+  @media (prefers-reduced-motion: reduce) { .door img { transition: none; } .door:hover img { transform: none; } }
+</style>
+
+<script>
+  import { initReveals } from '../scripts/motion';
+  initReveals(document.querySelector('.room-cta')!);
+</script>

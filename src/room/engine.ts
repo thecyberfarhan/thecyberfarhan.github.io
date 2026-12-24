@@ -1,0 +1,236 @@
+// Puts the room on screen: builds the meshes, loads the baked light, moves the camera, finds what the pointer is on.
+import * as THREE from 'three';
+import { buildRoom } from './scene';
+import { MAT, type P3 } from './geo';
+import { ROOM, WIN, DESK, MON, SHELF as S, SUN_DIR } from './layout';
+import { detailTexture, roomMaterial, skyMaterial, skyUniforms, crtMaterial, lights } from './materials';
+import { loadFonts, paintArt, paintTown } from './art';
+import bake from './bake.json';
+import type { RoomData } from './types';
+
+export interface Pose { p: P3; l: P3; fov: number }
+export type Sky = 'dusk' | 'night' | 'day';
+export interface Pick { id: string; book: number }
+type Look = { sun: string; sunK: number; sky: string; skyK: number; low: string; mid: string; high: string; far: string; near: string; lit: number; stars: number; expo: number; door: number };
+const SKIES: Record<Sky, Look> = {
+  dusk: { sun: '#ff8a4c', sunK: 2.1, sky: '#b3a6d6', skyK: 3.4, low: '#ff9a5e', mid: '#c77b94', high: '#4b5a92', far: '#4a3a55', near: '#17141f', lit: 0.55, stars: 0.1, expo: 1.25, door: 8.5 },
+  night: { sun: '#8fa8e8', sunK: 0.22, sky: '#5c78c8', skyK: 1.0, low: '#2b3a66', mid: '#18234a', high: '#080d22', far: '#0c1229', near: '#04060d', lit: 1, stars: 1, expo: 1.3, door: 3.4 },
+  day: { sun: '#fff0d6', sunK: 3.4, sky: '#d6e4f8', skyK: 9, low: '#e9f1f4', mid: '#a9cdea', high: '#5c98d4', far: '#a8a79a', near: '#5e5a50', lit: 0, stars: 0, expo: 1.15, door: 8 },
+};
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
+
+export interface EngineOpts { calm: boolean; phone: boolean; force?: boolean; onProgress(p: number): void; screen: HTMLCanvasElement; clock: HTMLCanvasElement }
+
+export async function createEngine(canvas: HTMLCanvasElement, D: RoomData, o: EngineOpts) {
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', alpha: false });
+  renderer.outputColorSpace = THREE.LinearSRGBColorSpace; renderer.toneMapping = THREE.NoToneMapping; renderer.autoClear = true;
+  const gl = renderer.getContext() as WebGL2RenderingContext;
+  if (!gl.getExtension('EXT_color_buffer_float') && !gl.getExtension('EXT_color_buffer_half_float')) throw new Error('no float render targets');
+  // drawn by the processor instead of a graphics card: keep the picture, drop the constant movement
+  const card = gl.getExtension('WEBGL_debug_renderer_info'); if (card && !o.force && /swiftshader|llvmpipe|software|basic render/i.test(String(gl.getParameter(card.UNMASKED_RENDERER_WEBGL)))) o.calm = true;
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(42, 1, 0.03, 40);
+
+  // ---- load the light and the lightmap layout
+  let got = 0; const step = <T,>(p: Promise<T>, w: number) => p.then((v) => { got += w; o.onProgress(got); return v; });
+  const lightTex = async (name: string) => {
+    const r = await fetch(`/room/light-${name}.webp`); if (!r.ok) throw new Error(`light-${name}: ${r.status}`);
+    const bmp = await createImageBitmap(await r.blob(), { imageOrientation: 'none', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+    const t = new THREE.Texture(bmp as unknown as HTMLImageElement); t.flipY = false; t.generateMipmaps = false; t.minFilter = t.magFilter = THREE.LinearFilter; t.colorSpace = THREE.NoColorSpace; t.unpackAlignment = 1;
+    if (name !== 'lamp') { t.format = THREE.RedFormat; }
+    t.needsUpdate = true; return t;
+  };
+  const [sun, sky, strip, crt, door, lamp, charts] = await Promise.all([
+    ...['sun', 'sky', 'strip', 'crt', 'door', 'lamp'].map((n) => step(lightTex(n), 0.11)),
+    step(fetch('/room/charts.bin').then((r) => r.arrayBuffer()), 0.05), step(loadFonts(), 0.05),
+  ]) as unknown as [THREE.Texture, THREE.Texture, THREE.Texture, THREE.Texture, THREE.Texture, THREE.Texture, ArrayBuffer];
+  const rects = new Uint16Array(charts);
+  const pause = () => new Promise((r) => setTimeout(r));
+
+  // ---- build the room
+  const b = buildRoom(); if (rects.length !== b.charts.length * 4) throw new Error('charts.bin does not match scene.ts: run npm run room:bake');
+  await pause(); o.onProgress(0.85);
+  const artTex = new THREE.CanvasTexture(paintArt(D, o.phone ? 1024 : 2048)); artTex.colorSpace = THREE.SRGBColorSpace; artTex.anisotropy = 8;
+  await pause();
+  const cube = new THREE.WebGLCubeRenderTarget(128, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+  const cubeCam = new THREE.CubeCamera(0.05, 30, cube); cubeCam.position.set(0.05, 1.28, -0.1); scene.add(cubeCam);
+  const mats: THREE.ShaderMaterial[] = [], detail = detailTexture(), maps = { sun, sky, strip, crt, door, lamp };
+  const make = () => roomMaterial(maps, detail, artTex, cube.texture), base = make();
+  const share = (m: THREE.ShaderMaterial) => { for (const k of Object.keys(base.uniforms)) if (!['uHover', 'uPick', 'uArt'].includes(k)) m.uniforms[k] = base.uniforms[k]; mats.push(m); return m; };
+  const meshes = new Map<string, THREE.Mesh>(), pivots = new Map<string, THREE.Vector3>(), rest = new Map<string, THREE.Vector3>(); const size = bake.size;
+  const lmUv = (ci: number, u: number, v: number): [number, number] => { const [x, y, w, h] = rects.subarray(ci * 4, ci * 4 + 4); return [(x + 0.5 + u * (w - 1)) / size, (y + 0.5 + v * (h - 1)) / size]; };
+  const FIXED = new Set(['shell', 'desk', 'window', 'charpai', 'cables', 'shelf', 'curtain']);
+  for (const p of b.parts) {
+    if (p.hidden || p.ghost) continue;
+    const g = new THREE.BufferGeometry(), n = p.pos.length / 3, lm = new Float32Array(n * 2);
+    for (let i = 0; i < n; i++) { const q = lmUv(p.chart[i], p.lm[i * 2], p.lm[i * 2 + 1]); lm[i * 2] = q[0]; lm[i * 2 + 1] = q[1]; }
+    g.setAttribute('position', new THREE.Float32BufferAttribute(p.pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(p.nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(p.uv, 2));
+    g.setAttribute('lm', new THREE.BufferAttribute(lm, 2)); g.setAttribute('tint', new THREE.Float32BufferAttribute(p.col, 3)); g.setAttribute('mat', new THREE.BufferAttribute(new Uint8Array(p.mat), 4, true)); g.setIndex(p.idx);
+    g.computeBoundingBox(); const c = g.boundingBox!.getCenter(new THREE.Vector3()); c.y = g.boundingBox!.min.y;
+    if (p.id === 'chair' || p.id === 'jacket') c.set(1.2, 0, -0.02); if (p.id === 'poster' || p.id === 'cert' || p.id === 'stitch' || p.id === 'board') c.y = g.boundingBox!.max.y;
+    if (FIXED.has(p.id)) c.set(0, 0, 0);
+    g.translate(-c.x, -c.y, -c.z); g.computeBoundingSphere();
+    const m = share(make()); const mesh = new THREE.Mesh(g, m); mesh.name = p.id; mesh.position.copy(c); pivots.set(p.id, c.clone()); rest.set(p.id, c.clone()); meshes.set(p.id, mesh); scene.add(mesh);
+  }
+  await pause(); o.onProgress(0.92);
+
+  // ---- one book per writeup
+  const books = buildBooks(); const bookMat = share(roomMaterial(maps, detail, books.tex, cube.texture)); bookMat.defines = { BOOKS: '' }; bookMat.uniforms.uPick = { value: -1 };
+  const bookMesh = new THREE.Mesh(books.geo, bookMat); bookMesh.name = 'books'; meshes.set('books', bookMesh); scene.add(bookMesh);
+  function buildBooks() {
+    const W = D.writeups, n = W.length, per = Math.ceil(n / 2), room = S.bx1 - S.bx0, cw = Math.floor(2048 / per), chh = 512;
+    const cv = document.createElement('canvas'); cv.width = 2048; cv.height = 1024; const c = cv.getContext('2d')!;
+    const pos: number[] = [], nor: number[] = [], uv: number[] = [], lm: number[] = [], col: number[] = [], mat: number[] = [], bk: number[] = [], idx: number[] = []; let s = 5; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    const face = (q: number[][], nn: number[], uvs: number[][], lms: number[][], cc: number[], m: number[], id: number) => { const k = pos.length / 3; q.forEach((p, i) => { pos.push(...p); nor.push(...nn); uv.push(...uvs[i]); lm.push(...lms[i]); col.push(...cc); mat.push(...m); bk.push(id); }); idx.push(k, k + 1, k + 2, k, k + 2, k + 3); };
+    const ghost = [0, 1].map((i) => b.charts.findIndex((q) => b.parts[q.part].id === `books-light${i}`));
+    for (const row of [0, 1]) {
+      const list = W.slice(row * per, row * per + per), ws = list.map(() => 0.8 + rnd() * 0.5), used = Math.min(room, list.length * 0.036), sum = ws.reduce((a, x) => a + x, 0); let x = S.bx0 + 0.01;
+      const y0 = S.y[1 - row], zb = ROOM.z0 + 0.02;
+      list.forEach((w, i) => {
+        const id = row * per + i, t = (ws[i] / sum) * (used - 0.02), h = 0.205 + rnd() * 0.055, dp = 0.135 + rnd() * 0.02, x0 = x + 0.0006, x1 = x + t - 0.0006, z = zb + dp; x += t;
+        // spine
+        const px = i * cw, py = row * chh, dark = new THREE.Color(w.tone).lerp(new THREE.Color(['#8a8172', '#3b3f45', '#b9a88a'][Math.floor(rnd() * 3)]), rnd() * 0.42).multiplyScalar(0.7 + rnd() * 0.5); c.fillStyle = `#${dark.getHexString()}`; c.fillRect(px, py, cw, chh);
+        const sh = c.createLinearGradient(px, 0, px + cw, 0); sh.addColorStop(0, 'rgba(0,0,0,.45)'); sh.addColorStop(0.25, 'rgba(255,255,255,.10)'); sh.addColorStop(0.75, 'rgba(0,0,0,0)'); sh.addColorStop(1, 'rgba(0,0,0,.45)');
+        c.fillStyle = 'rgba(240,228,200,.75)'; const st = Math.floor(rnd() * 3); if (st !== 1) { c.fillRect(px, py + 30, cw, 4); c.fillRect(px, py + chh - 60, cw, 4); } if (st === 0) c.fillRect(px, py + 40, cw, 2);
+        c.save(); c.translate(px + cw / 2, py + 52); c.rotate(Math.PI / 2); c.fillStyle = '#f2e9d4'; c.textBaseline = 'middle'; let fs = Math.min(38, cw * 0.56); const font = st === 2 ? '600 $px "Inter Variable", sans-serif' : '400 $px "Instrument Serif", serif'; do { c.font = font.replace('$', String(fs)); fs -= 1; } while (c.measureText(w.title).width > chh - 128 && fs > 11); c.fillText(w.title, 0, 2); c.restore(); c.fillStyle = sh; c.fillRect(px, py, cw, chh);
+        const U0 = px / 2048, U1 = (px + cw) / 2048, V1 = 1 - py / 1024, V0 = 1 - (py + chh) / 1024;
+        const L = (X: number, Y: number) => lmUv(ghost[1 - row], (X - S.bx0) / room, Math.min(1, Math.max(0, (Y - y0) / 0.28))); const art = [MAT.art, 70, 0, 0], pg = [MAT.plain, 20, 0, 0], tone = [dark.r, dark.g, dark.b], y1 = y0 + h;
+        face([[x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z]], [0, 0, 1], [[U0, V0], [U1, V0], [U1, V1], [U0, V1]], [L(x0, y0), L(x1, y0), L(x1, y1), L(x0, y1)], tone, art, id);
+        const top = L((x0 + x1) / 2, y1 + 0.01); face([[x0, y1, z], [x1, y1, z], [x1, y1, zb], [x0, y1, zb]], [0, 1, 0], [[0, 0], [1, 0], [1, 1], [0, 1]], [top, top, top, top], [0.55, 0.5, 0.4], pg, id);
+        for (const [X, sx] of [[x0, -1], [x1, 1]]) { const e = L(X, y0 + h * 0.9); face([[X, y0, z], [X, y0, zb], [X, y1, zb], [X, y1, z]], [sx, 0, 0], [[0, 0], [1, 0], [1, 1], [0, 1]], [e, e, e, e], tone.map((q) => q * 0.55), pg, id); }
+      });
+    }
+    const g = new THREE.BufferGeometry(); const F = (a: number[], k: number) => new THREE.Float32BufferAttribute(a, k);
+    g.setAttribute('position', F(pos, 3)); g.setAttribute('normal', F(nor, 3)); g.setAttribute('uv', F(uv, 2)); g.setAttribute('lm', F(lm, 2)); g.setAttribute('tint', F(col, 3)); g.setAttribute('mat', new THREE.BufferAttribute(new Uint8Array(mat), 4, true)); g.setAttribute('book', F(bk, 1)); g.setIndex(idx); g.computeBoundingSphere();
+    const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 8; return { geo: g, tex: tx, ids: bk };
+  }
+
+  // ---- live things: monitor glass, clock, town outside, dust, steam, small lamps, kite
+  const frame = (p: P3, yaw: number) => new THREE.Matrix4().makeRotationY(yaw).setPosition(...p);
+  const monM = frame(MON.pos, MON.yaw), [sw, sh] = MON.scr;
+  const glassGeo = new THREE.PlaneGeometry(sw, sh, 24, 18); { const p = glassGeo.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i) / sw, y = p.getY(i) / sh; p.setZ(i, 0.004 - 0.026 * (x * x + y * y)); } glassGeo.computeVertexNormals(); }
+  const scrTex = new THREE.CanvasTexture(o.screen); scrTex.colorSpace = THREE.SRGBColorSpace; scrTex.anisotropy = 4; const crtMat = crtMaterial(scrTex); crtMat.uniforms.uEnv.value = cube.texture; crtMat.uniforms.uCalm.value = o.calm ? 1 : 0;
+  const glass = new THREE.Mesh(glassGeo, crtMat); glass.name = 'computer'; glass.applyMatrix4(monM.clone().multiply(new THREE.Matrix4().makeTranslation(0, MON.cy, MON.cz))); scene.add(glass);
+  const lcdTex = new THREE.CanvasTexture(o.clock); lcdTex.colorSpace = THREE.SRGBColorSpace; const lcd = new THREE.Mesh(new THREE.PlaneGeometry(0.142, 0.0533), new THREE.MeshBasicMaterial({ map: lcdTex, toneMapped: false, color: new THREE.Color(1.5, 1.5, 1.5) })); lcd.name = 'clock'; lcd.applyMatrix4(frame([-0.52, DESK.y, -1.1], 0.22).multiply(new THREE.Matrix4().makeTranslation(0, 0.04, 0.0312))); scene.add(lcd);
+  const town = new THREE.CanvasTexture(paintTown()); town.colorSpace = THREE.NoColorSpace; skyUniforms.uTown.value = town;
+  const outside = new THREE.Mesh(new THREE.PlaneGeometry(9.6, 6), skyMaterial()); outside.rotation.y = Math.PI / 2; outside.position.set(-8, 2.4, -5.9); outside.name = 'window'; scene.add(outside);
+  const kite = new THREE.Group(); { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0.2, 0, 0.17, 0, 0, 0, -0.2, 0, -0.17, 0, 0], 3)); g.setIndex([0, 3, 1, 1, 3, 2]); const km = new THREE.MeshBasicMaterial({ color: 0xc02030, side: THREE.DoubleSide }); kite.add(new THREE.Mesh(g, km)); const l = new THREE.BufferGeometry().setFromPoints(Array.from({ length: 24 }, (_, i) => new THREE.Vector3(i * 0.09, -0.02 * i - 0.0022 * i * i, 0))); kite.add(new THREE.Line(l, new THREE.LineBasicMaterial({ color: 0x888888, transparent: true, opacity: 0.35 }))); kite.rotation.y = Math.PI / 2; kite.scale.setScalar(0.62); scene.add(kite); }
+  const dustU = { uTime: { value: 0 }, uC: { value: new THREE.Color() }, uPx: { value: 1 } };
+  { const pos: number[] = [], sd: number[] = [], d = new THREE.Vector3(...SUN_DIR).normalize(); for (let i = 0; i < (o.phone ? 140 : 320); i++) { const t = 0.15 + Math.random() * 2.3; pos.push(WIN.x + d.x * t, lerp(WIN.y0 + 0.06, WIN.y1 - 0.06, Math.random()) + d.y * t, lerp(WIN.z0 + 0.05, WIN.z1 - 0.05, Math.random()) + d.z * t); sd.push(Math.random() * 100); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('sd', new THREE.Float32BufferAttribute(sd, 1));
+    const pts = new THREE.Points(g, new THREE.ShaderMaterial({ uniforms: dustU, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: `attribute float sd; uniform float uTime, uPx; varying float a; void main(){ vec3 p = position + 0.05 * vec3(sin(uTime * 0.11 + sd), sin(uTime * 0.07 + sd * 1.9), cos(uTime * 0.09 + sd * 0.6)); vec4 m = viewMatrix * vec4(p, 1.0); a = 0.4 + 0.6 * sin(uTime * (0.3 + fract(sd)) + sd * 4.0); gl_PointSize = min(5.0, uPx * (1.0 + 1.6 * fract(sd * 7.3)) * 2.2 / -m.z); gl_Position = projectionMatrix * m; }`, fragmentShader: `uniform vec3 uC; varying float a; void main(){ float d = length(gl_PointCoord - 0.5); gl_FragColor = vec4(uC * max(a, 0.0) * smoothstep(0.5, 0.0, d) * 0.5, 1.0); }` })); pts.frustumCulled = false; scene.add(pts); }
+  const steamU = { uTime: { value: 0 }, uC: { value: new THREE.Color(0.5, 0.45, 0.42) } };
+  const steam = new THREE.Mesh(new THREE.PlaneGeometry(0.075, 0.19), new THREE.ShaderMaterial({ uniforms: steamU, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: `varying vec2 u; void main(){ u = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`, fragmentShader: `uniform float uTime; uniform vec3 uC; varying vec2 u; float h(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); } float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); } void main(){ float w = (n(vec2(u.y * 3.0 - uTime * 0.5, 2.0)) - 0.5) * 0.7 * u.y; float x = (u.x - 0.5 + w * 0.6) * 2.0; float a = n(vec2(x * 2.2, u.y * 4.0 - uTime * 0.7)) * n(vec2(x * 4.0 + 7.0, u.y * 6.0 - uTime * 1.0)); a *= smoothstep(0.75, 0.0, abs(x) / (0.45 + u.y * 0.6)) * smoothstep(0.0, 0.12, u.y) * smoothstep(1.0, 0.35, u.y); gl_FragColor = vec4(uC * a * 0.55, 1.0); }` }));
+  steam.position.set(0.46, DESK.y + 0.17, -0.74); steam.name = ''; scene.add(steam);
+  const leds: { m: THREE.Mesh; c: THREE.Color; f: (t: number) => number }[] = [];
+  const led = (mx: THREE.Matrix4, at: P3, w: number, h: number, c: string, f: (t: number) => number) => { const col = new THREE.Color(c), m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: col.clone() })); m.applyMatrix4(mx.clone().multiply(new THREE.Matrix4().makeTranslation(...at))); scene.add(m); leds.push({ m, c: col, f }); };
+  led(monM, [0.186, MON.cy - 0.193, 0.2142], 0.009, 0.0055, '#7dff9a', () => 2.4);
+  const rigM = frame([1.44, 0.581, -1.06], -0.3), rt = frame([1.72, S.y[2], ROOM.z0 + 0.12], -0.3);
+  led(rigM, [0.074, 0.392, 0.2068], 0.007, 0.007, '#ffb0a0', () => 2.2); led(rigM, [0.056, 0.392, 0.2068], 0.007, 0.007, '#ffcf70', (t) => (Math.sin(t * 23) * Math.sin(t * 7.3) > 0.2 ? 2.4 : 0.15));
+  for (let i = 0; i < 4; i++) led(rt, [-0.075 + i * 0.02, 0.02, 0.0708], 0.006, 0.0035, i ? '#7dff9a' : '#ffb0a0', (t) => (i === 0 ? 2 : Math.sin(t * (9 + i * 5.1) + i * 3) * Math.sin(t * 2.3 + i) > -0.1 ? 2.2 : 0.1));
+  const dial = new THREE.Mesh(new THREE.PlaneGeometry(0.086, 0.0256), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); dial.applyMatrix4(frame([-0.94, DESK.y, -0.87], 0.62).multiply(new THREE.Matrix4().makeTranslation(0, 0.1157, 0.0438))); scene.add(dial);
+
+  // ---- the picture: scene, then glow, then film-style tone and grain
+  const RTo = { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false } as const;
+  const main = new THREE.WebGLRenderTarget(4, 4, { ...RTo, depthBuffer: true, samples: o.phone ? 2 : 4 }), chain = Array.from({ length: o.phone ? 4 : 5 }, () => new THREE.WebGLRenderTarget(4, 4, RTo));
+  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)), qs = new THREE.Scene(), qc = new THREE.Camera(); quad.frustumCulled = false; qs.add(quad); const vs = `varying vec2 u; void main(){ u = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
+  const pass = (fs: string, un: Record<string, unknown>, extra = {}) => new THREE.ShaderMaterial({ vertexShader: vs, fragmentShader: fs, uniforms: Object.fromEntries(Object.entries(un).map(([k, v]) => [k, { value: v }])), depthTest: false, depthWrite: false, ...extra });
+  const down = pass(`uniform sampler2D t; uniform vec2 px; uniform float first; varying vec2 u; vec3 s(vec2 o){ vec3 c = min(texture2D(t, u + o * px).rgb, vec3(24.0)); return first > 0.5 ? c * smoothstep(0.55, 2.2, max(c.r, max(c.g, c.b))) : c; } void main(){ gl_FragColor = vec4(s(vec2(0.0)) * 0.5 + (s(vec2(1.0)) + s(vec2(-1.0)) + s(vec2(1.0, -1.0)) + s(vec2(-1.0, 1.0))) * 0.125, 1.0); }`, { t: null, px: new THREE.Vector2(), first: 0 });
+  const upm = pass(`uniform sampler2D t; uniform vec2 px; varying vec2 u; void main(){ vec3 c = vec3(0.0); c += (texture2D(t, u + px * vec2(-2, 0)).rgb + texture2D(t, u + px * vec2(2, 0)).rgb + texture2D(t, u + px * vec2(0, 2)).rgb + texture2D(t, u + px * vec2(0, -2)).rgb); c += 2.0 * (texture2D(t, u + px * vec2(-1, 1)).rgb + texture2D(t, u + px * vec2(1, 1)).rgb + texture2D(t, u + px * vec2(1, -1)).rgb + texture2D(t, u + px * vec2(-1, -1)).rgb); gl_FragColor = vec4(c / 12.0, 1.0); }`, { t: null, px: new THREE.Vector2() }, { blending: THREE.AdditiveBlending, transparent: true });
+  const fin = pass(`#include <common>
+    #include <tonemapping_pars_fragment>
+    uniform sampler2D t, g; uniform float expo, time, glow, asp; varying vec2 u; float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+    void main(){ vec3 c = texture2D(t, u).rgb + texture2D(g, u).rgb * glow; vec2 q = (u - 0.5) * vec2(min(asp, 1.6) * 0.75, 1.0); c *= expo * (1.0 - 0.62 * smoothstep(0.12, 0.95, dot(q, q) * 1.7)); c = ACESFilmicToneMapping(c); float l = dot(c, vec3(0.3, 0.59, 0.11)); c = mix(vec3(l), c, 1.06); c = mix(c * 12.92, 1.055 * pow(max(c, 0.0), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); c += (h(gl_FragCoord.xy + fract(time) * 71.0) - 0.5) * 0.022; gl_FragColor = vec4(c, 1.0); }`, { t: main.texture, g: null, expo: 1, time: 0, glow: 0.085, asp: 1, toneMappingExposure: 1 });
+  const blit = (m: THREE.ShaderMaterial, to: THREE.WebGLRenderTarget | null, clear = true) => { quad.material = m; renderer.autoClear = clear; renderer.setRenderTarget(to); renderer.render(qs, qc); renderer.autoClear = true; };
+  let W = 1, H = 1, dpr = 1, quality = 1;
+  function resize() {
+    W = canvas.clientWidth || innerWidth; H = canvas.clientHeight || innerHeight; const cap = o.phone ? 1.5e6 : 3.2e6; dpr = Math.min(devicePixelRatio || 1, 2, Math.sqrt(cap / (W * H))) * quality;
+    renderer.setPixelRatio(dpr); renderer.setSize(W, H, false); const w = Math.max(2, Math.floor(W * dpr)), h = Math.max(2, Math.floor(H * dpr)); main.setSize(w, h); chain.forEach((c, i) => c.setSize(Math.max(2, w >> (i + 1)), Math.max(2, h >> (i + 1)))); dustU.uPx.value = dpr; fin.uniforms.asp.value = W / H; camera.aspect = W / H; dirty = 2;
+  }
+
+  // ---- light switches. Each light glides to its new level; reflections are refreshed when it settles
+  const level = { sky: 'dusk' as Sky, lamp: 1, strip: 1, crt: 1, expo: 1, flicker: 1 }, now = { lamp: 0, strip: 1, crt: 1, t: 1 }; let envAge = 0;
+  const cur: Look = { ...SKIES.dusk }; const cA = new THREE.Color(), cB = new THREE.Color();
+  const U = skyUniforms, skyCols = [['low', U.uLow], ['mid', U.uMid], ['high', U.uHigh], ['far', U.uFar], ['near', U.uNear]] as const; for (const [k, u] of skyCols) u.value.set(cur[k]);
+  const sunC = new THREE.Color(cur.sun), skyC = new THREE.Color(cur.sky);
+  function relight(dt: number) {
+    const T = SKIES[level.sky], k = o.calm ? 1 : 1 - Math.exp(-dt * 2.6), k2 = o.calm ? 1 : 1 - Math.exp(-dt * 11); let moved = 0;
+    const go = (a: number, b: number, q: number) => { const v = Math.abs(a - b) < 0.0015 ? b : lerp(a, b, q); moved += Math.abs(v - a); return v; };
+    for (const [key, u] of skyCols) { cA.set(T[key]); u.value.lerp(cA, k); } sunC.lerp(cA.set(T.sun), k); skyC.lerp(cB.set(T.sky), k);
+    cur.sunK = go(cur.sunK, T.sunK, k); cur.skyK = go(cur.skyK, T.skyK, k); cur.lit = go(cur.lit, T.lit, k); cur.stars = go(cur.stars, T.stars, k); cur.door = go(cur.door, T.door, k); cur.expo = go(cur.expo, T.expo, k);
+    now.lamp = go(now.lamp, level.lamp, k2); now.strip = go(now.strip, level.strip, k2); now.crt = go(now.crt, level.crt, k2);
+    lights.sun.copy(sunC).multiplyScalar(cur.sunK); lights.sky.copy(skyC).multiplyScalar(cur.skyK); lights.lamp.setRGB(1, 0.62, 0.31).multiplyScalar(now.lamp * 0.24); lights.strip.setRGB(1, 0.66, 0.36).multiplyScalar(now.strip * 62); lights.door.setRGB(1, 0.74, 0.5).multiplyScalar(cur.door); lights.crt.setRGB(0.62, 0.78, 1).multiplyScalar(now.crt * 3);
+    U.uLit.value = cur.lit; U.uStars.value = cur.stars; dustU.uC.value.copy(lights.sun).multiplyScalar(0.5); fin.uniforms.expo.value = cur.expo * level.expo; crtMat.uniforms.uOn.value = now.crt;
+    if (moved > 1e-4) { dirty = 2; envAge = 0; } else if (envAge === 0) envAge = 1;
+  }
+  function reflections() {
+    base.uniforms.uEnvOn.value = 0; const keep = base.uniforms.uEnv.value; base.uniforms.uEnv.value = null; crtMat.uniforms.uEnv.value = null; steam.visible = false;
+    cubeCam.update(renderer, scene); base.uniforms.uEnv.value = keep; crtMat.uniforms.uEnv.value = keep; base.uniforms.uEnvOn.value = 1; steam.visible = true;
+  }
+
+  // ---- camera
+  const portrait = () => W / H < 0.85;
+  const home = (): Pose => portrait() ? { p: [0.12, 1.44, 2.5], l: [-0.08, 1.12, -0.95], fov: 60 } : { p: [0.52, 1.42, 2.12], l: [-0.07 + Math.max(0, 1.5 - W / H) * 0.05, 1.115, -0.9], fov: W / H < 1.35 ? 50 : 43 };
+  const pose = { p: new THREE.Vector3(), l: new THREE.Vector3(), fov: 43 }; const set = (q: Pose) => { pose.p.set(...q.p); pose.l.set(...q.l); pose.fov = q.fov; };
+  let tween: { a: Pose; b: Pose; t: number; d: number; done: () => void } | null = null; const snap = (): Pose => ({ p: pose.p.toArray() as P3, l: pose.l.toArray() as P3, fov: pose.fov });
+  const fly = (b2: Pose, d = 1.4) => new Promise<void>((done) => { tween?.done(); if (o.calm) { set(b2); dirty = 2; done(); return; } tween = { a: snap(), b: b2, t: 0, d, done }; });
+  // straight in front of the glass, as close as the window's shape allows
+  const parked = (): Pose => { const c = new THREE.Vector3(0, MON.cy, MON.cz).applyMatrix4(monM), n = new THREE.Vector3(0, 0, 1).transformDirection(monM), fov = 34, fill = portrait() ? 1 : 0.86, k = Math.tan((fov * Math.PI) / 360), dist = Math.max(sh / 2 / (k * fill), sw / 2 / (k * (W / H) * (portrait() ? 1 : 0.94))); const e = c.clone().addScaledVector(n, dist + 0.004); return { p: e.toArray() as P3, l: c.toArray() as P3, fov }; };
+  // where the glass will be on the page once the camera is parked in front of it
+  const screenRect = () => { const P = parked(), camera = new THREE.PerspectiveCamera(P.fov, W / H, 0.03, 40); camera.position.set(...P.p); camera.lookAt(...P.l); camera.updateMatrixWorld(); const q = [[-sw / 2, sh / 2], [sw / 2, -sh / 2]].map(([x, y]) => new THREE.Vector3(x, MON.cy + y, MON.cz - 0.004).applyMatrix4(monM).project(camera)); return { x: ((q[0].x + 1) / 2) * W, y: ((1 - q[0].y) / 2) * H, w: ((q[1].x - q[0].x) / 2) * W, h: ((q[0].y - q[1].y) / 2) * H }; };
+  const drift = { x: 0, y: 0, tx: 0, ty: 0, pan: 0, tpan: 0 }; let still = false;
+  function moveCamera(dt: number, t: number, real: number) {
+    if (tween) { tween.t = Math.min(1, tween.t + real / tween.d); const k = ease(tween.t), { a, b: c } = tween; pose.p.set(lerp(a.p[0], c.p[0], k), lerp(a.p[1], c.p[1], k), lerp(a.p[2], c.p[2], k)); pose.l.set(lerp(a.l[0], c.l[0], k), lerp(a.l[1], c.l[1], k), lerp(a.l[2], c.l[2], k)); pose.fov = lerp(a.fov, c.fov, k); dirty = 2; if (tween.t >= 1) { const d = tween.done; tween = null; d(); } }
+    const f = 1 - Math.exp(-dt * 3.2); drift.x += (drift.tx - drift.x) * f; drift.y += (drift.ty - drift.y) * f; drift.pan += (drift.tpan - drift.pan) * (1 - Math.exp(-dt * 8));
+    if (Math.abs(drift.tpan - drift.pan) > 5e-4) dirty = 2;
+    const amp = still || o.calm ? 0 : 1, far = Math.min(1, pose.p.distanceTo(pose.l) / 3); camera.position.copy(pose.p); camera.position.x += amp * far * (drift.x * 0.16 + Math.sin(t * 0.23) * 0.012); camera.position.y += amp * far * (-drift.y * 0.07 + Math.sin(t * 0.31) * 0.008);
+    const L = pose.l.clone(); L.x += drift.pan * far; camera.lookAt(L); if (camera.fov !== pose.fov) { camera.fov = pose.fov; } camera.updateProjectionMatrix();
+  }
+
+  // ---- what is under the pointer
+  const ray = new THREE.Raycaster(), hit: THREE.Object3D[] = [...meshes.values(), glass, lcd]; const v2 = new THREE.Vector2();
+  function pick(x: number, y: number): Pick | null {
+    v2.set((x / W) * 2 - 1, 1 - (y / H) * 2); ray.setFromCamera(v2, camera); const h = ray.intersectObjects(hit, false)[0]; 
+    if (!h) return { id: 'window', book: -1 }; const id = h.object.name; return { id, book: id === 'books' && h.face ? books.ids[h.face.a] : -1 };
+  }
+  let lit: string[] = []; const glowNow = new Map<string, number>();
+  const hover = (ids: string[], book = -1) => { lit = ids; bookMat.uniforms.uPick.value = book; dirty = 2; };
+
+  // ---- small movements: wiggle, hop, squash, spin, slide
+  const moves = new Map<string, { t: number; d: number; f: (m: THREE.Mesh, k: number, r: THREE.Vector3) => void }>();
+  const act = (ids: string | string[], d: number, f: (m: THREE.Mesh, k: number, r: THREE.Vector3) => void) => { if (o.calm) d = 0.001; for (const id of [ids].flat()) if (meshes.has(id)) moves.set(id, { t: 0, d, f }); };
+
+  // ---- loop
+  let dirty = 2, running = true, last = performance.now(), slow = 0, seen = 0, boot = 0; let level01 = () => 0; const stats = { ms: 0, calls: 0, tris: 0 };
+  function render() {
+    dirty--; renderer.setRenderTarget(main); renderer.info.reset(); renderer.render(scene, camera); stats.calls = renderer.info.render.calls; stats.tris = renderer.info.render.triangles;
+    let src: THREE.Texture = main.texture, sw2 = main.width, sh2 = main.height; chain.forEach((c, i) => { down.uniforms.t.value = src; down.uniforms.px.value.set(1 / sw2, 1 / sh2); down.uniforms.first.value = i ? 0 : 1; blit(down, c); src = c.texture; sw2 = c.width; sh2 = c.height; });
+    for (let i = chain.length - 1; i > 0; i--) { upm.uniforms.t.value = chain[i].texture; upm.uniforms.px.value.set(1 / chain[i].width, 1 / chain[i].height); blit(upm, chain[i - 1], false); }
+    fin.uniforms.g.value = chain[0].texture; blit(fin, null);
+  }
+  renderer.info.autoReset = false;
+  function tick(ts: number) {
+    if (!running) return; requestAnimationFrame(tick); const raw = (ts - last) / 1000; last = ts; const dt = Math.min(0.05, Math.max(0, raw)), t = ts / 1000;
+    relight(dt); moveCamera(dt, t, Math.min(0.4, Math.max(0, raw)));
+    for (const [id, m] of meshes) { const want = lit.includes(id) ? 1 : 0, g = glowNow.get(id) ?? 0; if (g !== want) { const n = Math.abs(g - want) < 0.02 ? want : lerp(g, want, 1 - Math.exp(-dt * 14)); glowNow.set(id, n); (m.material as THREE.ShaderMaterial).uniforms.uHover.value = id === 'books' ? 0 : n; dirty = 2; } }
+    for (const [id, a] of moves) { a.t = Math.min(1, a.t + dt / a.d); a.f(meshes.get(id)!, a.t, rest.get(id)!); dirty = 2; if (a.t >= 1) moves.delete(id); }
+    if (!o.calm) { dirty = 2; skyUniforms.uTime.value = dustU.uTime.value = steamU.uTime.value = crtMat.uniforms.uTime.value = fin.uniforms.time.value = t % 1000; const kt = t * 0.35; kite.position.set(-7.6, 2.55 + Math.sin(kt) * 0.16 + Math.sin(kt * 2.7) * 0.05, -5.7 + Math.sin(kt * 0.7) * 0.5); kite.rotation.z = Math.sin(kt * 2.1) * 0.35; } else kite.position.set(-7.6, 2.55, -5.7);
+    steam.rotation.y = Math.atan2(camera.position.x - steam.position.x, camera.position.z - steam.position.z); kite.visible = level.sky !== 'night';
+    for (const l of leds) (l.m.material as THREE.MeshBasicMaterial).color.copy(l.c).multiplyScalar(o.calm ? 1.5 : l.f(t)); const lv = level01(); (dial.material as THREE.MeshBasicMaterial).color.setRGB(1, 0.5, 0.2).multiplyScalar(lv > 0 ? 0.35 + lv * 0.8 : 0);
+    if (envAge === 1) { reflections(); envAge = 2; dirty = 2; }
+    if (dirty > 0 && !document.hidden) { const a = performance.now(); render(); stats.ms = lerp(stats.ms || raw * 1000, raw * 1000, 0.1); seen++; void a; }
+    // a slow graphics card gets fewer pixels rather than fewer frames
+    if (seen > 12 && raw < 4 && !o.calm) { slow = raw > 0.03 ? slow + Math.min(8, raw / 0.033) : Math.max(0, slow - 0.5); if (slow > 24) { slow = 0; if (quality > 0.5) { quality *= raw > 0.1 ? 0.6 : 0.8; resize(); } else if (raw > 0.12 && !o.force) o.calm = true; } }
+    boot = 1;
+  }
+  resize(); set(home()); const start = home(); if (!o.calm) { pose.p.set(start.p[0] + 0.12, start.p[1] + 0.05, 2.62); pose.fov = start.fov + 5; } relight(10); now.lamp = 0; o.onProgress(1);
+  addEventListener('resize', () => { resize(); api.onresize?.(); });
+  const api = {
+    begin() { last = performance.now(); requestAnimationFrame(tick); return fly(home(), 2.6); },
+    fly, home, parked, screenRect, portrait, pick, hover, act, resize, meshes, stats, screenDirty() { scrTex.needsUpdate = true; dirty = 2; }, clockDirty() { lcdTex.needsUpdate = true; dirty = 2; },
+    setSky(s: Sky) { level.sky = s; envAge = 0; }, get sky() { return level.sky; }, setLamp(on: boolean) { level.lamp = on ? 1 : 0; envAge = 0; }, get lamp() { return level.lamp > 0; }, setStrip(on: boolean) { level.strip = on ? 1 : 0; envAge = 0; }, get strip() { return level.strip > 0; }, setCrt(k: number) { level.crt = k; },
+    point(x: number, y: number) { drift.tx = x; drift.ty = y; }, pan(dx: number) { drift.tpan = Math.max(-0.95, Math.min(1.1, drift.tpan + dx)); }, get panX() { return drift.tpan; }, unpan() { drift.tpan = 0; }, still(on: boolean) { still = on; dirty = 2; },
+    pause() { running = false; }, resume() { if (running) return; running = true; last = performance.now(); dirty = 2; requestAnimationFrame(tick); }, set level01(f: () => number) { level01 = f; }, onresize: null as null | (() => void), snapTo(q: Pose) { tween = null; set(q); dirty = 2; },
+  };
+  void boot; return api;
+}
+export type Engine = Awaited<ReturnType<typeof createEngine>>;

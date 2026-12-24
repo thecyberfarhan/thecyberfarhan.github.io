@@ -20,7 +20,7 @@ const newestOverall = [newestWriteup, newestProject].filter(Boolean).sort().pop(
 
 // the sections that are folders with an index page (/ai/, /lab/ ...); every other page is a single .html file.
 // A new section needs adding here, or the sitemap will point at /name.html, which does not exist
-const SECTION_INDEXES = ['/ai', '/lab', '/projects', '/writeups'];
+const SECTION_INDEXES = ['/ai', '/lab', '/projects', '/room', '/writeups'];
 
 export default defineConfig({
   site: 'https://thecyberfarhan.github.io',

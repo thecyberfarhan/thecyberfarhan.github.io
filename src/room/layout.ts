@@ -1,0 +1,23 @@
+// Shared numbers: where things are, and where each drawing sits in the art atlas (pixels, from the top left).
+import type { P3 } from './geo.ts';
+
+export const ATLAS = 2048;       // art atlas (posters, papers, labels), drawn in the browser by art.ts
+export const LM = 2048;          // lightmap atlas
+export const ART = {
+  poster: [0, 0, 500, 700], cert: [510, 0, 640, 460], stitch: [1160, 0, 420, 420], resume: [1590, 0, 420, 594],
+  report: [1590, 604, 420, 594], card0: [510, 470, 256, 180], card1: [776, 470, 256, 180], card2: [1042, 470, 256, 180],
+  card3: [510, 660, 256, 180], card4: [776, 660, 256, 180], card5: [1042, 660, 256, 180], note0: [1308, 470, 128, 128], note1: [1446, 470, 128, 128], note2: [1308, 608, 128, 128],
+  radio: [0, 710, 500, 220], plaque: [0, 940, 256, 64], label0: [266, 940, 128, 64], label1: [404, 940, 128, 64], phone: [1252, 850, 160, 160],
+  rug: [0, 1090, 1100, 700], weave: [1110, 1210, 512, 512], tower: [1420, 740, 160, 300], cork: [0, 1800, 640, 240],
+} as const;
+export type ArtKey = keyof typeof ART;
+export const tex = (k: ArtKey): [number, number, number, number] => { const [x, y, w, h] = ART[k]; return [x / ATLAS, 1 - (y + h) / ATLAS, (x + w) / ATLAS, 1 - y / ATLAS]; };
+
+export const ROOM = { x0: -2.05, x1: 2.15, z0: -1.35, z1: 2.7, h: 2.65 };
+export const WIN = { x: -2.05, y0: 0.98, y1: 2.16, z0: -0.98, z1: 0.3 };
+export const DESK = { x0: -1.12, x1: 0.98, y: 0.75, z0: -1.349, z1: -0.52 };
+export const MON = { pos: [-0.1, 0.75, -0.93] as P3, yaw: 0.1, scr: [0.372, 0.279] as [number, number], cy: 0.292, cz: 0.196 };
+export const SHELF = { x0: 0.72, x1: 1.98, y: [1.27, 1.61, 1.95], depth: 0.23, bx0: 0.8, bx1: 1.9 };
+export const BULB: P3 = [-0.475, 1.222, -0.845];
+export const SUN_DIR: P3 = [0.905, -0.2, -0.375];   // the way the light travels
+export const DOOR = { x0: 0.25, x1: 1.2, h: 2.05 };   // behind the visitor: the light from the hall
