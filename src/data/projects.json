@@ -384,6 +384,100 @@
    ]
   },
   {
+   "slug": "resumap",
+   "name": "resumap",
+   "tagline": "nmap port scans that pick up where they stopped. Same nmap options, same results, but Ctrl+C, a crash or a dropped VPN no longer costs you the whole scan.",
+   "kind": "Original",
+   "status": "Active",
+   "language": "Python",
+   "requires": "Python 3.10+, nmap, Linux or macOS",
+   "license": "MIT",
+   "upstream": null,
+   "upstreamStars": null,
+   "scope": null,
+   "skillArea": "Recon and enumeration",
+   "stars": 0,
+   "pushedAt": "2026-12-24",
+   "href": "https://github.com/thecyberfarhan/resumap",
+   "stats": {
+    "fixes": 0,
+    "additions": 0,
+    "tests": 45
+   },
+   "ci": {
+    "conclusion": "success",
+    "url": "https://github.com/thecyberfarhan/resumap/actions/runs/51652469994"
+   },
+   "sections": [
+    {
+     "id": "why",
+     "label": "Why",
+     "known": true,
+     "html": "<p>These requests are open on nmap's own tracker:</p>\n<ul><li><a href=\"https://github.com/nmap/nmap/issues/3403\" target=\"_blank\" rel=\"noopener noreferrer\">Resume an interrupted scan with only the remaining ports</a>. <code>nmap --resume</code> only skips hosts it has completely finished, so for one host there is nothing to skip.</li><li><a href=\"https://github.com/nmap/nmap/issues/243\" target=\"_blank\" rel=\"noopener noreferrer\">Keep the XML when a scan is stopped</a>, open since 2015. Stop nmap and the XML file is cut off with no results in it.</li><li><a href=\"https://github.com/nmap/nmap/issues/635\" target=\"_blank\" rel=\"noopener noreferrer\">JSON output</a>, open since 2017.</li></ul>\n<p>There is also a quieter problem. When the connection drops, nmap does not stop. Ports that got no reply are reported as <code>filtered</code>, and nothing in the output tells you the network was the reason. A tool that only saved progress would save those wrong answers too.</p>"
+    },
+    {
+     "id": "what-this-shows",
+     "label": "What this shows",
+     "known": true,
+     "html": "<ul><li><strong>It continues by itself.</strong> Run the same command again. There is no session name to remember, and <code>--resume</code> picks up the newest unfinished scan if you forgot the command.</li><li><strong>It does not trust a dead connection.</strong> resumap keeps asking a port that is known to answer. If that port goes quiet, the current step is thrown away, resumap waits for the target to come back, and then it scans that step again.</li><li><strong>It checks odd results twice.</strong> If a host answers on most ports but a few are suddenly silent, those are scanned a second time before they are believed. In the test lab, a 1.5 second drop made plain nmap report 416 closed ports as filtered. resumap reported none.</li><li><strong>It is still nmap.</strong> nmap does all the scanning and even works out the port list, so <code>-p</code>, <code>--top-ports</code>, <code>-sS</code>, <code>-sU</code>, <code>-T4</code>, <code>-iL</code> and the rest mean what they always did.</li><li><strong>Slow work runs once.</strong> Ports come first. <code>-sV</code>, <code>-sC</code>, <code>--script</code>, <code>-O</code> and <code>-A</code> then run once per host, on the ports that turned out to be open.</li><li><strong>You get results early.</strong> Common ports are scanned first, and open ports are printed the moment nmap sees them.</li></ul>"
+    },
+    {
+     "id": "requirements",
+     "label": "Requirements",
+     "known": true,
+     "html": "<ul><li>nmap on your PATH (<a href=\"https://nmap.org/download\" target=\"_blank\" rel=\"noopener noreferrer\">nmap.org/download</a>)</li><li>Python 3.10 or newer, no other packages</li><li>Linux or macOS (tested on Linux only so far)</li></ul>"
+    },
+    {
+     "id": "install",
+     "label": "Install",
+     "known": true,
+     "html": "<pre><code class=\"language-bash\">pipx install git+https://github.com/thecyberfarhan/resumap</code></pre>"
+    },
+    {
+     "id": "usage",
+     "label": "Usage",
+     "known": true,
+     "html": "<p>Write <code>resumap</code> where you would write <code>nmap</code>:</p>\n<pre><code class=\"language-bash\">resumap -p- -sCV 10.0.0.5 -oA target</code></pre>\n<p>If it stops for any reason, run the same line again. For scan types that need root, use <code>sudo resumap ...</code> both times; the files still belong to you.</p>\n<pre><code class=\"language-bash\">resumap --status       # scans in this folder and how far they got\nresumap --resume       # continue the newest unfinished one</code></pre>\n<p>A finished scan is kept, so running the command again shows the saved result. Add <code>--fresh</code> to scan again.</p>\n<h3>JSON</h3>\n<p><code>-oJ FILE</code> writes one JSON document, and <code>-oA</code> includes it. Output from nmap scripts that support structured output becomes real JSON, not a block of text.</p>\n<pre><code class=\"language-bash\">resumap -p- 10.0.0.5 -oJ - | jq '.hosts[].ports[] | select(.state==&quot;open&quot;) | .port'</code></pre>\n<p><code>--jsonl</code> prints one event per line while the scan is still running, for feeding other tools.</p>"
+    },
+    {
+     "id": "options",
+     "label": "Options",
+     "known": true,
+     "html": "<p>Everything nmap accepts for a port scan, plus:</p>\n<div class=\"table-wrap\"><table><thead><tr><th>Option</th><th>What it does</th></tr></thead><tbody><tr><td><code>-oJ FILE</code></td><td>Write JSON (<code>-</code> for the screen)</td></tr><tr><td><code>--jsonl</code></td><td>Print live events as JSON lines; messages for people go to stderr</td></tr><tr><td><code>--resume [FILE]</code></td><td>Continue from a state file, by default the newest unfinished one here</td></tr><tr><td><code>--status</code></td><td>List the scans in this folder</td></tr><tr><td><code>--fresh</code></td><td>Start over</td></tr><tr><td><code>--step N</code></td><td>Ports per step. By default resumap aims for steps of about 30 seconds</td></tr><tr><td><code>--wait SECS</code></td><td>How long to wait for a target that stopped answering (default 300)</td></tr><tr><td><code>--no-check</code></td><td>Skip the connection checks</td></tr><tr><td><code>--state FILE</code></td><td>Where to keep the state file</td></tr></tbody></table></div>\n<p>Exit codes: <code>0</code> finished, <code>1</code> error, <code>2</code> bad options, <code>3</code> the target stopped answering, <code>130</code> stopped by you.</p>"
+    },
+    {
+     "id": "how-it-works",
+     "label": "How it works",
+     "known": true,
+     "html": "<ol><li>nmap is asked which ports the command means. No packets are sent for this.</li><li>The first step scans the most common ports. After that, each step is sized from the speed of the one before.</li><li>After each step, and every 5 seconds during long ones, a port that has already answered is asked again. A step is only saved if the target is still there.</li><li>Each saved step is one line added to a <code>.state</code> file in the current folder. The file is only ever added to, so a crash can damage the last line at most, and a damaged line is ignored.</li><li>When all ports are done, version detection and scripts run on the open ones.</li><li>The steps are merged into normal, XML, grepable and JSON output. If you stop early, the files are still written and marked as incomplete.</li></ol>"
+    },
+    {
+     "id": "limits",
+     "label": "Limits",
+     "known": false,
+     "html": "<ul><li>It is slightly slower. A full TCP scan over a simulated 40 ms link took about 16 seconds against 12 for plain nmap, and 46 against 44 when limited to 1,500 packets a second.</li><li>What you can lose is the step that was running, normally about 30 seconds of work. Very large target ranges make the first step longer.</li><li>If nothing on the target ever answers, there is nothing to ask, so the connection can't be checked. resumap says so at the end.</li><li>On a host that filters most of its ports, a very short drop inside one step can still go unnoticed.</li><li><code>-sn</code>, <code>-sL</code>, <code>-sO</code> and <code>-iR</code> are not port scans that can be continued. Use nmap for those.</li><li>Version detection and scripts restart per host, not per port.</li></ul>"
+    },
+    {
+     "id": "testing",
+     "label": "Testing",
+     "known": true,
+     "html": "<pre><code class=\"language-bash\">pip install pytest &amp;&amp; python3 -m pytest</code></pre>\n<p>45 tests. Nine of them build a private network with a small target machine inside it, start real scans, and then press Ctrl+C, use <code>kill -9</code>, cut the link or drop the replies. Every scan must still end with all ports accounted for and no false <code>filtered</code>. These need Linux user namespaces and are skipped elsewhere. The XML is validated against nmap's own DTD.</p>"
+    },
+    {
+     "id": "responsible-use",
+     "label": "Responsible use",
+     "known": true,
+     "html": "<p>Only scan systems you own or have written permission to test. resumap sends the same traffic nmap would, plus a few extra packets to check the connection.</p>\n<p>resumap is an independent project and is not affiliated with the Nmap Project. It does not include nmap; it runs the copy you installed.</p>"
+    },
+    {
+     "id": "license",
+     "label": "License",
+     "known": true,
+     "html": "<p>MIT. See <a href=\"https://github.com/thecyberfarhan/resumap/blob/main/LICENSE\" target=\"_blank\" rel=\"noopener noreferrer\">LICENSE</a>.</p>"
+    }
+   ]
+  },
+  {
    "slug": "arjun",
    "name": "Arjun",
    "tagline": "An HTTP parameter discovery tool: sends a huge wordlist against an endpoint and reports which parameter names actually change the response.",
@@ -986,7 +1080,7 @@
    "requires": "Python 3.10+",
    "license": "MIT",
    "upstream": "sherlock-project/sherlock",
-   "upstreamStars": 124124,
+   "upstreamStars": 124128,
    "scope": "Authorized testing only",
    "skillArea": "OSINT",
    "stars": 0,
