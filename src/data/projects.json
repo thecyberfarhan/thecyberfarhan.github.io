@@ -406,7 +406,7 @@
    },
    "ci": {
     "conclusion": "success",
-    "url": "https://github.com/thecyberfarhan/resumap/actions/runs/51652469994"
+    "url": "https://github.com/thecyberfarhan/resumap/actions/runs/51652898660"
    },
    "sections": [
     {
@@ -1080,7 +1080,7 @@
    "requires": "Python 3.10+",
    "license": "MIT",
    "upstream": "sherlock-project/sherlock",
-   "upstreamStars": 124128,
+   "upstreamStars": 124131,
    "scope": "Authorized testing only",
    "skillArea": "OSINT",
    "stars": 0,
