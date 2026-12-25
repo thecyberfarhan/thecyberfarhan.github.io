@@ -847,7 +847,7 @@
    "requires": "Python 3.12+ (server side)",
    "license": "BSD-3-Clause",
    "upstream": "CrimsonForge-io/king-phisher",
-   "upstreamStars": 2631,
+   "upstreamStars": 2632,
    "scope": "Authorized testing only",
    "skillArea": "Social engineering",
    "stars": 0,
