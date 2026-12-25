@@ -2,9 +2,11 @@
 import * as THREE from 'three';
 import { buildRoom } from './scene';
 import { MAT, type P3 } from './geo';
+import { BALL, floorAt, nearRug } from './ball';
 import { ROOM, WIN, DESK, MON, SHELF as S, SUN_DIR, TUBE, LIP, CHAIR } from './layout';
 import { detailTexture, roomMaterial, skyMaterial, skyUniforms, crtMaterial, lights, squeeze, OPEN } from './materials';
-import { loadFonts, paintArt, paintTown, paintSpine, paintCover } from './art';
+import { loadFonts, paintArt, paintSpine, paintCover } from './art';
+import { paintTown } from './town';
 import bake from './bake.json';
 import type { RoomData } from './types';
 
@@ -14,11 +16,11 @@ export type SkyChoice = Sky | 'auto';
 // what the sky over Pakistan is doing right now, from the height of the sun over the middle of the country
 export function skyNow(d = new Date()): Sky { const day = (Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - Date.UTC(d.getUTCFullYear(), 0, 0)) / 864e5, tilt = (-23.44 * Math.PI / 180) * Math.cos((2 * Math.PI * (day + 10)) / 365.24), hour = ((d.getUTCHours() + d.getUTCMinutes() / 60 + 69.3 / 15 + 24) % 24 - 12) * 15 * Math.PI / 180, lat = (30.4 * Math.PI) / 180, h = Math.asin(Math.sin(lat) * Math.sin(tilt) + Math.cos(lat) * Math.cos(tilt) * Math.cos(hour)) * 180 / Math.PI; return h > 8 ? 'day' : h > -7 ? 'dusk' : 'night'; }
 export interface Pick { id: string; book: number }
-type Look = { sun: string; sunK: number; sky: string; skyK: number; low: string; mid: string; high: string; far: string; near: string; lit: number; stars: number; expo: number; door: number };
+type Look = { sun: string; sunK: number; sky: string; skyK: number; low: string; mid: string; high: string; far: string; near: string; tone: string; glow: string; lit: number; stars: number; expo: number; door: number };
 const SKIES: Record<Sky, Look> = {
-  dusk: { sun: '#ff7a38', sunK: 1.5, sky: '#c08a9c', skyK: 2.3, low: '#ffb066', mid: '#e07f6a', high: '#5a4a86', far: '#5a3550', near: '#1d1424', lit: 0.7, stars: 0.12, expo: 1.45, door: 7.5 },
-  night: { sun: '#8fa8e8', sunK: 0.16, sky: '#5c78c8', skyK: 1.3, low: '#3a4d86', mid: '#1b2752', high: '#080d22', far: '#0d1532', near: '#04060d', lit: 1, stars: 1, expo: 1.45, door: 5 },
-  day: { sun: '#fff0d6', sunK: 3.2, sky: '#d6e4f8', skyK: 7, low: '#e9f1f4', mid: '#a9cdea', high: '#5c98d4', far: '#a8a79a', near: '#5e5a50', lit: 0, stars: 0, expo: 1.1, door: 6 },
+  dusk: { sun: '#ff7a38', sunK: 1.5, sky: '#c08a9c', skyK: 2.3, low: '#ffb066', mid: '#e07f6a', high: '#5a4a86', far: '#5a3550', near: '#1d1424', tone: '#8f6a78', glow: '#ff8a3c', lit: 0.75, stars: 0.12, expo: 1.45, door: 7.5 },
+  night: { sun: '#8fa8e8', sunK: 0.16, sky: '#5c78c8', skyK: 1.3, low: '#3a4d86', mid: '#1b2752', high: '#080d22', far: '#0d1532', near: '#04060d', tone: '#20294a', glow: '#8fa8e8', lit: 1, stars: 1, expo: 1.45, door: 5 },
+  day: { sun: '#fff0d6', sunK: 3.2, sky: '#d6e4f8', skyK: 7, low: '#e9f1f4', mid: '#a9cdea', high: '#5c98d4', far: '#b9c8d2', near: '#9a978c', tone: '#c4bcac', glow: '#fff0d0', lit: 0, stars: 0, expo: 1.1, door: 6 },
 };
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
@@ -73,7 +75,7 @@ export async function createEngine(canvas: HTMLCanvasElement, D: RoomData, o: En
     g.setAttribute('position', new THREE.Float32BufferAttribute(p.pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(p.nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(p.uv, 2));
     g.setAttribute('lm', new THREE.BufferAttribute(lm, 2)); g.setAttribute('tint', new THREE.Float32BufferAttribute(p.col, 3)); g.setAttribute('mat', new THREE.BufferAttribute(new Uint8Array(p.mat), 4, true)); g.setIndex(p.idx);
     g.computeBoundingBox(); const c = g.boundingBox!.getCenter(new THREE.Vector3()); c.y = g.boundingBox!.min.y;
-    if (p.id === 'chair' || p.id === 'jacket') c.set(...CHAIR.p); if (p.id === 'ball') g.boundingBox!.getCenter(c); if (p.id === 'poster' || p.id === 'cert' || p.id === 'stitch' || p.id === 'board') c.y = g.boundingBox!.max.y;
+    if (p.id === 'chair') c.set(...CHAIR.p); if (p.id === 'ball') g.boundingBox!.getCenter(c); if (p.id === 'poster' || p.id === 'cert' || p.id === 'stitch' || p.id === 'board') c.y = g.boundingBox!.max.y;
     if (FIXED.has(p.id)) c.set(0, 0, 0);
     g.translate(-c.x, -c.y, -c.z); g.computeBoundingSphere();
     const m = share(make()); const mesh = new THREE.Mesh(g, m); mesh.name = p.id; mesh.position.copy(c); pivots.set(p.id, c.clone()); rest.set(p.id, c.clone()); meshes.set(p.id, mesh); scene.add(mesh);
@@ -116,8 +118,8 @@ export async function createEngine(canvas: HTMLCanvasElement, D: RoomData, o: En
   const scrTex = new THREE.CanvasTexture(o.screen); scrTex.colorSpace = THREE.SRGBColorSpace; scrTex.anisotropy = 4; const crtMat = crtMaterial(scrTex); crtMat.uniforms.uEnv.value = cube.texture; crtMat.uniforms.uCalm.value = o.calm ? 1 : 0;
   const glass = new THREE.Mesh(glassGeo, crtMat); glass.name = 'computer'; glass.applyMatrix4(monM.clone().multiply(new THREE.Matrix4().makeTranslation(0, MON.cy, MON.cz))); scene.add(glass);
   const lcdTex = new THREE.CanvasTexture(o.clock); lcdTex.colorSpace = THREE.SRGBColorSpace; const lcd = new THREE.Mesh(new THREE.PlaneGeometry(0.142, 0.0533), new THREE.MeshBasicMaterial({ map: lcdTex, toneMapped: false, color: new THREE.Color(1.5, 1.5, 1.5) })); lcd.name = 'clock'; lcd.applyMatrix4(frame([-0.52, DESK.y, -1.1], 0.22).multiply(new THREE.Matrix4().makeTranslation(0, 0.04, 0.0312))); scene.add(lcd);
-  const town = new THREE.CanvasTexture(paintTown()); town.colorSpace = THREE.NoColorSpace; town.anisotropy = 4; skyUniforms.uTown.value = town;
-  const outside = new THREE.Mesh(new THREE.PlaneGeometry(9.6, 6), skyMaterial()); outside.rotation.y = Math.PI / 2; outside.position.set(-8, 2.4, -5.9); outside.name = 'window'; scene.add(outside);
+  { const t = paintTown(o.phone), up = (c: HTMLCanvasElement, srgb: boolean) => { const x = new THREE.CanvasTexture(c); x.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; x.premultiplyAlpha = srgb; x.wrapS = THREE.MirroredRepeatWrapping; x.anisotropy = 4; x.onUpdate = () => { c.width = c.height = 1; }; return x; }; skyUniforms.uTown.value = up(t.colour, true); skyUniforms.uLamps.value = up(t.lamps, false); }
+  const outside = new THREE.Mesh(new THREE.PlaneGeometry(5, 3.4), skyMaterial()); outside.rotation.y = Math.PI / 2; outside.position.set(WIN.x - 0.26, 1.6, (WIN.z0 + WIN.z1) / 2); outside.renderOrder = -5; outside.name = 'window'; scene.add(outside);
   const kite = new THREE.Group(); { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0.2, 0, 0.17, 0, 0, 0, -0.2, 0, -0.17, 0, 0], 3)); g.setIndex([0, 3, 1, 1, 3, 2]); const km = new THREE.MeshBasicMaterial({ color: 0xc02030, side: THREE.DoubleSide }); kite.add(new THREE.Mesh(g, km)); const l = new THREE.BufferGeometry().setFromPoints(Array.from({ length: 24 }, (_, i) => new THREE.Vector3(i * 0.09, -0.02 * i - 0.0022 * i * i, 0))); kite.add(new THREE.Line(l, new THREE.LineBasicMaterial({ color: 0x888888, transparent: true, opacity: 0.35 }))); kite.rotation.y = Math.PI / 2; kite.scale.setScalar(0.62); scene.add(kite); }
   let dustPts: THREE.Points | null = null; const dustU = { uTime: { value: 0 }, uC: { value: new THREE.Color() }, uPx: { value: 1 } };
   { const pos: number[] = [], sd: number[] = [], d = new THREE.Vector3(...SUN_DIR).normalize(); for (let i = 0; i < (o.phone ? 140 : 320); i++) { const t = 0.15 + Math.random() * 2.3; pos.push(WIN.x + d.x * t, lerp(WIN.y0 + 0.06, WIN.y1 - 0.06, Math.random()) + d.y * t, lerp(WIN.z0 + 0.05, WIN.z1 - 0.05, Math.random()) + d.z * t); sd.push(Math.random() * 100); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('sd', new THREE.Float32BufferAttribute(sd, 1));
@@ -125,6 +127,9 @@ export async function createEngine(canvas: HTMLCanvasElement, D: RoomData, o: En
   const steamU = { uTime: { value: Math.random() * 400 }, uS: { value: 0.8 }, uLean: { value: 0 }, uC: { value: new THREE.Color(0.5, 0.45, 0.42) } };
   // the steam has moods: thicker, nearly gone, leaning, faster. New ones are drawn by chance every few seconds and it glides towards them
   const breath = { s: 0.8, l: 0, v: 1, vNow: 1, next: 0 }, breathe = (dt: number, t: number) => { if (t > breath.next || breath.next - t > 60) { breath.next = t + 1.2 + Math.random() * 4.5; breath.s = Math.random() < 0.16 ? 0.12 : 0.45 + Math.random() * 0.75; breath.l = (Math.random() - 0.5) * 1.1; breath.v = 0.55 + Math.random() * 0.95; } const k = 1 - Math.exp(-dt * 0.9); steamU.uS.value = lerp(steamU.uS.value, breath.s, k); steamU.uLean.value = lerp(steamU.uLean.value, breath.l, k * 0.7); breath.vNow = lerp(breath.vNow, breath.v, k); steamU.uTime.value += dt * breath.vNow; if (steamU.uTime.value > 6000) steamU.uTime.value = 0; };
+  // the shadow under the football travels with it: how much of the sky a ball of this size hides from each point of the floor
+  const shadeU = { uH: { value: 0 } }, shade = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 0.72).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ uniforms: shadeU, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor, vertexShader: 'varying vec2 u; void main(){ u = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'uniform float uH; varying vec2 u; void main(){ float r = 0.108, h = r + uH, d = length(u); gl_FragColor = vec4(0.0, 0.0, 0.0, 0.9 * r * r * h / pow(d * d + h * h, 1.5) * smoothstep(0.36, 0.2, d)); }' })); shade.renderOrder = 1; scene.add(shade);
+  const follow = () => { const p = meshes.get('ball')!.position, g = floorAt(p.x, p.z); shade.position.set(p.x, nearRug(p.x, p.z) ? 0.0092 : 0.0008, p.z); shadeU.uH.value = Math.max(0, p.y - BALL.r - g); }; follow();
   const steam = new THREE.Mesh(new THREE.PlaneGeometry(0.095, 0.2), new THREE.ShaderMaterial({ uniforms: steamU, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: `varying vec2 u; void main(){ u = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`, fragmentShader: `uniform float uTime, uS, uLean; uniform vec3 uC; varying vec2 u; float h(vec2 p){ p = fract(p * vec2(0.1031, 0.1137)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x * 7.13); } float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
     // two thin wisps that wander by themselves and curl more the higher they get
     float wisp(float k, float w0){ float w = (n(vec2(u.y * 2.6 - uTime * 0.42, k)) - 0.5) * 0.9 + (n(vec2(u.y * 6.0 - uTime * 0.9, k + 9.0)) - 0.5) * 0.35; float mid = (n(vec2(uTime * 0.13, k + 20.0)) - 0.5) * 0.5; float x = (u.x - 0.5 - mid * 0.4 + (w + uLean * u.y) * 0.5 * u.y) * 2.0; float a = n(vec2(x * 2.2 + k, u.y * 3.6 - uTime * 0.62)) * (0.35 + n(vec2(x * 4.4 + 7.0, u.y * 6.5 - uTime * 0.97 + k))); return a * smoothstep(w0 + u.y * 0.42, 0.0, abs(x)) * (0.45 + 0.75 * n(vec2(k, uTime * 0.21))); }
@@ -182,7 +187,7 @@ export async function createEngine(canvas: HTMLCanvasElement, D: RoomData, o: En
   // ---- light switches. Each light glides to its new level; reflections are refreshed when it settles
   let stripC: [number, number, number] = [1, 0.56, 0.22]; const level = { sky: 'dusk' as Sky, lamp: 1, strip: 1, crt: 1, expo: 1, flicker: 1, quiet: 0, rain: 0 }, now = { lamp: 0, strip: 1, crt: 1, t: 1, quiet: 0, rain: 0 }; let envAge = 0;
   const cur: Look = { ...SKIES.dusk }; const cA = new THREE.Color(), cB = new THREE.Color();
-  const U = skyUniforms, skyCols = [['low', U.uLow], ['mid', U.uMid], ['high', U.uHigh], ['far', U.uFar], ['near', U.uNear]] as const; for (const [k, u] of skyCols) u.value.set(cur[k]);
+  const U = skyUniforms, skyCols = [['low', U.uLow], ['mid', U.uMid], ['high', U.uHigh], ['far', U.uFar], ['near', U.uNear], ['tone', U.uTone], ['glow', U.uSun]] as const; for (const [k, u] of skyCols) u.value.set(cur[k]);
   const sunC = new THREE.Color(cur.sun), skyC = new THREE.Color(cur.sky);
   function relight(dt: number) {
     const T = SKIES[level.sky], k = o.calm ? 1 : 1 - Math.exp(-dt * 2.6), k2 = o.calm ? 1 : 1 - Math.exp(-dt * 11); let moved = 0;
@@ -254,6 +259,7 @@ export async function createEngine(canvas: HTMLCanvasElement, D: RoomData, o: En
   })();
 
   // ---- small movements: wiggle, hop, squash, spin, slide
+  let ballWas = false;
   const moves = new Map<string, { t: number; d: number; f: (m: THREE.Mesh, k: number, r: THREE.Vector3) => void }>();
   const act = (ids: string | string[], d: number, f: (m: THREE.Mesh, k: number, r: THREE.Vector3) => void) => { if (o.calm) d = 0.001; for (const id of [ids].flat()) if (meshes.has(id)) moves.set(id, { t: 0, d, f }); };
 
@@ -296,7 +302,7 @@ export async function createEngine(canvas: HTMLCanvasElement, D: RoomData, o: En
     for (const [id, m] of meshes) { const want = lit.includes(id) ? 1 : 0, g = glowNow.get(id) ?? 0; if (g !== want) { const n = Math.abs(g - want) < 0.02 ? want : lerp(g, want, 1 - Math.exp(-dt * 14)); glowNow.set(id, n); (m.material as THREE.ShaderMaterial).uniforms.uHover.value = id === 'books' ? 0 : n; dirty = 2; } }
     for (const [id, want] of boost) { const v = boosted.get(id) ?? 0; if (v === want) continue; const n = Math.abs(v - want) < 0.01 || o.calm ? want : lerp(v, want, 1 - Math.exp(-dt * 5)); boosted.set(id, n); (meshes.get(id)!.material as THREE.ShaderMaterial).uniforms.uBoost.value = n; dirty = 2; }
     if (hero.step(dt)) dirty = 2;
-    for (const [id, a] of moves) { a.t = Math.min(1, a.t + dt / a.d); a.f(meshes.get(id)!, a.t, rest.get(id)!); dirty = 2; if (a.t >= 1) moves.delete(id); }
+    for (const [id, a] of moves) { a.t = Math.min(1, a.t + dt / a.d); a.f(meshes.get(id)!, a.t, rest.get(id)!); dirty = 2; if (a.t >= 1) moves.delete(id); } if (moves.has('ball') || ballWas) { follow(); ballWas = moves.has('ball'); }
     if (!o.calm) { dirty = 2; skyUniforms.uTime.value = dustU.uTime.value = crtMat.uniforms.uTime.value = edge.uniforms.time.value = t % 1000; breathe(dt, t); const kt = t * 0.35; kite.position.set(-7.6, 2.55 + Math.sin(kt) * 0.16 + Math.sin(kt * 2.7) * 0.05, -5.7 + Math.sin(kt * 0.7) * 0.5); kite.rotation.z = Math.sin(kt * 2.1) * 0.35; } else kite.position.set(-7.6, 2.55, -5.7);
     steam.rotation.y = Math.atan2(camera.position.x - steam.position.x, camera.position.z - steam.position.z); kite.visible = level.sky !== 'night' && !level.rain && base.uniforms.uMode.value < 2;
     for (const l of leds) (l.m.material as THREE.MeshBasicMaterial).color.copy(l.c).multiplyScalar(o.calm ? 1.5 : l.f(t)); const lv = level01(); (dial.material as THREE.MeshBasicMaterial).color.setRGB(1, 0.5, 0.2).multiplyScalar(lv > 0 ? 0.35 + lv * 0.8 : 0);

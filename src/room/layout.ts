@@ -36,6 +36,8 @@ export const BULB: P3 = along(SHADE.bulb);
 export const NECK: P3 = along(-0.04);
 // the chair stands to the side, so the filing cabinet can be reached
 export const CHAIR = { p: [1.62, 0, 0.3] as P3, yaw: -2.15 };
+// its backrest: a cushion, a little narrower at the top, leaning back and curved round whoever sits in it (measured from the chair's own middle)
+export const BACK = { y0: 0.6, y1: 0.96, t: 0.022, w: (y: number) => { const v = Math.max(0, Math.min(1, (y - 0.6) / 0.36)); return 0.22 * (1 - 0.12 * v * v); }, z: (x: number, y: number) => { const v = Math.max(-0.2, Math.min(1.1, (y - 0.6) / 0.36)), k = Math.min(1.3, Math.abs(x) / 0.21); return -0.24 - 0.05 * v + 0.045 * k * k; } };
 export const SUN_DIR: P3 = [0.905, -0.2, -0.375];   // the way the light travels
 export const DOOR = { x0: 0.25, x1: 1.2, h: 2.05 };   // behind the visitor: the light from the hall
 // the string of small bulbs along the back wall: hooks, and a slack stretch between each pair

@@ -2,7 +2,8 @@
 // one picture per light source, and the shader adds up whichever lights are on.
 import * as THREE from 'three';
 import bake from './bake.json';
-import { TUBE } from './layout';
+import { TUBE, WIN, SUN_DIR } from './layout';
+import { TOWN } from './town';
 
 // one small tiling texture holds every surface detail: r wood grain, g plaster, b cloth, a fine speckle
 export function detailTexture(n = 512) {
@@ -90,21 +91,37 @@ export function roomMaterial(maps: Record<'sun' | 'sky' | 'strip' | 'crt' | 'doo
   });
 }
 
-// ---------------------------------------------------------------- the view outside: sky, rooftops, a minaret, lit windows after dark
-export const skyUniforms = { uLow: { value: new THREE.Color() }, uMid: { value: new THREE.Color() }, uHigh: { value: new THREE.Color() }, uFar: { value: new THREE.Color() }, uNear: { value: new THREE.Color() }, uLit: { value: 0 }, uStars: { value: 0 }, uTown: { value: null as THREE.Texture | null }, uTime: { value: 0 }, uRain: { value: 0 }, uSq: squeeze };
+// ---------------------------------------------------------------- the view outside: sky, sun or moon, clouds, the neighbourhood (town.ts)
+// Nothing here depends on where the pane is, only on the direction somebody looks in and where they stand. The far band is 60 metres away,
+// the roofs across the street 11: so they shift against each other, and there is no edge to be seen from anywhere
+const sunTo = (() => { const [x, y, z] = SUN_DIR, l = Math.hypot(x, y, z); return `vec3(${(-x / l).toFixed(4)}, ${(-y / l).toFixed(4)}, ${(-z / l).toFixed(4)})`; })();
+export const skyUniforms = { uLow: { value: new THREE.Color() }, uMid: { value: new THREE.Color() }, uHigh: { value: new THREE.Color() }, uFar: { value: new THREE.Color() }, uNear: { value: new THREE.Color() }, uTone: { value: new THREE.Color() }, uSun: { value: new THREE.Color() }, uLit: { value: 0 }, uStars: { value: 0 }, uTown: { value: null as THREE.Texture | null }, uLamps: { value: null as THREE.Texture | null }, uTime: { value: 0 }, uRain: { value: 0 }, uSq: squeeze };
 export const skyMaterial = () => new THREE.ShaderMaterial({
-  uniforms: skyUniforms,
-  vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  uniforms: skyUniforms, depthWrite: false,
+  vertexShader: `varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
   fragmentShader: `
-    uniform vec3 uLow, uMid, uHigh, uFar, uNear; uniform float uLit, uStars, uTime, uRain, uSq; ${SQUEEZE} uniform sampler2D uTown; varying vec2 vUv;
-    float hs(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+    uniform vec3 uLow, uMid, uHigh, uFar, uNear, uTone, uSun; uniform float uLit, uStars, uTime, uRain, uSq; ${SQUEEZE} uniform sampler2D uTown, uLamps; varying vec3 vW;
+    float hs(vec2 p){ p = fract(p * vec2(0.1031, 0.1137)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x * 7.13); }
+    float ns(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hs(i), hs(i + vec2(1, 0)), f.x), mix(hs(i + vec2(0, 1)), hs(i + vec2(1, 1)), f.x), f.y); }
+    float fb(vec2 p){ return ns(p) * 0.5 + ns(p * 2.03 + 7.0) * 0.27 + ns(p * 4.1 + 3.0) * 0.15 + ns(p * 8.3) * 0.08; }
+    // where the line of sight meets a round wall of that radius about the window: angle to the right, and height over distance
+    vec2 meet(vec3 d, float R){ vec2 o = cameraPosition.xz - vec2(${WIN.x.toFixed(3)}, ${((WIN.z0 + WIN.z1) / 2).toFixed(3)}); float a = dot(d.xz, d.xz), b = dot(o, d.xz), t = (-b + sqrt(max(b * b - a * (dot(o, o) - R * R), 0.0))) / a; vec2 p = o + d.xz * t; return vec2(atan(-p.y, -p.x), (cameraPosition.y - 1.5 + d.y * t) / R); }
+    vec2 put(vec2 m, float horizon, float lo, float hi){ return vec2((m.x * 57.29578 + ${TOWN.left}.0) / 140.0, 1.0 - clamp(horizon - m.y * ${TOWN.k}, lo, hi) / ${TOWN.h}.0); }
     void main(){
-      float y = clamp((vUv.y - 0.2) / 0.62, 0.0, 1.0); vec3 c = mix(uLow, uMid, smoothstep(0.0, 0.42, y)); c = mix(c, uHigh, smoothstep(0.3, 1.0, y));
-      float bands = sin(vUv.x * 9.0 + sin(vUv.y * 40.0) * 0.6) * 0.5 + 0.5; c += uLow * 0.10 * bands * smoothstep(0.5, 0.0, abs(y - 0.33) * 3.0);
-      vec2 g = vUv * vec2(150.0, 90.0), id = floor(g); float s = hs(id); if (s > 0.965) { float r = length(fract(g) - 0.5 - (vec2(hs(id + 3.0), hs(id + 7.0)) - 0.5) * 0.6); c += uStars * smoothstep(0.16, 0.0, r) * (0.6 + 0.4 * sin(uTime * 1.3 + s * 900.0)) * smoothstep(0.1, 0.5, y); }
-      vec4 t = texture2D(uTown, vUv); c = mix(c, uFar, t.r); c = mix(c, uNear, t.g); c += t.b * uLit * vec3(1.0, 0.62, 0.28) * 1.7;
+      vec3 d = normalize(vW - cameraPosition); float up = d.y / length(d.xz), az = atan(-d.z, -d.x), y = clamp((up + 0.015) / 0.27, 0.0, 1.0);
+      vec3 c = mix(uLow, uMid, smoothstep(0.0, 0.42, y)); c = mix(c, uHigh, smoothstep(0.3, 1.0, y));
+      float s = max(dot(d, ${sunTo}), 0.0); c += uSun * (0.28 * pow(s, 9.0) + 0.5 * pow(s, 160.0)) * (1.0 - uStars * 0.75);
+      { vec2 g = vec2(az * 26.0, up * 26.0), id = floor(g); float r1 = hs(id + 11.0); if (r1 > 0.72) { float r = length(fract(g) - 0.5 - (vec2(hs(id + 3.0), hs(id + 7.0)) - 0.5) * 0.7); c += uStars * smoothstep(0.045, 0.0, r) * (0.55 + 0.45 * sin(uTime * 1.3 + r1 * 900.0)) * smoothstep(0.05, 0.4, y) * 1.4; } }
+      // the sun itself, or at night the moon, exactly where the light on the wall comes from
+      { float disc = smoothstep(0.99988, 0.99993, s); vec3 m = mix(uSun * 3.0 + 0.4, vec3(1.0, 0.97, 0.86) * (0.72 + 0.28 * ns(d.zy * 90.0)), uStars); c = mix(c, m, disc); }
+      { vec2 p = vec2(az * 3.2 + uTime * 0.0016, up * 15.0); float n = fb(p + fb(p * 0.7) * 0.8), k = smoothstep(0.5, 0.74, n) * smoothstep(0.02, 0.16, y); vec3 lit = mix(uLow, uSun + uLow * 0.4, 0.22 + 0.3 * s) * (1.08 - 0.35 * smoothstep(0.6, 0.85, n)); c = mix(c, lit, k * (0.62 - 0.45 * uStars)); }
+      vec2 a = put(meet(d, 60.0), ${TOWN.far.top}.0, 1.0, ${TOWN.far.h - 1}.0), b = put(meet(d, 11.0), ${TOWN.near.top}.0, ${TOWN.far.h + 10}.0, ${TOWN.h - 5}.0);
+      vec4 f = texture2D(uTown, a), n = texture2D(uTown, b); vec3 lf = texture2D(uLamps, a).rgb, ln = texture2D(uLamps, b).rgb;
+      const mat3 LAMP = mat3(1.7, 1.02, 0.42, 0.95, 1.25, 1.4, 0.18, 1.25, 0.5);
+      c = c * (1.0 - f.a) + mix(f.rgb * uTone, uFar * f.a, 0.36) + LAMP * lf * uLit;
+      c = c * (1.0 - n.a) + mix(n.rgb * uTone, uNear * n.a, 0.24) + LAMP * ln * uLit * 0.85;
       // rain: a greyer sky, and two sheets of thin falling lines
-      if (uRain > 0.001) { float g = dot(c, vec3(0.3, 0.59, 0.11)); c = mix(c, mix(c * 0.5, vec3(g * 0.42, g * 0.46, g * 0.54), 0.75), uRain); for (int i = 0; i < 2; i++) { float z = i == 0 ? 1.0 : 1.7; vec2 q = vUv * vec2(230.0, 5.0) * z; q.x += vUv.y * 26.0 * z; float col = floor(q.x), r1 = hs(vec2(col, 3.0 + z)); q.y += uTime * (6.5 + 3.0 * r1) * z + r1 * 17.0; float cell = hs(vec2(col, floor(q.y))), f = fract(q.y); c += uRain * step(0.62, cell) * smoothstep(0.0, 0.25, f) * smoothstep(0.62, 0.3, f) * smoothstep(0.5, 0.1, abs(fract(q.x) - 0.5)) * (0.06 + g * 0.5) / z; } }
+      if (uRain > 0.001) { float g = dot(c, vec3(0.3, 0.59, 0.11)); c = mix(c, mix(c * 0.5, vec3(g * 0.42, g * 0.46, g * 0.54), 0.75), uRain); for (int i = 0; i < 2; i++) { float z = i == 0 ? 1.0 : 1.7; vec2 q = vec2(az * 150.0, up * 5.0) * z; q.x += up * 18.0 * z; float col = floor(q.x), r1 = hs(vec2(col, 3.0 + z)); q.y += uTime * (6.5 + 3.0 * r1) * z + r1 * 17.0; float cell = hs(vec2(col, floor(q.y))), h = fract(q.y); c += uRain * step(0.62, cell) * smoothstep(0.0, 0.25, h) * smoothstep(0.62, 0.3, h) * smoothstep(0.5, 0.1, abs(fract(q.x) - 0.5)) * (0.06 + g * 0.5) / z; } }
       gl_FragColor = vec4(sq(c), 1.0);
     }`,
 });

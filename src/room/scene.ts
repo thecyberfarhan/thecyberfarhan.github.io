@@ -1,6 +1,6 @@
 // The room itself: every object, built from the geometry kit. Units are metres.
 import { Builder, curve, type P3 } from './geo.ts';
-import { ROOM as R, WIN as W, DESK as D, MON, LIP, SHELF as S, BULB, SHADE, NECK, CHAIR, STRING, BULBS, PULL, tex, type ArtKey } from './layout.ts';
+import { ROOM as R, WIN as W, DESK as D, MON, LIP, SHELF as S, BULB, SHADE, NECK, CHAIR, BACK, STRING, BULBS, PULL, tex, type ArtKey } from './layout.ts';
 import { TRAY, leftDrawer, rightDrawer } from './drawers.ts';
 
 // the palette: a teenager's room after sunset. Slate blue walls, dark walnut, ochre curtains, silver plastic, a yellow lamp
@@ -225,7 +225,7 @@ export function buildRoom(): Builder {
   // a wooden box by the radio with four cassettes standing in two rows, labels to the front
   const BOX: [number, number, number] = [-0.668, D.y, -0.915], TURN = 0.1;
   b.part('tapebox', () => b.at(BOX, TURN, () => { b.set({ color: '#7a5230', mat: 'wood', gloss: 0.3, dens: 330 }, () => { b.at([0, 0.004, 0], 0, () => b.box(0.226, 0.008, 0.094, 0.001, 'xXYzZ', 1)); b.at([0, 0.03, -0.0255], 0, () => b.box(0.212, 0.044, 0.036, 0.001, 'YZ', 1)); b.at([0, 0.056, -0.0465], 0, () => b.box(0.226, 0.112, 0.006, 0.0015, 'xXYzZ', 1)); b.at([0, 0.013, 0.0465], 0, () => b.box(0.226, 0.026, 0.006, 0.0015, 'xXYzZ', 1)); for (const x of [-0.1115, 0.1115]) b.at([x, 0.036, 0], 0, () => b.box(0.006, 0.072, 0.094, 0.0015, 'xXYzZ', 1)); }); }));
-  for (const [k, x, y, z] of [[0, -0.0525, 0.083, -0.026], [1, 0.0525, 0.083, -0.026], [2, -0.0525, 0.039, 0.018], [3, 0.0525, 0.039, 0.018]] as const) b.part(`tape${k}`, () => b.at(BOX, TURN, () => b.at([x, y, z], [1.27, 0, 0], () => cassette(`tape${k}`))));
+  for (const [k, x, y, z] of [[0, -0.0525, 0.083, -0.026], [1, 0.0525, 0.083, -0.026], [2, -0.0525, 0.039, 0.018], [3, 0.0525, 0.039, 0.018]] as const) b.part(`tape${k}`, () => b.at(BOX, TURN, () => b.at([x, y, z], [1.27, 0, 0], () => cassette(`tape${k}`))), { loose: true }); // they travel to the deck, so they leave no shadow in the box
   // a handheld, the kind with a stylus
   b.part('pda', () => b.at([0.592, D.y, -0.652], -0.22, () => {
     b.set({ color: '#aeb7c1', metal: 0.35, gloss: 0.5, dens: 420 }, () => b.at([0, 0.0075, 0], 0, () => b.box(0.077, 0.014, 0.124, 0.006, 'xXYzZ', 3))); b.set({ color: '#1f242b', gloss: 0.6, dens: 300 }, () => b.at([0, 0.01465, -0.0125], [-Math.PI / 2, 0, 0], () => b.quad(0.064, 0.09)));
@@ -341,30 +341,16 @@ export function buildRoom(): Builder {
     b.set({ color: '#48b8ff', mat: 'glow', glow: 0.55, dens: 60 }, () => b.at([-0.0565, 0.2, -0.02], 0, () => b.box(0.002, 0.006, 0.2, 0, 'x')));
   }));
 
-  // ------------------------------------------------------------------ chair with the jacket
+  // ------------------------------------------------------------------ chair
   b.part('chair', () => b.at(CHAIR.p, CHAIR.yaw, () => {
-    b.set({ color: '#2a2d31', mat: 'fabric', gloss: 0.12, dens: 150 }, () => { b.at([0, 0.47, 0], 0, () => b.box(0.48, 0.075, 0.46, 0.03, undefined, 3)); b.sheet(12, 14, 0.44, 0.42, (u, v) => { const x = (u - 0.5) * 0.44 * (1 - 0.12 * v * v), y = 0.6 + v * 0.36; return [x, y, -0.235 - 0.05 * v + 0.05 * (2 * u - 1) ** 2 + 0.018]; }); b.sheet(12, 14, 0.44, 0.42, (u, v) => { const x = (0.5 - u) * 0.44 * (1 - 0.12 * v * v), y = 0.6 + v * 0.36; return [x, y, -0.235 - 0.05 * v + 0.05 * (2 * u - 1) ** 2 - 0.022]; }); });
-    b.set({ color: '#4b4f54', metal: 0.8, gloss: 0.5, dens: 120 }, () => { b.at([0, 0.09, 0], 0, () => b.cyl(0.024, 0.35, 14)); b.tube(curve([[0, 0.43, -0.1], [0, 0.42, -0.26], [0, 0.55, -0.3], [0, 0.75, -0.285]], 14), 0.013, 8); for (let i = 0; i < 5; i++) { const a = (i * Math.PI * 2) / 5; b.tube([[0, 0.1, 0], [Math.sin(a) * 0.15, 0.085, Math.cos(a) * 0.15], [Math.sin(a) * 0.27, 0.06, Math.cos(a) * 0.27]], 0.013, 8); b.at([Math.sin(a) * 0.27, 0.027, Math.cos(a) * 0.27], [0, a, Math.PI / 2], () => b.at([0, -0.012, 0], 0, () => b.cyl(0.026, 0.024, 14))); } });
-  }));
-  b.part('jacket', () => b.at(CHAIR.p, CHAIR.yaw, () => {
-    // cloth folded over the backrest: v runs from the front hem, up over the top, and down the back. The cloth follows the lean of the backrest at its own
-    // thickness from it, and behind the seat it stays clear of the bar that carries the backrest
-    const fold = (u: number, v: number) => Math.sin(u * 19 + v * 2) * 0.006 + Math.sin(u * 37 - v * 5) * 0.003 + Math.sin(u * 8 + 1) * 0.005;
-    const mid = (y: number, k: number) => -0.237 - 0.05 * Math.max(-0.4, Math.min(1, (y - 0.6) / 0.36)) + 0.05 * Math.min(1.25, k * k), smooth = (a: number, b1: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b1 - a))); return t * t * (3 - 2 * t); };
-    const skin = (x: number, y: number, side: number, w: number, t: number) => { const k = x / 0.22, m = mid(y, k), out = (0.041 + w * Math.min(1, t * 2.4)) * Math.min(1, t * 9); if (side > 0) return m + out + 0.022 * t; const clear = 0.342 + 0.014 * smooth(0.9, 0.62, y) + w, back = -(m - out); return -(back + (Math.max(back, clear) - back) * smooth(0.97, 0.84, y)); };
-    b.set({ color: '#33506e', mat: 'fabric', gloss: 0.22, dens: 210 }, () => {
-      b.sheet(44, 56, 0.56, 1.05, (u, v) => {
-        const s = v * 2 - 1, t = Math.abs(s), k = 2 * u - 1, wide = 0.52 + 0.05 * t, x = (u - 0.5) * wide, top = 1.0 - 0.022 * k ** 4, hang = s < 0 ? 0.285 : 0.5, bend = 0.1;
-        const y = t < bend ? top - 0.02 * (t / bend) ** 2 : top - 0.02 - ((t - bend) / (1 - bend)) * hang; return [x, y, skin(x, y, s < 0 ? 1 : -1, fold(u, t) + 0.009, t)];
-      });
-      // the sleeves come out of the shoulders and hang outside the backrest
-      for (const s of [-1, 1]) b.tube(curve([[s * 0.236, 0.972, -0.298], [s * 0.272, 0.958, -0.302], [s * 0.306, 0.9, -0.306], [s * 0.322, 0.78, -0.31], [s * 0.316, 0.62, -0.314], [s * 0.304, 0.5, -0.306]], 32), (t) => (t < 0.16 ? 0.03 + 0.022 * Math.sin((t / 0.16) * Math.PI / 2) : 0.052 - 0.014 * (t - 0.16)) * (1 + 0.045 * Math.sin(t * 36)), 18);
-      // the collar stands up round the neck; the hood hangs behind it, a soft bag with an open top
-      b.tube(curve([[-0.115, 0.99, -0.262], [-0.105, 1.022, -0.296], [-0.05, 1.035, -0.325], [0, 1.037, -0.332], [0.05, 1.035, -0.325], [0.105, 1.022, -0.296], [0.115, 0.99, -0.262]], 26), (t) => 0.0135 + 0.004 * Math.sin(t * Math.PI), 10);
-      b.sheet(30, 14, 0.4, 0.26, (u, v) => { const a = u * Math.PI * 2, e = -Math.PI / 2 + v * (Math.PI / 2 + 0.55), k = Math.cos(e), wave = 1 + 0.035 * Math.sin(a * 5 + v * 4); return [Math.sin(a) * k * 0.128 * wave, 0.945 + Math.sin(e) * 0.125, -0.392 + Math.cos(a) * k * 0.04 * wave - 0.012 * Math.sin(v * Math.PI)]; });
-      b.tube(Array.from({ length: 31 }, (_, i) => { const a = (i / 30) * Math.PI * 2, k = Math.cos(0.55); return [Math.sin(a) * k * 0.128, 0.945 + Math.sin(0.55) * 0.125 + 0.008 * Math.cos(a), -0.392 + Math.cos(a) * k * 0.04] as P3; }), 0.0075, 8);
+    b.set({ color: '#2a2d31', mat: 'fabric', gloss: 0.12, dens: 170 }, () => {
+      b.at([0, 0.47, 0], 0, () => b.box(0.48, 0.075, 0.46, 0.03, undefined, 3));
+      // the backrest: one closed cushion, round at every edge
+      const h2 = (BACK.y1 - BACK.y0) / 2, ym = BACK.y0 + h2, r = BACK.t * 0.95, arc = (n: number, f: (k: number) => [number, number]) => Array.from({ length: n + 1 }, (_, k) => f(k / n)), q = Math.PI / 2;
+      const prof = [...arc(5, (k) => [-h2 + r - r * Math.cos(k * q), r * Math.sin(k * q)]), ...arc(10, (k) => [-h2 + r + (2 * h2 - 2 * r) * k, r]).slice(1), ...arc(5, (k) => [h2 - r + r * Math.sin(k * q), r * Math.cos(k * q)]).slice(1)], e = 0.88;
+      for (const s of [1, -1]) b.sheet(28, prof.length - 1, 0.46, 0.4, (u, v) => { const [dy, dz] = prof[Math.round(v * (prof.length - 1))], y = ym + dy, W = BACK.w(y), a = (u - 0.5) * 2, m = Math.abs(a), t = m < e ? 0 : (m - e) / (1 - e), x = Math.sign(a) * (m < e ? (m / e) * (W - r) : W - r + r * Math.sin(t * q)) * (1 - 0.06 * (1 - dz / r)); return [x, y, BACK.z(x, y) + s * dz * Math.cos(t * q)]; });
     });
-    b.set({ color: '#1d2f44', mat: 'fabric', gloss: 0.1, dens: 160 }, () => { for (const s of [-1, 1]) b.at([s * 0.303, 0.478, -0.305], 0, () => b.cyl(0.0355, 0.034, 16)); });
+    b.set({ color: '#4b4f54', metal: 0.8, gloss: 0.5, dens: 120 }, () => { b.at([0, 0.09, 0], 0, () => b.cyl(0.024, 0.35, 14)); b.tube(curve([[0, 0.43, -0.1], [0, 0.42, -0.26], [0, 0.55, -0.305], [0, 0.72, -0.29]], 14), 0.013, 8); for (let i = 0; i < 5; i++) { const a = (i * Math.PI * 2) / 5; b.tube([[0, 0.1, 0], [Math.sin(a) * 0.15, 0.085, Math.cos(a) * 0.15], [Math.sin(a) * 0.27, 0.06, Math.cos(a) * 0.27]], 0.013, 8); b.at([Math.sin(a) * 0.27, 0.027, Math.cos(a) * 0.27], [0, a, Math.PI / 2], () => b.at([0, -0.012, 0], 0, () => b.cyl(0.026, 0.024, 14))); } });
   }));
 
   // ------------------------------------------------------------------ floor: rug, basket, cable
@@ -374,7 +360,7 @@ export function buildRoom(): Builder {
     b.set({ color: '#eef1f3', gloss: 0.05, dens: 200 }, () => { for (const [x, y, z, r] of [[0.03, 0.24, 0.02, 0.048], [-0.045, 0.25, -0.02, 0.044], [0.0, 0.285, -0.045, 0.04], [0.055, 0.262, -0.05, 0.036]]) b.at([x, y, z], x * 40, () => b.sheet(12, 8, r * 6, r * 3, (u, v) => { const a = u * Math.PI * 2, t = (v - 0.5) * Math.PI, k = r * (1 + 0.16 * Math.sin(a * 5 + t * 4) * Math.cos(t) + 0.1 * Math.sin(a * 3 - t * 7) * Math.cos(t)); return [Math.sin(a) * Math.cos(t) * k, Math.sin(t) * k, Math.cos(a) * Math.cos(t) * k]; })); });
   }));
   // a football, half under the desk
-  b.part('ball', () => b.at([0.33, 0.108, -0.98], 0.6, () => b.set({ color: '#ffffff', mat: 'art', gloss: 0.38, dens: 330 }, () => b.sheet(32, 20, 0.66, 0.33, (u, v) => { const a = u * Math.PI * 2, t = (v - 0.5) * Math.PI; return [Math.sin(a) * Math.cos(t) * 0.108, Math.sin(t) * 0.108, Math.cos(a) * Math.cos(t) * 0.108]; }, { tex: tex('ball') }))));
+  b.part('ball', () => b.at([0.33, 0.108, -0.98], 0.6, () => b.set({ color: '#ffffff', mat: 'art', gloss: 0.38, dens: 330 }, () => b.sheet(32, 20, 0.66, 0.33, (u, v) => { const a = u * Math.PI * 2, t = (v - 0.5) * Math.PI; return [Math.sin(a) * Math.cos(t) * 0.108, Math.sin(t) * 0.108, Math.cos(a) * Math.cos(t) * 0.108]; }, { tex: tex('ball') }))), { loose: true });
   // a scarf in the colours of the room, pinned under the shelf
   b.part('scarf', () => b.at([1.36, 1.147, R.z0 + 0.012], 0, () => {
     const hang = (x: number) => -0.018 * (1 - (x / 0.5) ** 2) + 0.004 * Math.sin(x * 21); b.set({ color: '#ffffff', mat: 'art', gloss: 0.05, dens: 260 }, () => b.sheet(44, 6, 1, 0.115, (u, v) => { const x = (u - 0.5); return [x, (v - 0.5) * 0.115 + hang(x), 0.004 + 0.005 * Math.sin(x * 26 + v * 2) + 0.004 * Math.sin(x * 61)]; }, { tex: tex('scarf') }));

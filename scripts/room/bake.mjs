@@ -23,7 +23,7 @@ const ART_AVG = [0.42, 0.33, 0.24];
 const pos = [], alb = [], flag = [], tex = { i: [], p: [], n: [] };
 for (const p of b.parts) {
   for (let t = 0; t < p.idx.length; t += 3) {
-    if (p.ghost) break;
+    if (p.ghost || p.loose) break;
     const v = [p.idx[t], p.idx[t + 1], p.idx[t + 2]]; if (b.charts[p.chart[v[0]]].open) continue;
     for (const k of v) pos.push(p.pos[k * 3], p.pos[k * 3 + 1], p.pos[k * 3 + 2]);
     const m = p.mat[v[0] * 4]; const c = m === MAT.art ? ART_AVG : [0, 1, 2].map((q) => p.col[v[0] * 3 + q]); alb.push(...c); flag.push(m === MAT.glow ? 1 : 0);

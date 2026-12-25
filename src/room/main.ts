@@ -3,6 +3,7 @@
 import { h, link, copy, store, calm, touch, wipe } from './ui';
 import { sfx, sound, play, deck, level, onDeck, rain, TAPES, vol, mix } from './audio';
 import { tape, onTime, dial } from './player';
+import { BALL, roll, kickFrom, type Roll } from './ball';
 import { CASSETTES, songSrc, coverSrc, appleUrl } from './tapes';
 import { createOs, type Hooks, type Look as DeskLook, type Os } from './os/shell';
 import { files } from './os/files';
@@ -129,30 +130,40 @@ const things: Record<string, Thing> = {
   dimmer: { name: 'Dimmer', tip: () => (E?.quiet ? 'Turn the room back up' : 'Quiet mode'), run: () => { if (!E) return; const on = !E.quiet; setQuiet(on); sfx('lamp'); E.act('dimmer', 0.4, (m, k) => { m.rotation.z = 0; void k; }); toast(on ? 'Quiet. Everything is turned down, and nobody is asking you to click anything.' : 'Back to normal.'); } },
   pda: { name: 'Handheld', tip: () => 'Pick it up', run: () => { sfx('click'); void pickUp(); } },
   router: { name: 'Router', run: () => { wig('router', 0.03); toast('Guest network, own VLAN, no default password.'); } },
-  jacket: { name: 'Jacket', parts: ['jacket', 'chair'], run: () => { E?.act(['jacket', 'chair'], 2.2, (m, k) => { m.rotation.y = Math.PI * 2 * (1 - (1 - k) ** 3); if (k >= 1) m.rotation.y = 0; }); toast('A windbreaker for the evening walk. It gets the good chair.'); } },
+  chair: { name: 'Chair', tip: () => 'Give it a turn', run: () => { E?.act('chair', 2.2, (m, k) => { m.rotation.y = Math.PI * 2 * (1 - (1 - k) ** 3); if (k >= 1) m.rotation.y = 0; }); toast('Most bugs are found on the second turn.'); } },
   keyboard: { name: 'Keyboard', run: () => { hop('keyboard', 0.012); for (let i = 0; i < 7; i++) setTimeout(() => sfx('key'), i * 70 + Math.random() * 40); toast('Escape is the green one. Always know your way out.'); } },
   mouse: { name: 'Mouse', run: () => { E?.act('mouse', 0.6, (m, k, r) => { m.position.x = r.x + Math.sin(k * 12) * 0.018 * (1 - k); }); sfx('click'); toast('It has a ball inside. Be gentle.'); } },
   note0: { name: 'Yellow note', tip: () => 'It says click me', run: () => void readNote('note0') }, note1: { name: 'Pink note', tip: () => 'Read the note', run: () => void readNote('note1') },
   plant: { name: 'Plant', run: () => { wig('plant', 0.05); toast('Watered on patch days, so about once a month.'); } }, cactus: { name: 'Cactus', run: () => { wig('cactus', 0.06); toast('Hardened by default.'); } },
   bed: { name: 'Bed', parts: ['bed', 'cushion'], run: () => { sfx('paper'); E?.act('cushion', 0.6, (m, k, r) => { m.position.y = r.y + Math.sin(k * Math.PI) * 0.07; m.rotation.z = Math.sin(k * Math.PI) * 0.25; }); toast(['Made this morning. That puts it ahead of the desk.', 'The cushion is load-bearing.', 'Most good ideas turn up here, about ten minutes after the light goes out.'][naps++ % 3]); } }, paper: { name: 'Crumpled paper', run: () => { hop('paper', 0.12); sfx('paper'); toast('A first draft. It said "critical" eleven times.'); } }, rug: { name: 'Rug', quiet: true, run: () => toast('Nothing under it. Good that you checked.') },
 };
-// the ball: rolls to the front leg of the desk, bounces off and rolls back, slowing down all the way. It turns exactly as far as it rolls, so it never slips, and only leaves the floor for a
-// hop at the leg. Worked out from the end: it has to stop where it started, which gives its speed after the bounce, and with that the kick
-let rolling = false; const BALL = { r: 0.108, from: [0.33, -0.98], leg: [DESK.x1 - 0.05, DESK.z1 - 0.06], half: 0.029, slow: 0.42, bounce: 0.72 };
-function kick() {
-  if (rolling || !E) return; rolling = true; sfx('kick'); const [x0, z0] = BALL.from, dx = BALL.leg[0] - x0, dz = BALL.leg[1] - z0, l = Math.hypot(dx, dz), ux = dx / l, uz = dz / l, D1 = l - BALL.half / Math.max(Math.abs(ux), Math.abs(uz)) - BALL.r, a1 = BALL.slow, v1 = Math.sqrt(2 * a1 * D1), hit = v1 / BALL.bounce, v0 = Math.sqrt(hit * hit + 2 * a1 * D1), t0 = (v0 - hit) / a1, t1 = v1 / a1, T = t0 + t1; let bumped = false;
-  E.act('ball', T, (m, k, r) => { const t = k * T, s = t < t0 ? v0 * t - (a1 * t * t) / 2 : D1 - (v1 * (t - t0) - (a1 * (t - t0) ** 2) / 2), q = t - t0; if (q >= 0 && !bumped) { bumped = true; if (k < 1) sfx('bump'); } const up = q > 0 && q < 0.2 ? 0.024 * 4 * (q / 0.2) * (1 - q / 0.2) : 0; m.position.set(r.x + ux * s, r.y + up, r.z + uz * s); m.quaternion.setFromAxisAngle(m.up.clone().set(uz, 0, -ux), s / BALL.r); if (k >= 1) { m.position.copy(r); m.quaternion.identity(); rolling = false; } });
-  toast(['Off the table leg and back. Good first touch.', 'Two in a row.', 'The neighbours downstairs have started counting too.', 'Hat-trick.', 'Full time. Extra time is at the desk.'][Math.min(kicks++, 4)]);
+// the ball: kicked any way, it bounces off what it meets and stays where it stops (ball.ts works out the whole way beforehand)
+let rolling = false, ballAt: { x: number; z: number; q: number[] } | null = null;
+function playBall(p: Roll) {
+  rolling = true; let next = 0; E!.act('ball', Math.max(0.05, p.time), (m, k) => {
+    const f = k * (p.n - 1), i = Math.min(p.n - 2, Math.floor(f)), t = f - i, A = i * 3, B = i * 4, mix = (a: Float32Array, n: number, w: number) => a[n] + (a[n + w] - a[n]) * t; m.position.set(mix(p.pos, A, 3), mix(p.pos, A + 1, 3), mix(p.pos, A + 2, 3));
+    const s = [0, 1, 2, 3].reduce((q, n) => q + p.turn[B + n] * p.turn[B + 4 + n], 0) < 0 ? -1 : 1; m.quaternion.set(...([0, 1, 2, 3].map((n) => p.turn[B + n] * (1 - t) + s * p.turn[B + 4 + n] * t) as [number, number, number, number])).normalize();
+    while (next < p.hits.length && p.hits[next].t <= k * p.time) { if (p.hits[next].v > 0.25 && k < 1) sfx('bump'); next++; }
+    if (k >= 1) { ballAt = { x: p.end[0], z: p.end[1], q: [...p.turn.slice(-4)] }; rolling = false; const w = waiting; waiting = null; w?.(); }
+  });
 }
+let waiting = null as (() => void) | null; const ballHere = () => ballAt ?? { x: BALL.home[0], z: BALL.home[1], q: [0, 0, 0, 1] }, cabinetOut = () => pulled.has('drawer') || pulled.has('lower');
+function kick() {
+  if (rolling || !E) return; sfx('kick'); const b = ballHere(); playBall(kickFrom(b.x, b.z, cabinetOut(), b.q, phone));
+  toast(['Good first touch.', 'Two in a row.', 'The neighbours downstairs have started counting too.', 'Hat-trick.', 'Full time. Extra time is at the desk.'][Math.min(kicks++, 4)]);
+}
+// a cabinet drawer that slides out pushes the ball away instead of going through it
+function clearBall() { const b = ballHere(); if (!E || Math.abs(b.x - 1.41) > 0.36 || b.z > -0.34) return; playBall(roll(b.x, b.z, b.x > 1.41 ? 0.2 : -0.3, 1.35, 'opening', b.q)); }
 // the torch: out of the drawer, into the visitor's hand. It shines where the mouse points until it is put back
 const torchEl = h('button.cta', { type: 'button', id: 'b-torch', hidden: true, onclick: () => torch(false) }, 'Put the torch back'); document.body.append(torchEl);
 function torch(on: boolean) { if (!E || E.torchOn === on) return; sfx('lamp'); E.torch(on, !fresh); const m = E.meshes.get('torch'); if (m) m.visible = !on; torchEl.hidden = !on; if (on) { if (mode === 'look') closeCard(); if (px || py) E.aimTorch((px / innerWidth) * 2 - 1, (py / innerHeight) * 2 - 1); toast(fresh ? 'Point it anywhere. It is best with the lamp and the string lights off.' : 'It works, but only just. There are two batteries in the other drawer.'); } }
-const owner = new Map<string, string>(); for (const [id, t] of Object.entries(things)) for (const p of t.parts ?? [id]) owner.set(p, id); owner.set('shelf', 'books'); owner.set('chair', 'jacket'); owner.set('cabinet', 'lower');
+const owner = new Map<string, string>(); for (const [id, t] of Object.entries(things)) for (const p of t.parts ?? [id]) owner.set(p, id); owner.set('shelf', 'books'); owner.set('cabinet', 'lower');
 
 // ---------------------------------------------------------------- drawers. Each one slides out with what lies in it, and stays open until it is closed
 const pulled = new Set<string>(), unlocked = () => Number(store.get('lock') ?? 0) > 0 || store.get('lock') === '0'; const WITH: Record<string, string[]> = { ldrawer: ['ldrawer', 'tape4', 'floppies', 'pencils', 'batteries'], rdrawer: ['rdrawer', 'notebook', 'torch', 'keys', 'stick', 'bands'], drawer: ['drawer'], lower: ['lower'] };
 function pull(id: 'ldrawer' | 'rdrawer' | 'drawer' | 'lower') {
-  const on = !pulled.has(id), v = id === 'ldrawer' || id === 'rdrawer' ? PULL.desk : PULL.cabinet; if (on) pulled.add(id); else pulled.delete(id); sfx('drawer'); E?.light(WITH[id], on ? (id === 'drawer' ? 0.28 : 0.62) : 0);
+  if (rolling && (id === 'drawer' || id === 'lower')) { waiting ??= () => { things[id].run(); }; return false; }
+  const on = !pulled.has(id), v = id === 'ldrawer' || id === 'rdrawer' ? PULL.desk : PULL.cabinet; if (on) pulled.add(id); else pulled.delete(id); if (on && (id === 'drawer' || id === 'lower')) clearBall(); sfx('drawer'); E?.light(WITH[id], on ? (id === 'drawer' ? 0.28 : 0.62) : 0);
   E?.act(WITH[id], 0.7, (m, k, r) => { const e = on ? 1 - (1 - k) ** 3 : (1 - k) ** 3; m.position.set(r.x + v[0] * e, r.y, r.z + v[2] * e); });
   return on;
 }
@@ -257,7 +268,7 @@ const showTip = (id: string | null, extra = '') => { if (!id || (mode !== 'room'
 const hideTip = () => tip.classList.remove('on');
 function aim(x: number, y: number) {
   if (E && mode === 'desk') { const q = E.pick(x, y)?.id, on = q === 'note0' || q === 'note1'; view.style.cursor = on ? 'pointer' : ''; return; } if (!E || (mode !== 'room' && mode !== 'look')) return; const p = E.pick(x, y); let id = p ? owner.get(p.id) ?? null : null; const one = mode === 'look' && browsing && p && /^tape[0-3]$/.test(p.id) ? Number(p.id[4]) : -1; if (mode === 'look') { if (browsing) lift(one); if (!inDrawer(id)) id = null; } const b = id === 'books' && p!.id === 'books' ? p!.book : -1;
-  if (id !== hot || b !== book) { hot = id; book = b; E.hover(id ? things[id].parts ?? [id, ...(id === 'jacket' ? ['chair'] : [])] : [], b); view.style.cursor = id ? 'pointer' : ''; } if (browsing) { view.style.cursor = one >= 0 ? 'pointer' : ''; E.hover(one >= 0 ? [`tape${one}`] : []); } const w = b >= 0 ? D.writeups[b] : null; showTip(id, w ? `${w.title} · ${w.level}` : '');
+  if (id !== hot || b !== book) { hot = id; book = b; E.hover(id ? things[id].parts ?? [id] : [], b); view.style.cursor = id ? 'pointer' : ''; } if (browsing) { view.style.cursor = one >= 0 ? 'pointer' : ''; E.hover(one >= 0 ? [`tape${one}`] : []); } const w = b >= 0 ? D.writeups[b] : null; showTip(id, w ? `${w.title} · ${w.level}` : '');
 }
 let raf = 0; view.addEventListener('pointermove', (e) => { px = e.clientX; py = e.clientY; if (drag) { const dx = e.clientX - drag.x; if (Math.abs(e.clientX - drag.x0) > 7) drag.moved = true; if (drag.moved) { E?.pan(-dx * 0.0032 * (innerWidth < 700 ? 1.25 : 0.8)); drag.x = e.clientX; } return; } if (e.pointerType === 'touch') return; E?.point((px / innerWidth) * 2 - 1, (py / innerHeight) * 2 - 1); if (!raf) raf = requestAnimationFrame(() => { raf = 0; aim(px, py); }); });
 let drag: { x: number; x0: number; moved: boolean } | null = null;

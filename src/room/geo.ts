@@ -10,6 +10,7 @@ export type MatName = keyof typeof MAT;
 export interface Part {
   id: string; pos: number[]; nor: number[]; uv: number[]; lm: number[]; chart: number[]; col: number[]; mat: number[]; idx: number[];
   hidden?: boolean;   // used by the baker only (it blocks light, it is never drawn)
+  loose?: boolean;    // moves about: it gets light but leaves no shadow in the baked light (the engine draws that)
   ghost?: boolean;    // receives light in the baker but blocks nothing and is not drawn (a place to read light from)
 }
 // open: the inside of a drawer. It gets the light of the place it slides out to, and blocks none itself (nobody sees it while it is shut)
