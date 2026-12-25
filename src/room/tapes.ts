@@ -6,13 +6,13 @@ export const songUrl = (s: Song) => `https://open.spotify.com/track/${s.id}`;
 export interface Cassette { label: string; name: string; hidden?: boolean; ink: string; paper: string; songs: Song[] }
 const nfak = 'Nusrat Fateh Ali Khan', arijit = 'Arijit Singh';
 export const CASSETTES: Cassette[] = [
-  { label: 'NFAK', name: 'NFAK', ink: '#1d3f8a', paper: '#f2ead2', songs: [
+  { label: 'LATE NIGHT', name: 'Late night', ink: '#1d3f8a', paper: '#f2ead2', songs: [
     { id: '3JpgL5TzK5mqcwjPUKlF54', title: 'Halka Halka Saroor', by: nfak }, { id: '48NOGLR1kttuaPAQMKQavI', title: 'Sanson Ki Mala', by: nfak }, { id: '4sNiMTu47WkUgW87qeUlWF', title: 'Mere Rashke Qamar', by: nfak }, { id: '0FTfaxNtqgYbqPPcrWQ1IS', title: 'Kali Kali Zulfon Ke Phande', by: nfak }, { id: '60I2AHb0MzcbZaUuBWiN3k', title: 'Tumhain Dillagi Bhool Jani Paray Gi', by: nfak } ] },
-  { label: 'PUNJABI', name: 'Punjabi', ink: '#a8301c', paper: '#f4d98a', songs: [
+  { label: 'LONG DRIVE', name: 'Long drive', ink: '#a8301c', paper: '#f4d98a', songs: [
     { id: '6Cropg224Nfp3jNWjKuQjy', title: 'Bolve', by: 'Sukshinder Shinda, Madan Maddi' }, { id: '0fl2taf7rAfujxUOuyoZeq', title: 'Yaar Anmulle', by: 'Sharry Mann' }, { id: '5lCZL5Y3ft96K2wxXoT0fZ', title: 'Ki Samjhaiye', by: 'Amrinder Gill' }, { id: '5ZLkihi6DVsHwDL3B8ym1t', title: 'One Love', by: 'Shubh' }, { id: '4eBvRhTJ2AcxCsbfTUjoRp', title: 'Cheques', by: 'Shubh' }, { id: '4d2jV5fmX6hbRwaRbY39dt', title: 'Wavy', by: 'Karan Aujla' } ] },
-  { label: 'HINDI', name: 'Hindi', ink: '#5b2a86', paper: '#e9dff2', songs: [
+  { label: 'RAINY DAY', name: 'Rainy day', ink: '#5b2a86', paper: '#e9dff2', songs: [
     { id: '23T4WcVkvuaAEOgXr848i1', title: 'Tera Mera Rishta', by: 'Mustafa Zahid' }, { id: '1UWacd8x8tPPwmrPB1MoBI', title: 'Ae Dil Hai Mushkil', by: arijit }, { id: '5O932cZmzOZGOGZz9RHx20', title: 'Khairiyat', by: arijit }, { id: '6bmmHeCvZI92pRiTHxEdTC', title: 'O Maahi', by: arijit }, { id: '1ccZZf0IQi5y0bHMl2aGDF', title: 'Gulabi Aankhen', by: 'Sanam' }, { id: '1YMLgvsQdE27r30q0fsLeV', title: 'Tera Fitoor', by: arijit } ] },
-  { label: 'HIGH ENERGY', name: 'High energy', ink: '#14532d', paper: '#cfe8b0', songs: [
+  { label: 'TOO LOUD', name: 'Too loud', ink: '#14532d', paper: '#cfe8b0', songs: [
     { id: '3s6ltUrI93LBKU8taezsLn', title: 'Magic in the Air', by: 'Magic System, Chawki' }, { id: '2zIkurd3HNQrk1dnjHwi7y', title: 'Football', by: 'Mansour' }, { id: '6M6Jgms4Z3x5xYLbnMk5TU', title: 'Naam Chale', by: 'Vikram Sarkar' } ] },
   // not on the desk: it has to be found
   { label: 'do not lend', name: 'The tape from the drawer', hidden: true, ink: '#23262b', paper: '#ffffff', songs: [
