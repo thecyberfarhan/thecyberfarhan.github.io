@@ -2,7 +2,7 @@
 import Minimal from '../../../layouts/Minimal.astro';
 import Contents from '../../../minimal/Contents.astro';
 import { prose, dropTime, paragraphs } from '../../../minimal/prose';
-import { writeupLine } from '../../../minimal/short';
+import { writeupLine, writeupAbout } from '../../../minimal/short';
 import { writeups, fmtDate, type Writeup } from '../../../data/site';
 
 export function getStaticPaths() {
@@ -21,7 +21,7 @@ const words = all.map((s) => s.html).join(' ').replace(/<[^>]+>/g, ' ').split(/\
 const minutes = Math.max(2, Math.round(words / 220));
 const sections = await Promise.all(all.map(async (s) => ({ id: s.id, label: s.label, html: await prose(s.html) })));
 ---
-<Minimal title={`${w.title}, ${w.platform} writeup | Farhan Hussain | Minimal`} description={writeupLine(w)} section="writeups" full={`/writeups/${w.slug}.html`} ogImage={`/og/writeups/${w.slug}.jpg`}>
+<Minimal title={`${w.title}, ${w.platform} writeup | Farhan Hussain`} description={writeupAbout(w)} section="writeups" full={`/writeups/${w.slug}.html`} ogImage={`/og/writeups/${w.slug}.jpg`} ogAlt={`${w.title} on ${w.platform}, the way in as a short list of steps`}>
   <div class="read">
     <article>
       <h1>{w.title}</h1>

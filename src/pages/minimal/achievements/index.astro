@@ -1,0 +1,45 @@
+---
+import Minimal from '../../../layouts/Minimal.astro';
+import { ACHIEVEMENTS } from '../../../minimal/achievements';
+import { SITE, STATS, CERTS, writeups } from '../../../data/site';
+
+const exams = CERTS.filter((c) => c.result === 'Certified');
+const won = CERTS.find((c) => c.result === '1st place');
+const description = `What Farhan Hussain has achieved so far: ${exams.map((c) => c.title).join(', ')} certified${won ? `, 1st place at ${won.title} with his team` : ''}, top ${STATS.thmRank}% on TryHackMe and ${writeups.length} writeups. With proof.`;
+const jsonld = {
+  '@context': 'https://schema.org',
+  '@type': 'ProfilePage',
+  name: 'Achievements',
+  url: `${SITE.url}/minimal/achievements/`,
+  mainEntity: {
+    '@type': 'Person',
+    name: SITE.name,
+    url: `${SITE.url}/`,
+    jobTitle: SITE.role,
+    sameAs: [SITE.github, SITE.linkedin, SITE.tryhackme],
+    hasCredential: exams.map((c) => ({ '@type': 'EducationalOccupationalCredential', name: `${c.title}, ${c.detail}`, credentialCategory: 'certification', identifier: c.ids[0], recognizedBy: { '@type': 'Organization', name: c.issuer } })),
+    ...(won && { award: `${won.result}, ${won.title} (team)` }),
+  },
+};
+---
+<Minimal title="Achievements | Farhan Hussain" description={description} section="achievements" full="/#record" original jsonld={jsonld}>
+  <h1 class="page long">Achievements</h1>
+  {ACHIEVEMENTS.map((g) => (
+    <section class="part" id={g.id}>
+      <h2>{g.name}</h2>
+      <ul>
+        {g.items.map((a) => (
+          <li class="feat">
+            <p class="big">{a.big}</p>
+            <div>
+              <h3>{a.title}</h3>
+              <p>{a.text}</p>
+              {a.ids && <p>ID {a.ids.map((id, i) => <>{i > 0 && ', '}<span class="nw">{id}</span></>)}</p>}
+              {a.links && <p class="links">{a.links.map(([label, href, spoken]) => <><a href={href} aria-label={spoken}>{label}</a>{' '}</>)}</p>}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  ))}
+</Minimal>

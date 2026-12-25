@@ -3,7 +3,6 @@ import { writeupLine } from './short';
 import type { Writeup } from '../data/site';
 interface Props { w: Writeup }
 const { w } = Astro.props;
-const about = [w.platform, w.difficulty].filter(Boolean).join(', ');
-const words = `${w.title} ${w.slug} ${about} ${writeupLine(w)} ${w.tldrHtml.replace(/<[^>]+>/g, '')} ${w.tools.join(' ')}`.toLowerCase();
+const words = `${w.title} ${w.slug} ${w.platform} ${w.difficulty} ${w.date} ${writeupLine(w)} ${w.tldrHtml.replace(/<[^>]+>/g, '')} ${w.tools.join(' ')}`.toLowerCase();
 ---
-<li data-words={words}><a class="row" href={`/minimal/writeups/${w.slug}.html`}><time class="day" datetime={w.date}>{w.date}</time><b>{w.title}</b><span class="what">{writeupLine(w)}</span><span class="about">{about}</span></a></li>
+<li data-words={words} data-level={w.difficulty}><a class="row" href={`/minimal/writeups/${w.slug}.html`}><b><span>{w.title}</span></b><span class="what">{writeupLine(w)}</span><span class="fact">{w.difficulty}</span><span class="site">{w.platform}</span></a></li>

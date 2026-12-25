@@ -1,12 +1,20 @@
 ---
 import { projectLine } from './short';
-interface Props { items: { name: string; tagline: string; slug?: string; status?: string }[] }
+import type { SyncedProject, ManualProject } from '../data/site';
+interface Props { items: (SyncedProject | ManualProject)[] }
 const { items } = Astro.props;
+// what stands at the end of the line: bugs fixed in a fork, the language of everything else
+const fact = (p: SyncedProject | ManualProject) => {
+  const fixes = 'stats' in p ? p.stats?.fixes : 0;
+  if (fixes) return `${fixes} bug${fixes === 1 ? '' : 's'} fixed`;
+  const langs = p.language?.replace(/\s*\(.*\)$/, '').split(', ') ?? [];
+  return langs.length < 3 ? langs.join(', ') : '';
+};
 ---
-<ul class="pairs">
+<ul>
   {items.map((p) => (
-    <li>{p.slug
-      ? <a href={`/minimal/projects/${p.slug}.html`}><b>{p.name}</b><span>{projectLine(p)}</span></a>
-      : <div><b>{p.name}</b><span>{projectLine(p)} {p.status}.</span></div>}</li>
+    <li>{'slug' in p
+      ? <a class="row short" href={`/minimal/projects/${p.slug}.html`}><b><span>{p.name}</span></b><span class="what">{projectLine(p)}</span><span class="fact">{fact(p)}</span></a>
+      : <div class="row short"><b><span>{p.name}</span></b><span class="what">{projectLine(p)} {p.status}.</span><span class="fact">{fact(p)}</span></div>}</li>
   ))}
 </ul>

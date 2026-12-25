@@ -3,13 +3,13 @@ import Minimal from '../../../layouts/Minimal.astro';
 import ProjectList from '../../../minimal/ProjectList.astro';
 import { syncedProjects, manualProjects, FEATURED_PROJECT } from '../../../data/site';
 
-const order = ['Original', 'Field note', 'Personal'];
-const mine = [...syncedProjects.filter((p) => p.kind !== 'Fork'), ...manualProjects]
-  .sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind) || Number('slug' in b && b.slug === FEATURED_PROJECT) - Number('slug' in a && a.slug === FEATURED_PROJECT));
-const forks = syncedProjects.filter((p) => p.kind === 'Fork');
+const all = [...syncedProjects, ...manualProjects];
+const first = (p: (typeof all)[number]) => Number('slug' in p && p.slug === FEATURED_PROJECT);
+const groups = ([['mine', 'My tools', 'Original'], ['forks', 'Forks I fixed', 'Fork'], ['reports', 'Reports', 'Field note'], ['personal', 'Personal', 'Personal']] as const)
+  .map(([id, name, kind]) => ({ id, name, items: all.filter((p) => p.kind === kind).sort((a, b) => first(b) - first(a)) }))
+  .filter((g) => g.items.length);
 ---
-<Minimal title="Projects | Farhan Hussain | Minimal" description={`${mine.length + forks.length} projects by Farhan Hussain: his own security tools, and tools by others that he fixed.`} section="projects" full="/projects/">
+<Minimal title="Projects | Farhan Hussain" description={`${all.length} projects by Farhan Hussain, penetration tester: his own security tools for web, API and network testing, and open source tools he fixed.`} section="projects" full="/projects/">
   <h1 class="page">Projects</h1>
-  <section class="part"><h2>Mine</h2><ProjectList items={mine} /></section>
-  <section class="part"><h2>Forks I fixed</h2><ProjectList items={forks} /></section>
+  {groups.map((g) => <section class="part" id={g.id}><h2>{g.name}</h2><ProjectList items={g.items} /></section>)}
 </Minimal>

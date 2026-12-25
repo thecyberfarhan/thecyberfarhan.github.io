@@ -26,19 +26,27 @@
   & :focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
   & [hidden] { display: none !important; }
 
-  & body { margin: 0 auto; max-width: 1080px; padding: 0 28px; background: var(--bg); color: var(--ink); font: 400 17px/1.7 var(--text); overflow-wrap: break-word; }
+  & body { margin: 0 auto; max-width: 1160px; padding: 0 28px; background: var(--bg); color: var(--ink); font: 400 17px/1.7 var(--text); overflow-wrap: break-word; }
   & p, & ul, & ol, & pre, & blockquote, & h1, & h2, & h3 { margin: 0; padding: 0; }
   & ul, & ol { list-style: none; }
   & a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 4px; }
-  & a:hover { background: var(--mark); color: var(--on-mark); }
   & button { font: inherit; color: inherit; cursor: pointer; }
+
+  /* One behaviour for everything that can be clicked: its words get the marker, under the mouse, on a press and
+     with keyboard focus (which adds the outline). In a list the words are the title of the line. */
+  & :is(a:not(.row), button, .row b span):is(:active, :focus-visible), & .row:is(:active, :focus-visible) b span { background: var(--mark); color: var(--on-mark); box-shadow: -4px 0 0 var(--mark), 4px 0 0 var(--mark); }
+  & .row:focus-visible :is(.what, .fact, .site) { color: var(--ink); }
+  @media (hover: hover) {
+    & :is(a:not(.row), button):hover, & .row:any-link:hover b span { background: var(--mark); color: var(--on-mark); box-shadow: -4px 0 0 var(--mark), 4px 0 0 var(--mark); }
+    & .row:any-link:hover :is(.what, .fact, .site) { color: var(--ink); }
+  }
   & .dim { color: var(--dim); }
   & .skip { position: absolute; left: 28px; top: -80px; padding: 6px 12px; background: var(--mark); color: var(--on-mark); z-index: 2; }
   & .skip:focus { top: 10px; }
 
   /* Departure Mono is drawn on a grid of 11 pixels, so titles only use multiples of 11 and stay sharp */
   & h1, & h2 { font-family: var(--title); font-weight: 400; }
-  & h1 { font-size: 77px; line-height: 1; }
+  & h1 { font-size: 77px; line-height: 1; margin-left: calc(-1em / 11); } /* the first letter starts one square in */
   & h2 { font-size: 33px; line-height: 1.1; }
 
   /* ---- top and bottom ---- */
@@ -48,45 +56,54 @@
   & .top nav a { padding: 5px 0; text-decoration: none; }
   & .top nav a[aria-current] { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 6px; }
   & .top nav button { border: 0; background: none; padding: 5px 0; color: var(--dim); }
-  & .top nav button:hover { background: var(--mark); color: var(--on-mark); }
   & .foot { padding: 30px 0 60px; color: var(--dim); font-size: 15px; }
 
-  /* ---- home ---- */
-  & .lead { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 44px; align-items: end; padding: 0 0 84px; }
-  & .lead h1 { font-size: 66px; line-height: 0.92; padding-bottom: 20px; }
-  & .lead p { font-size: 20px; line-height: 1.5; max-width: 34ch; }
-  & .lead p + p { color: var(--dim); font-size: 17px; padding: 10px 0 14px; }
-  & .links { display: flex; flex-wrap: wrap; gap: 0 14px; font-size: 16px; }
-  & .links a { display: inline-block; padding: 4px 0; }
+  /* ---- home: the name is the picture ---- */
+  & .hero { display: grid; grid-template-columns: minmax(0, 1fr) 392px; gap: 40px; align-items: start; padding: 72px 0 104px; }
+  & .hero h1 { grid-column: 1 / -1; font-size: 121px; line-height: 0.9; }
+  & .hero .say { font-size: 30px; line-height: 1.35; max-width: 21em; text-wrap: balance; }
+  & .hero div { padding-top: 6px; }
+  & .hero div p { color: var(--dim); }
+  & .links { display: flex; flex-wrap: wrap; gap: 0 18px; }
+  & .links a { padding: 4px 0; }
+  & .hero .links { padding-top: 12px; }
+  & .hero .links a { color: var(--ink); }
 
-  /* the Mask, 124 letters wide and 78 lines high. Brighter parts are stronger letters in both themes */
-  & .mask { --size: min(8px, max(6px, (100vh - 80px) / 78)); margin: 0; font: 700 var(--size)/1 var(--code); font-variant-ligatures: none; white-space: pre; overflow: hidden; contain: content; user-select: none; -webkit-user-select: none; }
-  & .mask i { font-style: normal; }
-  & .l0 { opacity: 0.12; } & .l1 { opacity: 0.22; } & .l2 { opacity: 0.32; } & .l3 { opacity: 0.44; } & .l4 { opacity: 0.56; } & .l5 { opacity: 0.68; } & .l6 { opacity: 0.8; } & .l7 { opacity: 0.92; }
-  &[data-theme='light'] :is(.l0, .l1) { opacity: 0.26; }
+  /* ---- sections: the name on the left stays in view while its lines go by ---- */
+  & .page { font-size: 77px; padding: 56px 0 44px; }
+  & .part { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 0 30px; padding-bottom: 76px; }
+  & .part > h2 { position: sticky; top: 14px; align-self: start; font-size: 22px; line-height: 1.3; padding-top: 11px; }
+  & :is(.page ~ .part, #list .part) { padding-bottom: 48px; }
+  & .part li { border-top: 1px solid var(--line); }
+  & .more { border-top: 1px solid var(--line); padding-top: 14px; }
 
-  & .part { padding-bottom: 72px; }
-  & .part h2 { padding-bottom: 14px; }
-  & .more { padding-top: 14px; }
-  & .page { padding: 34px 0 30px; }
-  & .page + .part { padding-top: 24px; }
+  /* ---- lists: one line each, the whole line is the link ---- */
+  & .row { display: grid; grid-template-columns: 220px minmax(0, 1fr) 76px 104px; gap: 0 20px; align-items: baseline; padding: 10px 0; line-height: 1.6; text-decoration: none; }
+  & .row.short { grid-template-columns: 250px minmax(0, 1fr) auto; }
+  & .row b { font-size: 18px; }
+  & .row b span { -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+  & .row .what { font-size: 16px; text-wrap: pretty; }
+  & .row :is(.fact, .site) { font-size: 15px; }
+  & .row :is(.what, .site, .fact) { color: var(--dim); }
 
-  /* ---- lists: one line each, the whole line is the link and gets the marker ---- */
-  & .row { display: grid; grid-template-columns: 92px 200px minmax(0, 1fr) auto; gap: 0 20px; align-items: baseline; padding: 8px 0; text-decoration: none; }
-  & .row .day { font: 400 14px/1.7 var(--code); }
-  & .row span, & .row .day, & .pairs span { color: var(--dim); }
-  & .row .about { font-size: 15px; text-align: right; }
-  & .pairs li > * { display: grid; grid-template-columns: 312px minmax(0, 1fr); gap: 0 20px; padding: 8px 0; text-decoration: none; }
-  & .row:hover, & .pairs li > a:hover { box-shadow: -10px 0 0 var(--mark), 10px 0 0 var(--mark); }
-  & .row:hover :is(span, .day), & .pairs li > a:hover span { color: var(--on-mark); }
-  & .certs li > * { grid-template-columns: 312px minmax(0, 1fr) auto; }
-  & .certs p { display: flex; gap: 0 20px; }
+  /* ---- achievements: the result large, then what it is and where to check it ---- */
+  & .feat { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 0 20px; align-items: start; padding: 20px 0; }
+  & .feat .big { font: 400 33px/1.1 var(--title); }
+  & .feat h3 { font: 700 18px/1.6 var(--text); }
+  & .feat h3 ~ p:not(.links) { color: var(--dim); font-size: 16px; text-wrap: pretty; }
+  & .feat .links { font-size: 16px; }
+  & .part:has(.feat) > h2 { padding-top: 24px; }
 
-  & .find { display: flex; flex-wrap: wrap; gap: 6px 20px; align-items: baseline; padding: 0 0 26px; }
+  & .find { display: flex; flex-wrap: wrap; gap: 8px 32px; align-items: baseline; padding: 0 0 40px; }
   & .find input { flex: 0 1 340px; min-width: 0; font: inherit; color: var(--ink); background: none; border: 0; border-bottom: 1px solid var(--dim); border-radius: 0; padding: 7px 0; -webkit-appearance: none; appearance: none; }
   & .find input::placeholder { color: var(--dim); opacity: 1; }
   & .find input:focus { outline: 0; border-bottom: 2px solid var(--focus); padding-bottom: 6px; }
-  & .find p { color: var(--dim); font-size: 15px; }
+  & .find div { display: flex; gap: 0 20px; }
+  & .find button { border: 0; background: none; padding: 5px 0; font-size: 16px; color: var(--dim); }
+  & .find button[aria-pressed='true'] { color: var(--ink); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 6px; }
+  & .find button:is(:active, :focus-visible) { color: var(--on-mark); background: var(--mark); }
+  @media (hover: hover) { & .find button:hover { color: var(--on-mark); background: var(--mark); } }
+  & .find p { color: var(--dim); font-size: 15px; margin-left: auto; }
 
   /* ---- reading: writeups and project pages ---- */
   & .read { max-width: 680px; margin: 0 auto; }
@@ -110,7 +127,8 @@
   & .prose blockquote { padding-left: 18px; border-left: 4px solid var(--line); }
   & code { font-family: var(--code); font-size: 0.88em; }
   & .prose :not(pre) > code { background: var(--panel); padding: 2px 5px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
-  & .prose a:hover code { background: none; }
+  & .prose a:is(:active, :focus-visible) code { background: none; }
+  @media (hover: hover) { & .prose a:hover code { background: none; } }
   & .nw { white-space: nowrap; }
 
   /* what was typed has the marker beside it, what came back sits quietly underneath */
@@ -127,7 +145,8 @@
   & .block.cmd + .block.out { border-left: 4px solid var(--line); }
   & .block.cmd + .block.out pre { padding-top: 6px; }
   & .copy { position: absolute; top: 4px; right: 4px; border: 0; background: var(--panel); color: var(--dim); font: 400 13px/1 var(--text); padding: 10px; }
-  & .copy:hover { background: var(--mark); color: var(--on-mark); }
+  & .copy:is(:active, :focus-visible) { background: var(--mark); color: var(--on-mark); }
+  @media (hover: hover) { & .copy:hover { background: var(--mark); color: var(--on-mark); } }
   & .block { --mn-foreground: var(--ink); --mn-background: transparent; --mn-token-constant: var(--ink); --mn-token-string: var(--ink); --mn-token-comment: var(--dim); --mn-token-keyword: var(--ink); --mn-token-parameter: var(--ink); --mn-token-function: var(--ink); --mn-token-string-expression: var(--ink); --mn-token-punctuation: var(--ink); --mn-token-link: var(--ink); }
 
   & .table-wrap { overflow-x: auto; scrollbar-width: thin; }
@@ -141,26 +160,29 @@
   & .turn span { display: block; color: var(--dim); font-size: 15px; line-height: 1.4; }
   & .turn a { text-decoration: none; }
   & .turn a b { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
-  & .turn a:hover span { color: var(--on-mark); }
+  & .turn a:is(:active, :focus-visible) span { color: var(--on-mark); }
+  @media (hover: hover) { & .turn a:hover span { color: var(--on-mark); } }
 
   @media (min-width: 1100px) {
     & .read:has(.contents) { max-width: none; display: grid; grid-template-columns: 680px minmax(0, 1fr); gap: 0 64px; }
-    & .contents { display: block; position: sticky; top: 30px; align-self: start; max-height: calc(100vh - 60px); overflow-y: auto; margin-top: 52px; font-size: 15px; line-height: 1.4; color: var(--dim); }
+    & .contents { display: block; position: sticky; top: 30px; align-self: start; max-height: calc(100vh - 60px); overflow-y: auto; margin: 52px 0 0 -8px; padding: 0 8px; font-size: 15px; line-height: 1.4; color: var(--dim); }
     & .contents b { display: block; color: var(--ink); padding-bottom: 5px; }
-    & .contents a { display: block; padding: 5px 0; text-decoration: none; }
-    & .contents a:hover { color: var(--on-mark); }
+    & .contents a { display: block; width: fit-content; padding: 5px 0; text-decoration: none; }
   }
 
-  @media (max-width: 1080px) { & .lead { gap: 32px; } & .lead h1 { font-size: 55px; } }
+  /* the name always fills the line: 14 letters in one line, or 7 and 7 on a phone */
+  @media (max-width: 1159px) { & .hero h1 { font-size: 99px; } }
+  @media (max-width: 959px) { & .hero h1 { font-size: 77px; } & .hero { grid-template-columns: minmax(0, 1fr); gap: 28px; padding: 48px 0 72px; } }
+  @media (max-width: 760px) { & .hero h1 { font-size: 66px; } }
+  @media (max-width: 1080px) {
+    & .row { grid-template-columns: 210px minmax(0, 1fr) 76px; }
+    & .row .site { display: none; }
+  }
   @media (max-width: 980px) {
     & h1 { font-size: 66px; }
-    & .lead { grid-template-columns: minmax(0, 1fr); gap: 26px; padding-bottom: 60px; }
-    & .lead h1 { font-size: 66px; }
-    & .mask { --size: min(8px, (100vw - 56px) / 74.5); }
-    & .row { grid-template-columns: 92px minmax(0, 1fr) auto; }
-    & .row .what { display: none; }
-    & .pairs li > * { grid-template-columns: 270px minmax(0, 1fr); }
-    & .certs li > * { grid-template-columns: 270px minmax(0, 1fr) auto; }
+    & .page { font-size: 66px; padding: 40px 0 30px; }
+    & .part { grid-template-columns: minmax(0, 1fr); padding-bottom: 56px; }
+    & .part > h2, & .part:has(.feat) > h2 { position: static; padding: 0 0 12px; }
   }
   @media (max-width: 720px) {
     & body { padding: 0 20px; }
@@ -169,17 +191,20 @@
     & .skip { left: 20px; }
     & .top nav { margin-left: 0; gap: 0 20px; }
     & .top nav :is(a, button) { padding: 8px 0; }
-    & .lead { gap: 20px; }
-    & .links { font-size: 15px; }
-    & .mask { --size: calc((100vw - 40px) / 74.5); }
-    & .row { grid-template-columns: minmax(0, 1fr) auto; padding: 9px 0; }
-    & .row .day { display: none; }
-    & .pairs li > *, & .certs li > * { grid-template-columns: minmax(0, 1fr); padding: 9px 0; }
-    & .pairs span { line-height: 1.5; }
-    & .certs p a { padding: 6px 0; }
-    & .page { padding: 20px 0 22px; }
+    & .hero { gap: 22px; padding: 28px 0 56px; }
+    & .hero h1 { font-size: 88px; width: min-content; }
+    & .hero .say { font-size: 23px; line-height: 1.4; }
+    & .links { gap: 0 14px; font-size: 15px; }
+    & .feat .links { gap: 0 20px; }
+    & .links a { padding: 7px 0; }
+    & .page { font-size: 44px; padding: 26px 0 24px; }
+    & .row, & .row.short { grid-template-columns: minmax(0, 1fr) auto; gap: 0 16px; padding: 11px 0; }
+    & .row .what { grid-area: 2 / 1 / 3 / 3; line-height: 1.5; }
+    & .row .fact { grid-area: 1 / 2; }
+    & .feat { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+    & .find { gap: 10px 20px; padding-bottom: 30px; }
     & .find input { flex: 1 1 100%; }
-    & .part { padding-bottom: 56px; }
+    & .find button { padding: 8px 0; }
     & .read h1 { padding-top: 22px; }
     & .intro { font-size: 20px; }
     & .prose { font-size: 17px; }
@@ -190,7 +215,9 @@
     & .block.out:not(.cmd + .out) pre { padding-left: 20px; }
     & table { font-size: 15px; }
   }
-  @media (max-width: 345px) { & h1 { font-size: 33px; } & .lead h1 { font-size: 55px; } }
+  @media (max-width: 440px) { & .hero h1 { font-size: 66px; } }
+  @media (max-width: 374px) { & .page.long { font-size: 33px; } }
+  @media (max-width: 345px) { & h1, & .page { font-size: 33px; } & .hero h1 { font-size: 55px; } & .top nav { gap: 0 14px; font-size: 14px; } }
 
   /* paper: black on white, no navigation */
   @media print {

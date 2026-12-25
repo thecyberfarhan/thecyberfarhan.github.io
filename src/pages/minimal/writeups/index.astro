@@ -2,30 +2,52 @@
 import Minimal from '../../../layouts/Minimal.astro';
 import WriteupRow from '../../../minimal/WriteupRow.astro';
 import { writeups } from '../../../data/site';
+
+const month = (d: string) => new Date(d + 'T00:00:00Z').toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+const months = [...new Set(writeups.map((w) => w.date.slice(0, 7)))].map((m) => ({ m, name: month(`${m}-01`), items: writeups.filter((w) => w.date.startsWith(m)) }));
+const LEVELS = ['Easy', 'Medium', 'Hard'];
 ---
-<Minimal title="Writeups | Farhan Hussain | Minimal" description={`All ${writeups.length} writeups by Farhan Hussain from TryHackMe and Hack The Box, newest first.`} section="writeups" full="/writeups/">
+<Minimal title="Writeups | Farhan Hussain" description={`${writeups.length} hacking writeups by Farhan Hussain from TryHackMe and Hack The Box. Every box is explained step by step, from the first scan. Search by name, tool or level.`} section="writeups" full="/writeups/">
   <h1 class="page">Writeups</h1>
   <form class="find" id="find" role="search" hidden>
-    <input id="q" type="search" placeholder="Search a box, tool or level" aria-label="Search writeups" autocomplete="off" spellcheck="false" maxlength="80" />
+    <input id="q" type="search" placeholder="Search a box or a tool" aria-label="Search writeups" autocomplete="off" spellcheck="false" maxlength="80" />
+    <div role="group" aria-label="Level">
+      <button type="button" data-pick="" aria-pressed="true">All</button>{LEVELS.map((l) => <button type="button" data-pick={l} aria-pressed="false">{l}</button>)}
+    </div>
     <p id="count" role="status">{writeups.length} writeups</p>
   </form>
-  <ul id="list">{writeups.map((w) => <WriteupRow w={w} />)}</ul>
+  <div id="list">
+    {months.map((g) => <section class="part" id={g.m}><h2>{g.name}</h2><ul>{g.items.map((w) => <WriteupRow w={w} />)}</ul></section>)}
+  </div>
 </Minimal>
 
 <script>
   const form = document.getElementById('find') as HTMLFormElement;
   const q = document.getElementById('q') as HTMLInputElement;
   const count = document.getElementById('count')!;
-  const rows = [...document.querySelectorAll<HTMLElement>('#list > li')];
+  const picks = [...form.querySelectorAll<HTMLButtonElement>('[data-pick]')];
+  const months = [...document.querySelectorAll<HTMLElement>('#list > section')].map((box) => ({ box, rows: [...box.querySelectorAll<HTMLElement>('li')] }));
+  let level = '';
   const update = () => {
     const words = q.value.toLowerCase().split(/\s+/).filter(Boolean);
     let n = 0;
-    for (const row of rows) {
-      row.hidden = !words.every((w) => row.dataset.words!.includes(w));
-      if (!row.hidden) n++;
+    for (const { box, rows } of months) {
+      let here = 0;
+      for (const row of rows) {
+        // "Very Easy" counts as easy
+        row.hidden = !(row.dataset.level ?? '').endsWith(level) || !words.every((w) => row.dataset.words!.includes(w));
+        if (!row.hidden) here++;
+      }
+      box.hidden = !here;
+      n += here;
     }
     count.textContent = n ? `${n} writeup${n === 1 ? '' : 's'}` : 'Nothing found';
   };
+  for (const b of picks) b.addEventListener('click', () => {
+    level = b.dataset.pick!;
+    for (const p of picks) p.setAttribute('aria-pressed', String(p === b));
+    update();
+  });
   form.hidden = false;
   form.addEventListener('submit', (e) => e.preventDefault());
   q.addEventListener('input', update);

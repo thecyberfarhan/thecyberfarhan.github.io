@@ -2,6 +2,7 @@
 import Minimal from '../../../layouts/Minimal.astro';
 import Contents from '../../../minimal/Contents.astro';
 import { prose } from '../../../minimal/prose';
+import { projectLine, projectAbout } from '../../../minimal/short';
 import { syncedProjects, type SyncedProject } from '../../../data/site';
 
 export function getStaticPaths() {
@@ -20,7 +21,7 @@ const facts = [
   p.stats?.tests && many(p.stats.tests, 'test'),
 ].filter(Boolean).join('. ');
 ---
-<Minimal title={`${p.name} | Farhan Hussain | Minimal`} description={p.tagline} section="projects" full={`/projects/${p.slug}.html`} ogImage={`/og/projects/${p.slug}.jpg`}>
+<Minimal title={`${p.name}, ${p.kind === 'Fork' ? 'fixed fork' : 'project'} | Farhan Hussain`} description={projectAbout(p)} section="projects" full={`/projects/${p.slug}.html`} ogImage={`/og/projects/${p.slug}.jpg`} ogAlt={`${p.name}: ${projectLine(p)}`}>
   <div class="read">
     <article>
       <h1>{p.name}</h1>

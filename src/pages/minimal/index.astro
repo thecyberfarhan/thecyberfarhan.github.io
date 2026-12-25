@@ -2,96 +2,50 @@
 import Minimal from '../../layouts/Minimal.astro';
 import WriteupRow from '../../minimal/WriteupRow.astro';
 import ProjectList from '../../minimal/ProjectList.astro';
-import mask from '../../minimal/mask.html?raw';
-import { SITE, CERTS, JOURNEY, writeups, syncedProjects, manualProjects } from '../../data/site';
+import { ON_HOME } from '../../minimal/achievements';
+import { SITE, STATS, JOURNEY, writeups, syncedProjects, manualProjects } from '../../data/site';
 
 const cards = JOURNEY.flatMap((r) => r.cards);
 const [role, place] = cards.find((c) => c.now)?.title.split(', ') ?? [];
 const looking = cards.some((c) => c.title === 'Open to work');
-const now = [place && `${role.replace('Intern', 'intern')} at ${place}.`, looking && 'Looking for a junior pentest role.'].filter(Boolean).join(' ');
 const SHOWN = ['isitatrap', 'resumap', 'apicheck', 'idorproof'];
 const shown = SHOWN.map((slug) => syncedProjects.find((p) => p.slug === slug)).filter((p) => !!p);
 ---
-<Minimal title="Farhan Hussain, penetration tester | Minimal" description="Farhan Hussain breaks into web apps and APIs, with permission, and writes down how to fix them. Writeups, projects and certificates." section="home" full="/">
-  <div class="lead">
-    <pre class="mask" id="mask" role="img" aria-label="A hooded figure in a cracked mask, drawn in the letters of resumap's source code" set:html={mask} />
+<Minimal title="Farhan Hussain, penetration tester for web and APIs" description={`Farhan Hussain breaks into web apps and APIs, with permission, and writes down how to fix them. CPENT certified, top ${STATS.thmRank}% on TryHackMe, ${writeups.length} writeups.`} section="home" full="/">
+  <div class="hero">
+    <h1>{SITE.name}</h1>
+    <p class="say">I break into web apps and APIs, with permission, and write down how to fix them.</p>
     <div>
-      <h1>{SITE.name}</h1>
-      <p>I break into web apps and APIs, with permission, and write down how to fix them.</p>
-      <p>{now}</p>
-      <div class="links">
-        <a href={SITE.github}>GitHub</a><a href={SITE.linkedin}>LinkedIn</a><a href={SITE.tryhackme}>TryHackMe</a><a href={`mailto:${SITE.email}`}>Email</a><a href={SITE.resume}>Résumé</a>
-      </div>
+      {place && <p>{role.replace('Intern', 'intern')} at {place}.</p>}
+      {looking && <p>Looking for a junior pentest role.</p>}
+      <p class="links"><a href={SITE.github}>GitHub</a> <a href={SITE.linkedin}>LinkedIn</a> <a href={SITE.tryhackme}>TryHackMe</a> <a href={`mailto:${SITE.email}`}>Email</a> <a href={SITE.resume}>Résumé</a></p>
     </div>
   </div>
 
   <section class="part">
     <h2>Writeups</h2>
-    <ul>{writeups.slice(0, 8).map((w) => <WriteupRow w={w} />)}</ul>
-    <p class="more"><a href="/minimal/writeups/">All {writeups.length} writeups</a></p>
+    <div>
+      <ul>{writeups.slice(0, 8).map((w) => <WriteupRow w={w} />)}</ul>
+      <p class="more"><a href="/minimal/writeups/">All {writeups.length} writeups</a></p>
+    </div>
   </section>
 
   <section class="part">
     <h2>Projects</h2>
-    <ProjectList items={shown} />
-    <p class="more"><a href="/minimal/projects/">All {syncedProjects.length + manualProjects.length} projects</a></p>
+    <div>
+      <ProjectList items={shown} />
+      <p class="more"><a href="/minimal/projects/">All {syncedProjects.length + manualProjects.length} projects</a></p>
+    </div>
   </section>
 
+  {/* the id is an old address people may still have: /minimal/#certificates */}
   <section class="part" id="certificates">
-    <h2>Certificates</h2>
-    <ul class="pairs certs">
-      {CERTS.map((c) => (
-        <li><div>
-          <b>{c.result === '1st place' ? `1st place, ${c.title}` : c.title}</b>
-          <span>{c.detail?.startsWith('As a team') && 'With my team. '}{c.issuer}, {c.when.replace(/^0/, '')}{c.copyId && `. ID ${c.copyId}`}</span>
-          <p>{c.files?.slice(0, 1).map(([label, href]) => <a href={href} aria-label={`${c.title}, ${label.toLowerCase()} (PDF)`}>PDF</a>)}{c.verify && <a href={c.verify} aria-label={`Verify ${c.title}`}>Verify</a>}</p>
-        </div></li>
-      ))}
-    </ul>
+    <h2>Achievements</h2>
+    <div>
+      <ul>{ON_HOME.map((a) => <li><a class="row short" href={`/minimal/achievements/${a.href}`}><b><span>{a.title}</span></b><span class="what">{a.text}</span><span class="fact">{a.when}</span></a></li>)}</ul>
+      <p class="more"><a href="/minimal/achievements/">All achievements</a></p>
+    </div>
   </section>
 
-  <p slot="foot">The Mask is written in the source code of <a href="/minimal/projects/resumap.html">resumap</a>. My journey and AI work are on the <a href="/">full site</a>.</p>
+  <p slot="foot">My journey and AI work are on the <a href="/">full site</a>.</p>
 </Minimal>
-
-<script>
-  // The letters of the Mask scramble and settle once, then a few at a time forget themselves and come back.
-  // Nothing runs with reduced motion, in a hidden tab, or once the Mask is scrolled away.
-  const box = document.getElementById('mask')!;
-  const calm = matchMedia('(prefers-reduced-motion: reduce)');
-  const nodes = [...box.querySelectorAll('i')].map((i) => i.firstChild as Text);
-  const own = nodes.map((n) => n.data);
-  const signs = 'abcdefghijklmnopqrstuvwxyz(){}[]=+*/_.:;#$%&<>0123456789';
-  const noise = (s: string) => s.replace(/\S/g, () => signs[(Math.random() * signs.length) | 0]);
-  let open = nodes.map((_, i) => i), due = nodes.map((_, i) => (i / nodes.length) * 1500 + Math.random() * 700);
-  let away: number[] = [], frame = 0, timer = 0, start = 0, seen = true;
-  const settle = (t: number) => {
-    start ||= t;
-    open = open.filter((i) => {
-      if (t - start > due[i]) { nodes[i].data = own[i]; return false; }
-      if (Math.random() < 0.25) nodes[i].data = noise(own[i]);
-      return true;
-    });
-    frame = open.length ? requestAnimationFrame(settle) : 0;
-    if (!frame) run();
-  };
-  const flicker = () => {
-    for (const i of away) nodes[i].data = own[i];
-    away = Array.from({ length: 26 }, () => (Math.random() * nodes.length) | 0);
-    for (const i of away) nodes[i].data = noise(own[i]);
-  };
-  const stop = () => {
-    cancelAnimationFrame(frame); clearInterval(timer);
-    frame = timer = 0; open = []; away = [];
-    nodes.forEach((n, i) => { if (n.data !== own[i]) n.data = own[i]; });
-  };
-  const run = () => {
-    if (calm.matches || document.hidden || !seen) return stop();
-    if (open.length) frame ||= requestAnimationFrame(settle);
-    else timer ||= setInterval(flicker, 240);
-  };
-  if (!calm.matches && !document.hidden) for (const n of nodes) n.data = noise(n.data);
-  document.addEventListener('visibilitychange', run);
-  calm.addEventListener('change', run);
-  new IntersectionObserver(([e]) => { seen = e.isIntersecting; run(); }).observe(box);
-  run();
-</script>
