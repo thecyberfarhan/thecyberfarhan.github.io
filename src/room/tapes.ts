@@ -1,18 +1,18 @@
 // The music in the room: Farhan's own cassettes, picked from his Spotify playlists. To change a tape, change this list and nothing else.
-// The songs are played by YouTube's own player, from the artists' and labels' uploads; id is the video's id there.
+// The songs are played by Spotify's own player; id is the end of the song's address there (open.spotify.com/track/...).
 export interface Song { id: string; title: string; by: string }
 export interface Cassette { label: string; name: string; hidden?: boolean; ink: string; paper: string; songs: Song[] }
 const nfak = 'Nusrat Fateh Ali Khan', arijit = 'Arijit Singh';
 export const CASSETTES: Cassette[] = [
   { label: 'NFAK', name: 'NFAK', ink: '#1d3f8a', paper: '#f2ead2', songs: [
-    { id: 'D8l3fLJ1Klw', title: 'Yeh Jo Halka Halka Saroor', by: nfak }, { id: 'ha8IT9xiKLo', title: 'Sanson Ki Mala', by: nfak }, { id: 'gY01irEl8Eo', title: 'Mere Rashke Qamar', by: nfak }, { id: 'lsqsggtTZfs', title: 'Kali Kali Zulfon Ke Phande', by: nfak }, { id: 'X0aWquXGXXU', title: 'Tumhain Dillagi Bhool Jani Paray Gi', by: nfak } ] },
+    { id: '3JpgL5TzK5mqcwjPUKlF54', title: 'Halka Halka Saroor', by: nfak }, { id: '48NOGLR1kttuaPAQMKQavI', title: 'Sanson Ki Mala', by: nfak }, { id: '4sNiMTu47WkUgW87qeUlWF', title: 'Mere Rashke Qamar', by: nfak }, { id: '0FTfaxNtqgYbqPPcrWQ1IS', title: 'Kali Kali Zulfon Ke Phande', by: nfak }, { id: '60I2AHb0MzcbZaUuBWiN3k', title: 'Tumhain Dillagi Bhool Jani Paray Gi', by: nfak } ] },
   { label: 'PUNJABI', name: 'Punjabi', ink: '#a8301c', paper: '#f4d98a', songs: [
-    { id: '1QeYzf7kpH4', title: 'Bolve', by: 'Sukshinder Shinda, Madan Maddi' }, { id: 'iiQmg8Sldu8', title: 'Yaar Anmulle', by: 'Sharry Mann' }, { id: 'Ct9e00Cts94', title: 'Ki Samjhaiye', by: 'Amrinder Gill' }, { id: '0pWsCiBvLOk', title: 'One Love', by: 'Shubh' }, { id: '4tywp83zkmk', title: 'Cheques', by: 'Shubh' }, { id: 'XTp5jaRU3Ws', title: 'Wavy', by: 'Karan Aujla' } ] },
+    { id: '6Cropg224Nfp3jNWjKuQjy', title: 'Bolve', by: 'Sukshinder Shinda, Madan Maddi' }, { id: '0fl2taf7rAfujxUOuyoZeq', title: 'Yaar Anmulle', by: 'Sharry Mann' }, { id: '5lCZL5Y3ft96K2wxXoT0fZ', title: 'Ki Samjhaiye', by: 'Amrinder Gill' }, { id: '5ZLkihi6DVsHwDL3B8ym1t', title: 'One Love', by: 'Shubh' }, { id: '4eBvRhTJ2AcxCsbfTUjoRp', title: 'Cheques', by: 'Shubh' }, { id: '4d2jV5fmX6hbRwaRbY39dt', title: 'Wavy', by: 'Karan Aujla' } ] },
   { label: 'HINDI', name: 'Hindi', ink: '#5b2a86', paper: '#e9dff2', songs: [
-    { id: '0J0HZrDvbjY', title: 'Tera Mera Rishta', by: 'Mustafa Zahid' }, { id: '6FURuLYrR_Q', title: 'Ae Dil Hai Mushkil', by: arijit }, { id: 'hoNb6HuNmU0', title: 'Khairiyat', by: arijit }, { id: 'Etkd-07gnxM', title: 'O Maahi', by: arijit }, { id: 'hgi2MYAFgE8', title: 'Gulabi Aankhen', by: 'Sanam' }, { id: 'IFGM4pOPXvA', title: 'Tera Fitoor', by: arijit } ] },
+    { id: '23T4WcVkvuaAEOgXr848i1', title: 'Tera Mera Rishta', by: 'Mustafa Zahid' }, { id: '1UWacd8x8tPPwmrPB1MoBI', title: 'Ae Dil Hai Mushkil', by: arijit }, { id: '5O932cZmzOZGOGZz9RHx20', title: 'Khairiyat', by: arijit }, { id: '6bmmHeCvZI92pRiTHxEdTC', title: 'O Maahi', by: arijit }, { id: '1ccZZf0IQi5y0bHMl2aGDF', title: 'Gulabi Aankhen', by: 'Sanam' }, { id: '1YMLgvsQdE27r30q0fsLeV', title: 'Tera Fitoor', by: arijit } ] },
   { label: 'HIGH ENERGY', name: 'High energy', ink: '#14532d', paper: '#cfe8b0', songs: [
-    { id: 'BAkqJT_sMKQ', title: 'Magic in the Air', by: 'Magic System, Chawki' }, { id: 'NrUW28Or2iM', title: 'Football', by: 'Mansour' }, { id: 'tYKrORILFOg', title: 'Naam Chale', by: 'Vikram Sarkar' } ] },
+    { id: '3s6ltUrI93LBKU8taezsLn', title: 'Magic in the Air', by: 'Magic System, Chawki' }, { id: '2zIkurd3HNQrk1dnjHwi7y', title: 'Football', by: 'Mansour' }, { id: '6M6Jgms4Z3x5xYLbnMk5TU', title: 'Naam Chale', by: 'Vikram Sarkar' } ] },
   // not on the desk: it has to be found
   { label: 'do not lend', name: 'The tape from the drawer', hidden: true, ink: '#23262b', paper: '#ffffff', songs: [
-    { id: 'oafxkMv4xnc', title: 'Bairan', by: 'Banjaare' }, { id: 'ebZj_nrmH-c', title: 'Barsaat', by: 'Banjaare' } ] },
+    { id: '0RsH8g8DxdYZgdGcod5I36', title: 'Bairan', by: 'Banjaare' }, { id: '2iUPgbjfgsnqzaFBgtuXfx', title: 'Barsaat', by: 'Banjaare' } ] },
 ];

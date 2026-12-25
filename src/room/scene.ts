@@ -233,8 +233,10 @@ export function buildRoom(): Builder {
     });
     b.set({ color: '#ffffff', mat: 'art', gloss: 0.5, dens: 500 }, () => b.at([0, 0.0605, 0.072], [-0.81, 0, 0], () => b.sheet(24, 1, 0.09, 0.05, (u, v) => { const a = u * Math.PI * 2; return [Math.sin(a) * 0.043 * v, Math.cos(a) * 0.043 * v, 0.001]; }, { tex: tex('phone'), disc: true })));
   }));
-  // four cassettes in front of the radio
-  for (const [k, x, z, a] of [[0, -0.585, -0.958, 0.1], [1, -0.7, -0.955, -0.16], [2, -0.575, -0.884, -0.12], [3, -0.698, -0.876, 0.07]] as const) b.part(`tape${k}`, () => b.at([x, D.y, z], a, () => cassette(`tape${k}`)));
+  // a wooden box by the radio with four cassettes standing in two rows, labels to the front
+  const BOX: [number, number, number] = [-0.668, D.y, -0.915], TURN = 0.1;
+  b.part('tapebox', () => b.at(BOX, TURN, () => { b.set({ color: '#7a5230', mat: 'wood', gloss: 0.3, dens: 330 }, () => { b.at([0, 0.004, 0], 0, () => b.box(0.226, 0.008, 0.094, 0.001, 'xXYzZ', 1)); b.at([0, 0.03, -0.0255], 0, () => b.box(0.212, 0.044, 0.036, 0.001, 'YZ', 1)); b.at([0, 0.056, -0.0465], 0, () => b.box(0.226, 0.112, 0.006, 0.0015, 'xXYzZ', 1)); b.at([0, 0.013, 0.0465], 0, () => b.box(0.226, 0.026, 0.006, 0.0015, 'xXYzZ', 1)); for (const x of [-0.1115, 0.1115]) b.at([x, 0.036, 0], 0, () => b.box(0.006, 0.072, 0.094, 0.0015, 'xXYzZ', 1)); }); }));
+  for (const [k, x, y, z] of [[0, -0.0525, 0.083, -0.026], [1, 0.0525, 0.083, -0.026], [2, -0.0525, 0.039, 0.018], [3, 0.0525, 0.039, 0.018]] as const) b.part(`tape${k}`, () => b.at(BOX, TURN, () => b.at([x, y, z], [1.27, 0, 0], () => cassette(`tape${k}`))));
   // a handheld, the kind with a stylus
   b.part('pda', () => b.at([0.592, D.y, -0.652], -0.22, () => {
     b.set({ color: '#aeb7c1', metal: 0.35, gloss: 0.5, dens: 420 }, () => b.at([0, 0.0075, 0], 0, () => b.box(0.077, 0.014, 0.124, 0.006, 'xXYzZ', 3))); b.set({ color: '#1f242b', gloss: 0.6, dens: 300 }, () => b.at([0, 0.01465, -0.0125], [-Math.PI / 2, 0, 0], () => b.quad(0.064, 0.09)));

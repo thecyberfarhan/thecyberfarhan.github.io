@@ -7,8 +7,9 @@ import '../../room/os/pocket.css';
 import { roomData } from '../../room/data';
 import { SITE, STATS } from '../../data/site';
 
-// the cassettes play in YouTube's own player, and Compass shows pages of this site, so this one page may use those two in a frame (nothing plays before somebody presses play)
-Astro.csp?.insertDirective("frame-src 'self' https://www.youtube-nocookie.com");
+// the cassettes play in Spotify's own player, and Compass shows pages of this site, so this one page may use those two in a frame (nothing plays before somebody presses play)
+Astro.csp?.insertDirective("frame-src 'self' https://open.spotify.com");
+for (const s of ["'self'", 'https://open.spotify.com', 'https://embed-cdn.spotifycdn.com']) Astro.csp?.insertScriptResource(s);
 const D = roomData();
 const title = 'The room | Farhan Hussain';
 const description = `Walk into Farhan Hussain's room: a 3D desk at dusk with a working old computer on it. Six hacking labs to solve in the browser, games, ${STATS.writeups} writeups, projects and résumé.`;
@@ -30,7 +31,7 @@ const top = D.projects.filter((p) => p.slug && D.top.includes(p.slug));
   <meta property="og:type" content="website" /><meta property="og:title" content={title} /><meta property="og:description" content={description} /><meta property="og:url" content={canonical} />
   <meta property="og:image" content={og} /><meta property="og:image:width" content="1200" /><meta property="og:image:height" content="630" /><meta property="og:image:alt" content="A dark 3D room at dusk with string lights: a glowing old computer on a wooden desk, a yellow lamp, a cork board and a shelf of books" /><meta property="og:site_name" content={SITE.name} />
   <meta name="twitter:card" content="summary_large_image" /><meta name="twitter:image" content={og} />
-  <link rel="icon" href="/favicon.svg" type="image/svg+xml" /><link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png" /><link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" href="/room/tab.svg" type="image/svg+xml" /><link rel="icon" href="/room/tab-48.png" type="image/png" sizes="48x48" /><link rel="apple-touch-icon" href="/room/touch-180.png" /><link rel="manifest" href="/manifest.webmanifest" />
   <script type="application/ld+json" set:html={JSON.stringify(jsonld).replace(/</g, '\\u003c')} />
 </head>
 <body>
