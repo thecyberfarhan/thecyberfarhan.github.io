@@ -12,9 +12,9 @@ const span = (x0: number, x1: number, z0: number, z1: number): Box => ({ x: (x0 
 const boxes: Box[] = [...legs, span(R.x0, -1.108, -0.685, 1.35), { x: -1.6, z: -1.07, w: 0.255, d: 0.205, a: 0.2 }, span(-0.7, 1.2, R.z0, -1.18)];
 // how far its drawers stand out: 0 to 1
 const cabinet = (out: number): Box => { const reach = 0.27 * out, a = -0.04, z0 = -0.272, z1 = 0.302 + reach, m = (z0 + z1) / 2; return { x: 1.42 + m * Math.sin(a), z: -1.04 + m * Math.cos(a), w: 0.236, d: (z1 - z0) / 2, a }; };
-const posts: Post[] = [{ x: -0.86, z: -0.2, r: 0.134 }, { x: -0.62, z: 0, r: 0.046 }, { x: CHAIR.p[0], z: CHAIR.p[2], r: 0.31 }];
+const posts: Post[] = [{ x: -0.86, z: -0.42, r: 0.134 }, { x: -0.62, z: 0, r: 0.046 }, { x: CHAIR.p[0], z: CHAIR.p[2], r: 0.31 }];
 // the rug is 8 mm high: the ball climbs its edge as a round thing does
-const RUG = { x: 0.02, z: 0.62, w: 0.997, d: 0.607, a: 0.03, h: 0.0085 };
+const RUG = { x: 0.02, z: 0.34, w: 0.997, d: 0.607, a: 0.03, h: 0.0085 };
 const into = (b: { x: number; z: number; a: number }, x: number, z: number) => { const c = Math.cos(b.a), s = Math.sin(b.a), dx = x - b.x, dz = z - b.z; return [dx * c - dz * s, dx * s + dz * c]; };
 export function floorAt(x: number, z: number) { const [u, v] = into(RUG, x, z), d = Math.hypot(Math.max(0, Math.abs(u) - RUG.w), Math.max(0, Math.abs(v) - RUG.d)); return d >= BALL.r ? 0 : Math.max(0, RUG.h - BALL.r + Math.sqrt(BALL.r ** 2 - d * d)); }
 

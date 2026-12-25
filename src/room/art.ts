@@ -1,7 +1,8 @@
 // Everything printed, stitched or handwritten in the room, drawn on one canvas. Words that state a fact come from the
 // site's data (passed in as D), so they change when the site does.
 import { ART, ATLAS, ATLAS_H, type ArtKey } from './layout';
-import { punch, tails, wall } from './prints';
+import { base, fight, vice } from './games';
+import { snake } from './snake';
 import type { RoomData } from './types';
 import { CASSETTES } from './tapes';
 
@@ -25,16 +26,8 @@ export function wrap(g: G, text: string, x: number, y: number, w: number, lh: nu
 }
 
 const draw: Partial<Record<ArtKey, (g: G, w: number, h: number, D: RoomData) => void>> = {
-  poster(g, w, h) {
-    g.fillStyle = '#f2b632'; g.fillRect(0, 0, w, h); g.fillStyle = '#123f4c'; g.fillRect(0, 0, w, h * 0.60);
-    // an input box with a snake of text escaping it
-    g.save(); g.translate(w / 2, h * 0.31); g.fillStyle = '#fbf4e0'; g.fillRect(-165, -40, 330, 80); g.fillStyle = '#1a1d22'; g.fillRect(-165, 34, 330, 6);
-    g.font = `500 34px ${MONO}`; g.textBaseline = 'middle'; g.fillStyle = '#1a1d22'; g.fillText("' OR 1=1", -145, -1); g.fillStyle = '#e0552a'; g.fillRect(38, -22, 4, 42); g.restore();
-    g.strokeStyle = '#fbf4e0'; g.lineWidth = 3; for (let i = 0; i < 7; i++) { g.globalAlpha = 0.75 - i * 0.1; g.strokeRect(w / 2 - 175 - i * 11, h * 0.31 - 50 - i * 11, 350 + i * 22, 100 + i * 22); } g.globalAlpha = 1;
-    g.fillStyle = '#1a1d22'; g.font = `400 118px ${SERIF}`; g.textBaseline = 'alphabetic'; g.fillText('Trust', 36, h * 0.765); g.fillText('no input.', 36, h * 0.905);
-    g.font = `500 15px ${MONO}`; g.fillText('RULE 01', 38, h * 0.965); g.textAlign = 'right'; g.fillText('ESPECIALLY YOUR OWN', w - 36, h * 0.965); g.textAlign = 'left';
-  },
-  anime1(g, w, h) { wall(g, w, h, SERIF, MONO); }, anime2(g, w, h) { tails(g, w, h, SERIF, MONO); }, anime3(g, w, h) { punch(g, w, h, SERIF, MONO); },
+  poster(g, w, h) { snake(g, w, h, SERIF, MONO); },
+  game1(g, w, h) { fight(g, w, h, SERIF, MONO); }, game2(g, w, h) { vice(g, w, h, SERIF, MONO); }, game3(g, w, h) { base(g, w, h, SERIF, MONO); },
   cert(g, w, h, D) {
     const c = D.certs[0]; g.fillStyle = '#f3eee0'; g.fillRect(0, 0, w, h); g.strokeStyle = '#1d5560'; g.lineWidth = 3; g.strokeRect(24, 24, w - 48, h - 48); g.lineWidth = 1; g.strokeRect(32, 32, w - 64, h - 64);
     g.textAlign = 'center'; g.fillStyle = '#5b616b'; g.font = `500 15px ${MONO}`; g.fillText(c.issuer.toUpperCase(), w / 2, 88);
@@ -45,11 +38,11 @@ const draw: Partial<Record<ArtKey, (g: G, w: number, h: number, D: RoomData) => 
   },
   stitch(g, w, h) {
     g.fillStyle = '#e6dcc4'; g.fillRect(0, 0, w, h); const n = 52, s = w / n; g.fillStyle = '#d6caad'; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) g.fillRect(x * s + s * 0.35, y * s + s * 0.35, s * 0.3, s * 0.3);
-    const X = (x: number, y: number, c: string) => { g.strokeStyle = c; g.lineWidth = 2.1; g.beginPath(); g.moveTo(x * s + 1, y * s + 1); g.lineTo(x * s + s - 1, y * s + s - 1); g.moveTo(x * s + s - 1, y * s + 1); g.lineTo(x * s + 1, y * s + s - 1); g.stroke(); };
+    const X = (x: number, y: number, c: string) => { g.strokeStyle = c; g.lineWidth = 3.4; g.beginPath(); g.moveTo(x * s + 1, y * s + 1); g.lineTo(x * s + s - 1, y * s + s - 1); g.moveTo(x * s + s - 1, y * s + 1); g.lineTo(x * s + 1, y * s + s - 1); g.stroke(); };
     for (let i = 3; i < n - 3; i++) if (i % 3) { const c = i % 6 < 3 ? '#d2502a' : '#1d6670'; X(i, 3, c); X(i, n - 4, c); X(3, i, c); X(n - 4, i, c); }
     const F: Record<string, string> = { H: '101101111101101', O: '111101101101111', M: '101111111101101', E: '111100110100111', S: '111100111001111', W: '101101111111101', T: '111010010010010', 1: '010110010010111', 2: '111001111100111', 7: '111001010010010', 0: '111101101101111', '.': '000000000000010' };
     const word = (t: string, y: number, c: string) => { let x = Math.round((n - t.length * 4 + 1) / 2); for (const ch of t) { [...(F[ch] ?? '')].forEach((b, i) => { if (b === '1') X(x + (i % 3), y + Math.floor(i / 3), c); }); x += 4; } };
-    word('HOME', 8, '#1d6670'); word('SWEET', 15, '#1d6670'); word('127.0.0.1', 37, '#d2502a');
+    word('HOME', 8, '#0f4650'); word('SWEET', 15, '#0f4650'); word('127.0.0.1', 37, '#d2502a');
     for (let r = 0; r < 5; r++) for (let x = 26 - r - 1; x < 26 + r + 1; x++) X(x, 23 + r, '#d2502a'); for (let y = 28; y < 34; y++) for (let x = 22; x < 30; x++) if (!(y > 29 && x > 24 && x < 27)) X(x, y, '#b98d48');
   },
   resume(g, w, h, D) {
@@ -63,11 +56,15 @@ const draw: Partial<Record<ArtKey, (g: G, w: number, h: number, D: RoomData) => 
   },
   radio(g, w, h) {
     g.fillStyle = '#26282c'; g.fillRect(0, 0, w, h);
-    for (const cx of [88, w - 88]) { g.fillStyle = '#15171a'; g.beginPath(); g.arc(cx, 128, 72, 0, 7); g.fill(); g.strokeStyle = '#7d8187'; g.lineWidth = 5; g.stroke(); g.fillStyle = '#3a3d42'; for (let r = 10; r < 66; r += 9) for (let a = 0; a < r * 0.7; a++) { const t = (a / (r * 0.7)) * Math.PI * 2; g.beginPath(); g.arc(cx + Math.cos(t) * r, 128 + Math.sin(t) * r, 2.3, 0, 7); g.fill(); } }
-    g.fillStyle = '#d9d2c0'; g.fillRect(176, 18, 148, 44); g.fillStyle = '#1a1d22'; g.font = `500 11px ${MONO}`; g.fillText('88  92  96 100 104', 186, 36); g.fillRect(186, 44, 128, 1.5); for (let i = 0; i < 17; i++) g.fillRect(186 + i * 8, 44, 1, i % 4 ? 5 : 9); g.fillStyle = '#b4232c'; g.fillRect(246, 22, 2.5, 36);
+    for (const cx of [88, w - 88]) { g.fillStyle = '#0d0e10'; g.beginPath(); g.arc(cx, 128, 72, 0, 7); g.fill(); }
+    // the level meter. Its needle is a real thing (scene.ts)
+    g.fillStyle = '#e6dfca'; g.fillRect(176, 18, 148, 44); g.fillStyle = '#1a1d22'; g.fillRect(186, 46, 90, 2); g.fillStyle = '#b4232c'; g.fillRect(276, 44, 38, 5); g.font = `500 10.5px ${MONO}`; g.textAlign = 'center'; for (const [t, x] of [['20', 195], ['10', 216], ['5', 242], ['0', 276], ['+3', 306]] as const) { g.fillStyle = x > 270 ? '#b4232c' : '#1a1d22'; g.fillText(t, x, 33); g.fillRect(x - 0.7, 37, 1.4, 9); } g.fillStyle = '#1a1d22'; g.font = `600 9px ${SANS}`; g.textAlign = 'left'; g.fillText('LEVEL', 200, 58);
     g.fillStyle = '#121417'; g.fillRect(180, 82, 140, 84); g.strokeStyle = '#7d8187'; g.lineWidth = 2; g.strokeRect(180, 82, 140, 84); g.fillStyle = '#cfc6ae'; g.fillRect(192, 92, 116, 64); g.fillStyle = '#d2502a'; g.fillRect(192, 92, 116, 14); g.fillStyle = '#23262b'; g.fillRect(208, 118, 84, 24); for (const x of [222, 278]) { g.fillStyle = '#efe8d6'; g.beginPath(); g.arc(x, 130, 9, 0, 7); g.fill(); g.fillStyle = '#23262b'; g.beginPath(); g.arc(x, 130, 4, 0, 7); g.fill(); }
     g.fillStyle = '#8d9197'; g.font = `600 13px ${SANS}`; g.fillText('TAPE DECK', 214, 196);
   },
+  brand(g, w, h) { g.fillStyle = '#d2cfc1'; g.fillRect(0, 0, w, h); g.fillStyle = '#5b5f63'; g.font = `600 25px ${SANS}`; g.textBaseline = 'middle'; g.fillText('meadow 17', 26, h / 2 + 1); },
+  // the five keys on top of the player: back, play and pause, stop, next, eject
+  keys(g, w, h) { const c = w / 5; for (let i = 0; i < 5; i++) { g.fillStyle = i === 1 ? '#c98a2b' : '#c4c8cd'; g.fillRect(i * c, 0, c, h); g.save(); g.translate(i * c + c / 2, h / 2); g.fillStyle = '#16181b'; const tri = (x: number, s: number) => { g.beginPath(); g.moveTo(x - 6 * s, -11); g.lineTo(x + 8 * s, 0); g.lineTo(x - 6 * s, 11); g.fill(); }; if (i === 0) { tri(1, -1); g.fillRect(-14, -11, 4, 22); } if (i === 1) { tri(-7, 1); g.fillRect(6, -11, 4, 22); g.fillRect(13, -11, 4, 22); } if (i === 2) g.fillRect(-10, -10, 20, 20); if (i === 3) { tri(-1, 1); g.fillRect(10, -11, 4, 22); } if (i === 4) { g.beginPath(); g.moveTo(-12, 3); g.lineTo(0, -12); g.lineTo(12, 3); g.fill(); g.fillRect(-12, 7, 24, 4); } g.restore(); } },
   plaque(g, w, h) { g.fillStyle = '#c9a55a'; g.fillRect(0, 0, w, h); g.fillStyle = '#2a1c10'; g.textAlign = 'center'; g.font = `600 24px ${SANS}`; g.fillText('1ST PLACE', w / 2, 29); g.font = `500 15px ${MONO}`; g.fillText('SHINGEKI CTF 2026', w / 2, 51); g.textAlign = 'left'; },
   label0(g, w, h) { g.fillStyle = '#efe9d8'; g.fillRect(0, 0, w, h); g.fillStyle = '#23262b'; g.font = `600 30px ${HAND}`; g.fillText('old site', 22, 40); },
   label1(g, w, h) { g.fillStyle = '#efe9d8'; g.fillRect(0, 0, w, h); g.fillStyle = '#23262b'; g.font = `600 30px ${HAND}`; g.fillText('in scope', 20, 40); },
@@ -82,7 +79,8 @@ const draw: Partial<Record<ArtKey, (g: G, w: number, h: number, D: RoomData) => 
     for (const x of [w * 0.14, w * 0.38, w * 0.62, w * 0.86]) for (const y of [150, h - 150]) { dia(x, y, 44, O); dia(x, y, 28, D); dia(x, y, 13, C); }
     for (let y = 0; y < h; y += 3) { g.fillStyle = `rgba(0,0,0,${0.06 + rnd() * 0.1})`; g.fillRect(0, y, w, 1.4); }
   },
-  scarf(g, w, h) { const C = ['#1f4a3d', '#e9e2cb', '#1f4a3d', '#c98a2b']; for (let i = 0; i < 20; i++) { g.fillStyle = C[i % 4]; g.fillRect((i * w) / 20, 0, w / 20 + 1, h); } g.fillStyle = 'rgba(0,0,0,.10)'; for (let x = 0; x < w; x += 4) g.fillRect(x, 0, 1.6, h); g.fillStyle = 'rgba(255,255,255,.08)'; for (let y = 0; y < h; y += 5) for (let x = 0; x < w; x += 8) g.fillRect(x + (y % 2 ? 4 : 0), y, 4, 2); },
+  // one red, knitted: rows of small V stitches, and ribs at both ends
+  scarf(g, w, h) { g.fillStyle = '#541513'; g.fillRect(0, 0, w, h); g.lineCap = 'round'; g.lineWidth = 2.3; for (let y = -4; y < h + 6; y += 6) for (let x = 3; x < w; x += 8) { g.strokeStyle = ['#6d1f1b', '#641b18', '#772622'][Math.floor(rnd() * 3)]; g.beginPath(); g.moveTo(x - 3, y); g.lineTo(x, y + 5); g.lineTo(x + 3, y); g.stroke(); } g.fillStyle = 'rgba(60,6,6,.28)'; for (const x0 of [0, w - 46]) for (let x = 0; x < 46; x += 8) g.fillRect(x0 + x, 0, 3, h); g.lineCap = 'butt'; },
   // the classic ball: twelve black patches, and the seams between the white ones
   ball(g, w, h) {
     const p = (1 + Math.sqrt(5)) / 2, V = [[0, 1, p], [0, -1, p], [0, 1, -p], [0, -1, -p], [1, p, 0], [-1, p, 0], [1, -p, 0], [-1, -p, 0], [p, 0, 1], [-p, 0, 1], [p, 0, -1], [-p, 0, -1]].map((v) => { const l = Math.hypot(...v); return v.map((q) => q / l); });

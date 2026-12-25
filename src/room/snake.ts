@@ -1,0 +1,26 @@
+// The poster by the window: a login field, and what came out of it.
+type G = CanvasRenderingContext2D;
+const INK = '#14191f', CREAM = '#fbf4e0', TEAL = '#123f4c', DEEP = '#0d2f3a', GOLD = '#f2b632', RED = '#d2502a';
+export function snake(g: G, w: number, h: number, serif: string, mono: string) {
+  const T = 470; g.textBaseline = 'alphabetic'; g.fillStyle = TEAL; g.fillRect(0, 0, w, h); g.save(); g.beginPath(); g.rect(0, 0, w, T); g.clip();
+  // rays, then the sun behind its head
+  for (let i = 0; i < 40; i++) { const a = (i / 40) * Math.PI * 2; g.fillStyle = i % 2 ? DEEP : TEAL; g.beginPath(); g.moveTo(250, 176); g.lineTo(250 + Math.cos(a - 0.08) * 700, 176 + Math.sin(a - 0.08) * 700); g.lineTo(250 + Math.cos(a + 0.08) * 700, 176 + Math.sin(a + 0.08) * 700); g.fill(); }
+  g.fillStyle = RED; g.beginPath(); g.arc(250, 176, 150, 0, 7); g.fill(); g.fillStyle = GOLD; g.beginPath(); g.arc(250, 176, 124, 0, 7); g.fill();
+  // the login window
+  g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(52, 318, 412, 136); g.fillStyle = CREAM; g.fillRect(42, 306, 412, 136); g.fillStyle = INK; g.fillRect(42, 306, 412, 26); for (let i = 0; i < 3; i++) { g.fillStyle = [RED, GOLD, '#8fb7b3'][i]; g.beginPath(); g.arc(58 + i * 17, 319, 5, 0, 7); g.fill(); }
+  g.fillStyle = INK; g.font = `500 14px ${mono}`; g.textAlign = 'left'; g.fillText('User name', 62, 356); g.lineWidth = 3; g.strokeStyle = INK; g.fillStyle = '#fff'; g.fillRect(62, 366, 372, 56); g.strokeRect(62, 366, 372, 56); g.fillStyle = INK; g.font = `600 30px ${mono}`; g.fillText("' OR 1=1 --", 76, 404);
+  // the snake: out of the field, two loops, and up. Drawn from tail to head so each loop lies over the one before
+  const K: [number, number][] = [[374, 400], [386, 366], [430, 330], [440, 282], [380, 254], [290, 262], [180, 280], [96, 262], [84, 214], [140, 188], [222, 206], [300, 222], [342, 194], [322, 150], [270, 130], [236, 112]]; const N = 260, L: [number, number][] = [];
+  for (let i = 0; i <= N; i++) { const t = (i / N) * (K.length - 1), j = Math.min(K.length - 2, Math.floor(t)), f = t - j, p = (q: number) => K[Math.max(0, Math.min(K.length - 1, q))], [a, b, c, d] = [p(j - 1), p(j), p(j + 1), p(j + 2)]; L.push([0, 1].map((q) => 0.5 * (2 * b[q] + (c[q] - a[q]) * f + (2 * a[q] - 5 * b[q] + 4 * c[q] - d[q]) * f * f + (3 * b[q] - a[q] - 3 * c[q] + d[q]) * f ** 3)) as [number, number]); }
+  g.fillStyle = INK; g.beginPath(); g.ellipse(374, 410, 38, 9, 0, 0, 7); g.fill();
+  const R = (i: number) => 17 + 7 * Math.sin(Math.min(1, i / N * 1.25) * Math.PI * 0.8); g.lineCap = 'round'; g.lineJoin = 'round';
+  g.lineCap = 'butt'; for (let i = 0; i < N; i += 4) { if (i > 4) g.lineCap = 'round'; const seg = (c: string, k: number, from = i, to = Math.min(N, i + 5)) => { g.strokeStyle = c; g.lineWidth = R(i) * 2 * k; g.beginPath(); g.moveTo(...L[from]); for (let q = from + 1; q <= to; q++) g.lineTo(...L[q]); g.stroke(); }; seg(INK, 1.28); }
+  // body over its own outline, loop by loop, with bands and a light belly line
+  for (let i = 0; i < N; i++) { const [x, y] = L[i], [x2, y2] = L[i + 1], a = Math.atan2(y2 - y, x2 - x), r = R(i); if (i > 12 && i % 2 === 0) { g.strokeStyle = INK; g.lineWidth = 5; for (const s of [-1, 1]) { g.beginPath(); g.moveTo(x - Math.sin(a) * r * s, y + Math.cos(a) * r * s); g.lineTo(L[Math.min(N, i + 3)][0] - Math.sin(a) * r * s, L[Math.min(N, i + 3)][1] + Math.cos(a) * r * s); g.stroke(); } }
+    g.strokeStyle = i % 16 < 6 ? RED : '#2f8f7a'; g.lineCap = 'butt'; g.lineWidth = r * 2; g.beginPath(); g.moveTo(x - Math.cos(a) * 1.2, y - Math.sin(a) * 1.2); g.lineTo(x2 + Math.cos(a) * 1.2, y2 + Math.sin(a) * 1.2); g.stroke(); if (i % 16 > 7 && i % 16 < 14) { g.fillStyle = '#7fd0b0'; g.beginPath(); g.ellipse(x - Math.sin(a) * r * 0.35, y + Math.cos(a) * r * 0.35, 2.6, r * 0.22, a, 0, 7); g.fill(); } }
+  // the head, looking straight at whoever reads this
+  g.save(); g.translate(222, 104); g.rotate(-0.12); g.strokeStyle = INK; g.lineWidth = 5; g.lineCap = 'round'; g.beginPath(); g.moveTo(-54, 14); g.lineTo(-88, 22); g.lineTo(-104, 12); g.moveTo(-88, 22); g.lineTo(-102, 34); g.stroke();
+  g.fillStyle = '#2f8f7a'; g.strokeStyle = INK; g.lineWidth = 6; g.beginPath(); g.moveTo(30, -20); g.bezierCurveTo(14, -44, -26, -42, -48, -14); g.bezierCurveTo(-66, 2, -62, 22, -42, 26); g.bezierCurveTo(-12, 34, 18, 34, 34, 20); g.closePath(); g.stroke(); g.fill(); g.strokeStyle = INK; g.lineWidth = 3.5; g.beginPath(); g.moveTo(-58, 11); g.quadraticCurveTo(-24, 20, 8, 8); g.stroke();
+  g.fillStyle = CREAM; g.beginPath(); g.ellipse(-18, -11, 13, 11, 0.2, 0, 7); g.fill(); g.lineWidth = 3; g.stroke(); g.fillStyle = INK; g.beginPath(); g.ellipse(-20, -10, 3.4, 9.5, 0.1, 0, 7); g.fill(); g.lineWidth = 5; g.beginPath(); g.moveTo(-36, -22); g.lineTo(-2, -20); g.stroke(); g.fillStyle = INK; g.beginPath(); g.arc(-50, 0, 2.4, 0, 7); g.fill(); g.restore(); g.restore();
+  g.fillStyle = GOLD; g.fillRect(0, T, w, h - T); g.fillStyle = INK; g.font = `400 100px ${serif}`; g.fillText('Trust', 32, T + 92); g.fillText('no input.', 32, T + 180); g.font = `500 15px ${mono}`; g.fillText('RULE 01', 36, h - 18); g.textAlign = 'right'; g.fillText('ESPECIALLY YOUR OWN', w - 34, h - 18); g.textAlign = 'left';
+}

@@ -57,5 +57,12 @@ export function live(wall: HTMLElement, busy: () => boolean) {
   }
   // nothing moves while nobody can see it: another wallpaper, a hidden tab, a window over the whole desktop, a log-on screen
   const check = () => { ask(); const stop = !on() || document.hidden || busy() || calm(); if (stop !== paused) { paused = stop; wall.parentElement?.classList.toggle('rest', stop); } if (!stop) start(); G?.run(!stop); }; setInterval(check, 600); document.addEventListener('visibilitychange', check);
-  return { size(W: number, H: number, s: number) { dim = [W, H, s]; ask(); place(); }, look() { G?.night(night()); check(); }, get moving() { return !paused; }, get grass() { return !!G; } };
+  // the same scene as it is at this moment, drawn into a picture: the monitor in the room takes over from here. Clouds stand where they are now
+  function paint(g: CanvasRenderingContext2D, W: number, H: number) {
+    const [w, hh, s] = dim; if (!w || !on() || !lawn.naturalWidth) return false; const k = W / w, dark = night(), Y0 = hh - S.h * s, filter = (c: string) => { try { g.filter = c; } catch { /* a browser without it shows the day's colours */ } }; g.save(); g.setTransform(k, 0, 0, k, 0, H - hh * k); const top = -(H - hh * k) / k;
+    const q = g.createLinearGradient(0, dark ? 0 : Y0, 0, dark ? hh : Y0 + 0.58 * S.h * s); if (dark) for (const [p, c] of [[0, '#02040f'], [0.3, '#071034'], [0.52, '#142458'], [0.62, '#2c3f78']] as const) q.addColorStop(p, c); else S.sky.forEach((c, i) => q.addColorStop(i / 12, c)); g.fillStyle = q; g.fillRect(0, top, w, hh - top);
+    if (dark) { filter('sepia(0.55) hue-rotate(178deg) saturate(1.5) brightness(0.36)'); g.globalAlpha = 0.85; } for (const el of clouds) { const t = getComputedStyle(el).transform; if (!el.naturalWidth || t === 'none') continue; g.drawImage(el, new DOMMatrix(t).m41, el.offsetTop, el.offsetWidth, el.offsetHeight); }
+    g.globalAlpha = 1; filter(dark ? 'brightness(0.30) saturate(0.75) hue-rotate(38deg)' : 'none'); g.drawImage(lawn, (w - S.w * s) / 2, Y0 + S.lawn.y * s, S.w * s, S.lawn.h * s); filter('none'); g.restore(); return true;
+  }
+  return { paint, size(W: number, H: number, s: number) { dim = [W, H, s]; ask(); place(); }, look() { G?.night(night()); check(); }, get moving() { return !paused; }, get grass() { return !!G; } };
 }

@@ -82,7 +82,10 @@ A 3D room with a working old computer, built from the site's own data. Page: `sr
 |---|---|---|
 | Projects, writeups, certificates, contact, method | nothing here, the room reads `src/data/` | nothing |
 | Words on posters, notes and cards | `src/room/art.ts` | nothing |
-| The three anime prints on the right wall | `src/room/prints.ts` | nothing |
+| The three game pages on the right wall | `src/room/games.ts` | nothing |
+| The snake poster | `src/room/snake.ts` | nothing |
+| The small figures (fighter, car, soldier, headband) | `src/room/toys.ts` | `npm run room:bake -- 32` |
+| The mouse pointers inside the computer | `scripts/room/cursors.py` | run it with Python 3 and Pillow, it writes `public/room/cursors/` |
 | What an object says or does | the `things` list in `src/room/main.ts` | nothing |
 | A program on the computer | `src/room/os/registry.ts` (list) and `src/room/os/apps/` (one file per group) | nothing |
 | How windows, the taskbar or the Start menu look | `src/room/os/os.css`; inside the programs: `src/room/os/apps.css` | nothing |

@@ -11,8 +11,8 @@ export const ART = {
   rug: [0, 1090, 1100, 700], tower: [1420, 740, 160, 300], cork: [0, 1800, 640, 240],
   now: [1110, 1210, 768, 512], scarf: [1110, 1728, 700, 68], pda: [1885, 1210, 100, 160], notebook: [1885, 1374, 120, 160], floppy0: [1885, 1538, 96, 96], floppy1: [1885, 1638, 96, 96],
   tape0: [650, 1804, 200, 126], tape1: [856, 1804, 200, 126], tape2: [1062, 1804, 200, 126], tape3: [1268, 1804, 200, 126], tape4: [1474, 1804, 200, 126], ball: [1700, 1804, 256, 128],
-  listing: [650, 1936, 300, 108], panel: [956, 1936, 200, 50], prize: [956, 1990, 140, 54],
-  anime1: [0, 2060, 440, 616], anime2: [450, 2060, 440, 616], anime3: [900, 2060, 440, 616],
+  brand: [1480, 1938, 180, 42], keys: [1170, 1938, 300, 50], listing: [650, 1936, 300, 108], panel: [956, 1936, 200, 50], prize: [956, 1990, 140, 54],
+  game1: [0, 2060, 440, 600], game2: [450, 2060, 800, 600], game3: [1260, 2060, 440, 600],
 } as const;
 export type ArtKey = keyof typeof ART;
 export const tex = (k: ArtKey): [number, number, number, number] => { const [x, y, w, h] = ART[k]; return [x / ATLAS, 1 - (y + h) / ATLAS_H, (x + w) / ATLAS, 1 - y / ATLAS_H]; };
@@ -23,7 +23,7 @@ export const DESK = { x0: -1.12, x1: 0.98, y: 0.75, z0: -1.349, z1: -0.52 };
 export const MON = { pos: [-0.1, 0.75, -0.93] as P3, yaw: 0.1, scr: [0.372, 0.279] as [number, number], cy: 0.292, cz: 0.196 };
 // the tube: how far the glass bulges, and the picture on it (half width, half height, corner), as seen from straight in front. Both the
 // 3D glass and the real desktop use these numbers, so one can take the place of the other without anything moving
-export const TUBE = { bulge: (x: number, y: number) => 0.2 - 0.026 * ((x / MON.scr[0]) ** 2 + (y / MON.scr[1]) ** 2), hw: 0.1764, hh: 0.1323, r: 0.0042, bow: 0.004 };
+export const TUBE = { bulge: (x: number, y: number) => 0.2 - 0.026 * ((x / MON.scr[0]) ** 2 + (y / MON.scr[1]) ** 2), hw: 0.1804, hh: 0.1353, r: 0.0046, bow: 0.004 };
 // the moulded lip round the glass, from the back (0) to the front (1): width, height, corner, depth. scene.ts builds the monitor from it
 export const LIP = (t: number) => ({ w: MON.scr[0] - 0.002 + 0.03 * t, h: MON.scr[1] - 0.002 + 0.03 * t, r: 0.014 + 0.006 * t, z: 0.186 + 0.023 * t });
 export const SHELF = { x0: 0.72, x1: 1.98, y: [1.27, 1.61, 1.95], depth: 0.23, bx0: 0.8, bx1: 1.9 };
@@ -35,8 +35,8 @@ export const SHADE = { p: [-0.51, 1.307, -0.89] as P3, r: [-0.24, 0.5, 0] as P3,
 const along = (d: number): P3 => { const [rx, ry] = SHADE.r, y = -Math.cos(rx) * d, z = -Math.sin(rx) * d; return [SHADE.p[0] + z * Math.sin(ry), SHADE.p[1] + y, SHADE.p[2] + z * Math.cos(ry)]; };
 export const BULB: P3 = along(SHADE.bulb);
 export const NECK: P3 = along(-0.04);
-// the chair stands to the side, so the filing cabinet can be reached
-export const CHAIR = { p: [1.62, 0, 0.3] as P3, yaw: -2.15 };
+// the chair stands at the desk, on the rug, turned the way somebody left it. Both desk drawers can be opened past it
+export const CHAIR = { p: [0.02, 0.0085, 0.16] as P3, yaw: 1.1 };
 // its backrest: a cushion, a little narrower at the top, leaning back and curved round whoever sits in it (measured from the chair's own middle)
 export const BACK = { y0: 0.6, y1: 0.96, t: 0.022, w: (y: number) => { const v = Math.max(0, Math.min(1, (y - 0.6) / 0.36)); return 0.22 * (1 - 0.12 * v * v); }, z: (x: number, y: number) => { const v = Math.max(-0.2, Math.min(1.1, (y - 0.6) / 0.36)), k = Math.min(1.3, Math.abs(x) / 0.21); return -0.24 - 0.05 * v + 0.045 * k * k; } };
 export const SUN_DIR: P3 = [0.905, -0.2, -0.375];   // the way the light travels

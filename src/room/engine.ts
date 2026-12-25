@@ -75,7 +75,7 @@ export async function createEngine(canvas: HTMLCanvasElement, D: RoomData, o: En
     g.setAttribute('position', new THREE.Float32BufferAttribute(p.pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(p.nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(p.uv, 2));
     g.setAttribute('lm', new THREE.BufferAttribute(lm, 2)); g.setAttribute('tint', new THREE.Float32BufferAttribute(p.col, 3)); g.setAttribute('mat', new THREE.BufferAttribute(new Uint8Array(p.mat), 4, true)); g.setIndex(p.idx);
     g.computeBoundingBox(); const c = g.boundingBox!.getCenter(new THREE.Vector3()); c.y = g.boundingBox!.min.y;
-    if (p.id === 'chair') c.set(...CHAIR.p); if (p.id === 'ball') g.boundingBox!.getCenter(c); if (/^anime/.test(p.id) || p.id === 'poster' || p.id === 'cert' || p.id === 'stitch' || p.id === 'board') c.y = g.boundingBox!.max.y;
+    if (p.id === 'chair' || p.id === 'bag') c.set(...CHAIR.p); if (p.id === 'ball' || /^cone/.test(p.id)) g.boundingBox!.getCenter(c); if (/^game/.test(p.id) || p.id === 'poster' || p.id === 'cert' || p.id === 'stitch' || p.id === 'board') c.y = g.boundingBox!.max.y;
     if (FIXED.has(p.id)) c.set(0, 0, 0);
     g.translate(-c.x, -c.y, -c.z); g.computeBoundingSphere();
     const m = share(make()); const mesh = new THREE.Mesh(g, m); mesh.name = p.id; mesh.position.copy(c); pivots.set(p.id, c.clone()); rest.set(p.id, c.clone()); meshes.set(p.id, mesh); scene.add(mesh);
@@ -139,7 +139,7 @@ export async function createEngine(canvas: HTMLCanvasElement, D: RoomData, o: En
   const some = (mean: number) => -Math.log(1 - Math.random() * 0.98) * mean, chatter = (on: number, off: number, busy: number, rest: number) => { let lit = false, next = 0, working = false, turn = 0; return (t: number) => { if (t > turn || turn - t > 60) { working = !working; turn = t + 0.15 + some(working ? busy : rest); } if (t > next || next - t > 60) { lit = !lit; next = t + 0.02 + some(lit ? on : off); } return working && lit ? 2.3 : 0.12; }; };
   const leds: { m: THREE.Mesh; c: THREE.Color; f: (t: number) => number }[] = [];
   const led = (mx: THREE.Matrix4, at: P3, w: number, h: number, c: string, f: (t: number) => number) => { const col = new THREE.Color(c), m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: col.clone() })); m.applyMatrix4(mx.clone().multiply(new THREE.Matrix4().makeTranslation(...at))); scene.add(m); leds.push({ m, c: col, f }); };
-  led(monM, [0.186, MON.cy - 0.193, 0.2142], 0.009, 0.0055, '#7dff9a', () => (level.crt ? 2.4 : 0.05));
+  led(monM, [0.186, MON.cy - 0.178, 0.2142], 0.0075, 0.004, '#7dff9a', () => (level.crt ? 2.4 : 0.05));
   const rigM = frame([1.44, 0.581, -1.06], -0.3), rt = frame([1.72, S.y[2], ROOM.z0 + 0.12], -0.3);
   led(rigM, [0.074, 0.392, 0.2068], 0.007, 0.007, '#ffb0a0', () => 2.2); led(rigM, [0.056, 0.392, 0.2068], 0.007, 0.007, '#ffcf70', chatter(0.045, 0.07, 1.6, 2.6));
   for (let i = 0; i < 4; i++) led(rt, [-0.075 + i * 0.02, 0.02, 0.0708], 0.006, 0.0035, i ? '#7dff9a' : '#ffb0a0', i === 0 ? () => 2 : chatter(0.05 + i * 0.03, 0.04 + i * 0.025, 2.4, 1.1 * i));
@@ -206,29 +206,32 @@ export async function createEngine(canvas: HTMLCanvasElement, D: RoomData, o: En
 
   // ---- camera
   const portrait = () => W / H < 0.85;
-  const home = (): Pose => portrait() ? { p: [0.12, 1.44, 2.5], l: [-0.08, 1.12, -0.95], fov: 60 } : { p: [0.52, 1.42, 2.12], l: [-0.07 + Math.max(0, 1.5 - W / H) * 0.05, 1.115, -0.9], fov: W / H < 1.35 ? 50 : 43 };
+  const home = (): Pose => portrait() ? { p: [0.12, 1.44, 2.5], l: [-0.08, 1.12, -0.95], fov: 60 } : { p: [0.52, 1.8, 2.62], l: [-0.05 + Math.max(0, 1.5 - W / H) * 0.05, 0.78, -0.9], fov: W / H < 1.35 ? 56 : 50 };
   const pose = { p: new THREE.Vector3(), l: new THREE.Vector3(), fov: 43 }; const set = (q: Pose) => { pose.p.set(...q.p); pose.l.set(...q.l); pose.fov = q.fov; };
   let tween: { a: Pose; b: Pose; t: number; d: number; done: () => void } | null = null; const snap = (): Pose => ({ p: pose.p.toArray() as P3, l: pose.l.toArray() as P3, fov: pose.fov });
   const fly = (b2: Pose, d = 1.4) => new Promise<void>((done) => { tween?.done(); if (o.calm) { set(b2); dirty = 2; done(); return; } tween = { a: snap(), b: b2, t: 0, d, done }; });
   // straight in front of the glass, as close as the window's shape allows
-  const FOV = 34, tan = Math.tan((FOV * Math.PI) / 360), reach = () => Math.max(TUBE.hh / (tan * (portrait() ? 1 : 0.86)), TUBE.hw / (tan * (W / H) * (portrait() ? 1 : 0.94)));
-  const parked = (): Pose => { const c = new THREE.Vector3(0, MON.cy, MON.cz).applyMatrix4(monM), n = new THREE.Vector3(0, 0, 1).transformDirection(monM), e = c.clone().addScaledVector(n, reach()); return { p: e.toArray() as P3, l: c.toArray() as P3, fov: FOV }; };
+  const FOV = 34, tan = Math.tan((FOV * Math.PI) / 360), reach = () => Math.max(TUBE.hh / (tan * (portrait() ? 1 : 0.8)), TUBE.hw / (tan * (W / H) * (portrait() ? 1 : 0.94)));
+  // a little lower than the middle of the picture, so the buttons under it can be seen
+  const low = () => (portrait() ? 0 : -0.018);
+  const parked = (): Pose => { const c = new THREE.Vector3(0, MON.cy + low(), MON.cz).applyMatrix4(monM), n = new THREE.Vector3(0, 0, 1).transformDirection(monM), e = c.clone().addScaledVector(n, reach()); return { p: e.toArray() as P3, l: c.toArray() as P3, fov: FOV }; };
   // where the picture will be on the page once the camera is parked in front of it, and the outline of the glass that shows inside the lip
   const screenRect = () => {
-    const D0 = reach(), k = H / (2 * tan * D0), X = (x: number, z = 0) => W / 2 + (x * k * D0) / (D0 - z), Y = (y: number, z = 0) => H / 2 - (y * k * D0) / (D0 - z), line: [number, number][] = [];
+    const D0 = reach(), k = H / (2 * tan * D0), X = (x: number, z = 0) => W / 2 + (x * k * D0) / (D0 - z), dy = low(), Y = (y: number, z = 0) => H / 2 - ((y - dy) * k * D0) / (D0 - z), line: [number, number][] = [];
     for (let q = 0; q < 4; q++) for (let i = 0; i <= 18; i++) { // corner by corner: where the lip meets the glass
       const a = (q + i / 18) * (Math.PI / 2), cx = q === 0 || q === 3 ? 1 : -1, cy = q < 2 ? 1 : -1, at = (t: number) => { const L = LIP(t); return [cx * (L.w / 2 - L.r) + L.r * Math.cos(a), cy * (L.h / 2 - L.r) + L.r * Math.sin(a), L.z]; };
       let lo = 0, hi = 1; for (let n = 0; n < 14; n++) { const m = (lo + hi) / 2, [x, y, z] = at(m); if (TUBE.bulge(x, y) > z) lo = m; else hi = m; } const [x, y, z] = at(lo); line.push([X(x, z - MON.cz), Y(y, z - MON.cz)]);
     }
     return { x: X(-TUBE.hw), y: Y(TUBE.hh), w: 2 * TUBE.hw * k, h: 2 * TUBE.hh * k, r: TUBE.r * k, line };
   };
-  const drift = { x: 0, y: 0, tx: 0, ty: 0, pan: 0, tpan: 0 }; let still = false;
+  const drift = { x: 0, y: 0, tx: 0, ty: 0, pan: 0, tpan: 0, tilt: 0, ttilt: 0 }; let still = false;
   function moveCamera(dt: number, t: number, real: number) {
     if (tween) { tween.t = Math.min(1, tween.t + real / tween.d); const k = ease(tween.t), { a, b: c } = tween; pose.p.set(lerp(a.p[0], c.p[0], k), lerp(a.p[1], c.p[1], k), lerp(a.p[2], c.p[2], k)); pose.l.set(lerp(a.l[0], c.l[0], k), lerp(a.l[1], c.l[1], k), lerp(a.l[2], c.l[2], k)); pose.fov = lerp(a.fov, c.fov, k); dirty = 2; if (tween.t >= 1) { const d = tween.done; tween = null; d(); } }
-    const f = 1 - Math.exp(-dt * 3.2); drift.x += (drift.tx - drift.x) * f; drift.y += (drift.ty - drift.y) * f; drift.pan += (drift.tpan - drift.pan) * (1 - Math.exp(-dt * 8));
-    if (Math.abs(drift.tpan - drift.pan) > 5e-4) dirty = 2;
+    const f = 1 - Math.exp(-dt * 3.2); drift.x += (drift.tx - drift.x) * f; drift.y += (drift.ty - drift.y) * f; { const q = 1 - Math.exp(-dt * 8); drift.pan += (drift.tpan - drift.pan) * q; drift.tilt += (drift.ttilt - drift.tilt) * q; }
+    if (Math.abs(drift.tpan - drift.pan) + Math.abs(drift.ttilt - drift.tilt) > 5e-4) dirty = 2;
     const amp = still || o.calm ? 0 : 1, far = Math.min(1, pose.p.distanceTo(pose.l) / 3); camera.position.copy(pose.p); camera.position.x += amp * far * (drift.x * 0.16 + Math.sin(t * 0.23) * 0.012); camera.position.y += amp * far * (-drift.y * 0.07 + Math.sin(t * 0.31) * 0.008);
-    const L = pose.l.clone(); L.x += drift.pan * far; camera.lookAt(L); if (camera.fov !== pose.fov) { camera.fov = pose.fov; } camera.updateProjectionMatrix();
+    const L = pose.l.clone(); L.x += drift.pan * far; L.y += drift.tilt * far; camera.lookAt(L); if (camera.fov !== pose.fov) { camera.fov = pose.fov; } camera.updateProjectionMatrix();
+    { const u = crtMat.uniforms, d = camera.position.distanceTo(glass.position), r0 = reach() * 1.12; u.uNear.value = level.crt ? 1 - THREE.MathUtils.smoothstep(d, r0, Math.max(r0 + 0.5, 1.7)) : 0; u.uExpo.value = fin.uniforms.expo.value; fin.uniforms.glow.value = 0.085 * (1 - u.uNear.value * 0.96); u.uRes.value.set(main.width, main.height); }
   }
 
   // ---- what is under the pointer
@@ -262,6 +265,15 @@ export async function createEngine(canvas: HTMLCanvasElement, D: RoomData, o: En
   let ballWas = false;
   const moves = new Map<string, { t: number; d: number; f: (m: THREE.Mesh, k: number, r: THREE.Vector3) => void }>();
   const act = (ids: string | string[], d: number, f: (m: THREE.Mesh, k: number, r: THREE.Vector3) => void) => { if (o.calm) d = 0.001; for (const id of [ids].flat()) if (meshes.has(id)) moves.set(id, { t: 0, d, f }); };
+
+  // ---- the player: the needle jumps up fast and falls back slowly, the speakers push out with the beat. At rest both lie still
+  const RAD = 0.62, out = [Math.sin(RAD), Math.cos(RAD)], side = [Math.cos(RAD), -Math.sin(RAD)]; let needle = 0, push = 0, wasLoud = false;
+  function listen(lv: number, dt: number) {
+    if (o.calm || (!lv && needle < 0.002 && push < 0.002 && !wasLoud)) return; needle += (lv - needle) * (1 - Math.exp(-dt * (lv > needle ? 22 : 6))); push += (Math.max(0, lv - 0.3) * 1.5 - push) * (1 - Math.exp(-dt * 34)); wasLoud = lv > 0 || needle > 0.002; if (!wasLoud) needle = push = 0;
+    const n = meshes.get('needle'), r = rest.get('needle'); if (n && r && !moves.has('needle')) { const d = Math.min(1, needle) * 0.07; n.position.set(r.x + side[0] * d, r.y, r.z + side[1] * d); }
+    for (const id of ['cone0', 'cone1']) { const m = meshes.get(id), q = rest.get(id); if (m && q && !moves.has(id)) { m.position.set(q.x + out[0] * push * 0.0028, q.y, q.z + out[1] * push * 0.0028); m.scale.setScalar(1 + push * 0.045); } }
+    dirty = 2;
+  }
 
   // ---- the torch: a light in the visitor's hand that points where the mouse (or finger) points
   const beam = { on: 0, k: 0, x: 0, y: 0, tx: 0, ty: 0, weak: false }, beamV = new THREE.Vector3();
@@ -305,10 +317,10 @@ export async function createEngine(canvas: HTMLCanvasElement, D: RoomData, o: En
     for (const [id, a] of moves) { a.t = Math.min(1, a.t + dt / a.d); a.f(meshes.get(id)!, a.t, rest.get(id)!); dirty = 2; if (a.t >= 1) moves.delete(id); } if (moves.has('ball') || ballWas) { follow(); ballWas = moves.has('ball'); }
     if (!o.calm) { dirty = 2; skyUniforms.uTime.value = dustU.uTime.value = crtMat.uniforms.uTime.value = edge.uniforms.time.value = t % 1000; breathe(dt, t); const kt = t * 0.35; kite.position.set(-7.6, 2.55 + Math.sin(kt) * 0.16 + Math.sin(kt * 2.7) * 0.05, -5.7 + Math.sin(kt * 0.7) * 0.5); kite.rotation.z = Math.sin(kt * 2.1) * 0.35; } else kite.position.set(-7.6, 2.55, -5.7);
     steam.rotation.y = Math.atan2(camera.position.x - steam.position.x, camera.position.z - steam.position.z); kite.visible = level.sky !== 'night' && !level.rain && base.uniforms.uMode.value < 2;
-    for (const l of leds) (l.m.material as THREE.MeshBasicMaterial).color.copy(l.c).multiplyScalar(o.calm ? 1.5 : l.f(t)); const lv = level01(); (dial.material as THREE.MeshBasicMaterial).color.setRGB(1, 0.5, 0.2).multiplyScalar(lv > 0 ? 0.35 + lv * 0.8 : 0);
+    for (const l of leds) (l.m.material as THREE.MeshBasicMaterial).color.copy(l.c).multiplyScalar(o.calm ? 1.5 : l.f(t)); const lv = level01(); listen(lv, dt); (dial.material as THREE.MeshBasicMaterial).color.setRGB(1, 0.5, 0.2).multiplyScalar(lv > 0 ? 0.35 + lv * 0.8 : 0);
     if (envAge === 1) { reflections(); envAge = 2; dirty = 2; }
     // on a slow card, half the frames are enough while the visitor is only looking
-    if (tween || moves.size || Math.abs(drift.tx - drift.x) + Math.abs(drift.ty - drift.y) > 0.02 || Math.abs(drift.tpan - drift.pan) > 1e-3) busy = ts; const idle = ts - busy > 700 ? TIERS[tier].idle : 0;
+    if (tween || moves.size || Math.abs(drift.tx - drift.x) + Math.abs(drift.ty - drift.y) > 0.02 || Math.abs(drift.tpan - drift.pan) + Math.abs(drift.ttilt - drift.tilt) > 1e-3) busy = ts; const idle = ts - busy > 700 ? TIERS[tier].idle : 0;
     if (dirty > 0 && !document.hidden && !(idle && ts - drawn < 1000 / idle - 4)) { drawn = ts; render(); stats.ms = lerp(stats.ms || raw * 1000, raw * 1000, 0.1); }
     boot = 1;
   }
@@ -322,7 +334,7 @@ export async function createEngine(canvas: HTMLCanvasElement, D: RoomData, o: En
     // the 3D glasses: 0 the room, 1 only its light, 2 only its lines
     see(m: 0 | 1 | 2) { base.uniforms.uMode.value = m; for (const x of mats) x.wireframe = m === 2; base.wireframe = m === 2; outside.visible = kite.visible = m !== 2; envAge = 0; dirty = 2; }, get seeing() { return base.uniforms.uMode.value as number; },
     setSky(s: Sky) { level.sky = s; envAge = 0; }, get sky() { return level.sky; }, setLamp(on: boolean) { level.lamp = on ? 1 : 0; envAge = 0; }, get lamp() { return level.lamp > 0; }, setStrip(on: boolean) { level.strip = on ? 1 : 0; envAge = 0; }, get strip() { return level.strip > 0; }, stripTint(c: [number, number, number]) { stripC = c; relight(0); envAge = 0; dirty = 2; }, setCrt(k: number) { level.crt = k; },
-    point(x: number, y: number) { drift.tx = x; drift.ty = y; beam.tx = x; beam.ty = y; if (beam.on) dirty = 2; }, aimTorch(x: number, y: number) { beam.tx = x; beam.ty = y; dirty = 2; }, torch(on: boolean, weak = false) { beam.on = on ? 1 : 0; beam.weak = weak; dirty = 2; }, get torchOn() { return beam.on > 0; }, pan(dx: number) { drift.tpan = Math.max(-0.95, Math.min(2.3, drift.tpan + dx)); }, get panX() { return drift.tpan; }, unpan() { drift.tpan = 0; }, still(on: boolean) { still = on; dirty = 2; },
+    point(x: number, y: number) { drift.tx = x; drift.ty = y; beam.tx = x; beam.ty = y; if (beam.on) dirty = 2; }, aimTorch(x: number, y: number) { beam.tx = x; beam.ty = y; dirty = 2; }, torch(on: boolean, weak = false) { beam.on = on ? 1 : 0; beam.weak = weak; dirty = 2; }, get torchOn() { return beam.on > 0; }, pan(dx: number, dy = 0) { drift.tpan = Math.max(-0.95, Math.min(2.3, drift.tpan + dx)); drift.ttilt = Math.max(-1.7, Math.min(0.5, drift.ttilt + dy)); }, get panX() { return drift.tpan; }, unpan() { drift.tpan = drift.ttilt = 0; }, still(on: boolean) { still = on; dirty = 2; },
     pause() { running = false; }, resume() { if (running) return; running = true; last = performance.now(); dirty = 2; calmSpell(800); requestAnimationFrame(tick); }, set level01(f: () => number) { level01 = f; }, onresize: null as null | (() => void), snapTo(q: Pose) { tween = null; set(q); dirty = 2; },
   };
   void boot; return api;

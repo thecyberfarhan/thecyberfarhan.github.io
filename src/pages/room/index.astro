@@ -2,19 +2,18 @@
 import '@fontsource/caveat/latin-600.css';
 import '../../room/room.css';
 import '../../room/os/os.css';
+import '../../room/os/cursors.css';
 import '../../room/os/apps.css';
 import '../../room/os/pocket.css';
 import { roomData } from '../../room/data';
 import { SITE, STATS } from '../../data/site';
 
 // Compass shows pages of this site in a frame
-Astro.csp?.insertDirective("frame-src 'self'");
-// the song clips and album covers of the cassettes, and nothing else from outside
-Astro.csp?.insertDirective("media-src 'self' blob: https://audio-ssl.itunes.apple.com");
-Astro.csp?.insertDirective("img-src 'self' data: blob: https://is1-ssl.mzstatic.com");
+// and the songs of the cassettes in Spotify's own player; nothing else comes from outside
+Astro.csp?.insertDirective("frame-src 'self' https://open.spotify.com");
 const D = roomData();
-const title = 'The room | Farhan Hussain';
-const description = `Walk into Farhan Hussain's room: a 3D desk at dusk with a working old computer on it. Six hacking labs to solve in the browser, games, ${STATS.writeups} writeups, projects and résumé.`;
+const title = 'Hacking labs in a 3D room | Farhan Hussain';
+const description = `A 3D room with a working old computer on the desk: six web hacking labs to solve in the browser, ${STATS.writeups} CTF writeups and the tools of penetration tester Farhan Hussain.`;
 const canonical = `${SITE.url}/room/`, og = `${SITE.url}/room/og.jpg`;
 const jsonld = { '@context': 'https://schema.org', '@type': 'WebPage', name: title, description, url: canonical, isPartOf: { '@id': `${SITE.url}/#site` }, about: { '@id': `${SITE.url}/#me` } };
 const top = D.projects.filter((p) => p.slug && D.top.includes(p.slug));
@@ -32,7 +31,7 @@ const top = D.projects.filter((p) => p.slug && D.top.includes(p.slug));
   <meta name="referrer" content="strict-origin-when-cross-origin" />
   <meta property="og:type" content="website" /><meta property="og:title" content={title} /><meta property="og:description" content={description} /><meta property="og:url" content={canonical} />
   <meta property="og:image" content={og} /><meta property="og:image:width" content="1200" /><meta property="og:image:height" content="630" /><meta property="og:image:alt" content="A dark 3D room at dusk with string lights: a glowing old computer on a wooden desk, a yellow lamp, a cork board and a shelf of books" /><meta property="og:site_name" content={SITE.name} />
-  <meta name="twitter:card" content="summary_large_image" /><meta name="twitter:image" content={og} />
+  <meta name="twitter:card" content="summary_large_image" /><meta name="twitter:title" content={title} /><meta name="twitter:description" content={description} /><meta name="twitter:image" content={og} />
   <link rel="icon" href="/room/tab.svg" type="image/svg+xml" /><link rel="icon" href="/room/tab-48.png" type="image/png" sizes="48x48" /><link rel="apple-touch-icon" href="/room/touch-180.png" /><link rel="manifest" href="/manifest.webmanifest" />
   <script type="application/ld+json" set:html={JSON.stringify(jsonld).replace(/</g, '\\u003c')} />
 </head>
