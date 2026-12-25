@@ -8,11 +8,16 @@ export function h<K extends keyof HTMLElementTagNameMap>(tag: K | `${K}.${string
   const add = (x: Kid) => { if (x === null || x === undefined || x === false) return; if (Array.isArray(x)) x.forEach(add); else el.append(x instanceof Node ? x : String(x)); }; kids.forEach(add); return el;
 }
 export const link = (label: string, href: string, cls = '') => h('a', { href, class: cls || undefined, target: /^https?:/.test(href) ? '_blank' : undefined, rel: /^https?:/.test(href) ? 'noopener' : undefined }, label);
-const mem = new Map<string, string>();
+const mem = new Map<string, string>(), PRE = 'fh-room-'; let over = false;
 export const store = {
-  get(k: string) { try { return localStorage.getItem('fh-room-' + k); } catch { return mem.get(k) ?? null; } },
-  set(k: string, v: string) { try { localStorage.setItem('fh-room-' + k, v); } catch { mem.set(k, v); } },
+  // what did not fit into the browser's storage (or is not allowed there) is kept for this visit, and is the newer copy
+  get(k: string) { if (mem.has(k)) return mem.get(k)!; try { return localStorage.getItem(PRE + k); } catch { return null; } },
+  set(k: string, v: string) { if (over) return; try { localStorage.setItem(PRE + k, v); mem.delete(k); } catch { mem.set(k, v); } },
 };
+// Back to the first visit. Everything the room remembers starts with fh-room-, so whatever is added later is covered too; the rest of the
+// site keeps its own memory. Nothing is written after this until the page has started again
+const SETTINGS = ['look', 'sky', 'tint', 'lamp', 'strip', 'quiet', 'rain', 'sound', 'vol', 'tape', 'wide', 'crt', 'calm', 'places', 'pins', 'used', 'docs', 'run', 'dbl', 'nowelcome'];
+export function wipe(kind: 'settings' | 'all') { over = true; const mine = (k: string) => k.startsWith(PRE) && (kind === 'all' || SETTINGS.includes(k.slice(PRE.length)) || k.startsWith(PRE + 'set-')); mem.clear(); try { for (const k of Object.keys(localStorage)) if (mine(k)) localStorage.removeItem(k); } catch { /* nothing was stored */ } }
 export const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches || store.get('calm') === '1';
 export const touch = () => !matchMedia('(hover: hover) and (pointer: fine)').matches;
 export async function copy(text: string) { try { await navigator.clipboard.writeText(text); return true; } catch { const t = h('textarea', { style: 'position:fixed;opacity:0' }, text); document.body.append(t); t.select(); let ok = false; try { ok = document.execCommand('copy'); } catch { /* not allowed */ } t.remove(); return ok; } }

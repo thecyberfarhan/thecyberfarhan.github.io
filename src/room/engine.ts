@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { buildRoom } from './scene';
 import { MAT, type P3 } from './geo';
-import { ROOM, WIN, DESK, MON, SHELF as S, SUN_DIR } from './layout';
+import { ROOM, WIN, DESK, MON, SHELF as S, SUN_DIR, TUBE, LIP } from './layout';
 import { detailTexture, roomMaterial, skyMaterial, skyUniforms, crtMaterial, lights } from './materials';
 import { loadFonts, paintArt, paintTown } from './art';
 import bake from './bake.json';
@@ -108,16 +108,17 @@ export async function createEngine(canvas: HTMLCanvasElement, D: RoomData, o: En
   // ---- live things: monitor glass, clock, town outside, dust, steam, small lamps, kite
   const frame = (p: P3, yaw: number) => new THREE.Matrix4().makeRotationY(yaw).setPosition(...p);
   const monM = frame(MON.pos, MON.yaw), [sw, sh] = MON.scr;
-  const glassGeo = new THREE.PlaneGeometry(sw, sh, 24, 18); { const p = glassGeo.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i) / sw, y = p.getY(i) / sh; p.setZ(i, 0.004 - 0.026 * (x * x + y * y)); } glassGeo.computeVertexNormals(); }
+  // a little bigger than the opening, so its edge disappears behind the lip everywhere
+  const glassGeo = new THREE.PlaneGeometry(sw + 0.014, sh + 0.014, 32, 24); { const p = glassGeo.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, TUBE.bulge(p.getX(i), p.getY(i)) - MON.cz); glassGeo.computeVertexNormals(); }
   const scrTex = new THREE.CanvasTexture(o.screen); scrTex.colorSpace = THREE.SRGBColorSpace; scrTex.anisotropy = 4; const crtMat = crtMaterial(scrTex); crtMat.uniforms.uEnv.value = cube.texture; crtMat.uniforms.uCalm.value = o.calm ? 1 : 0;
   const glass = new THREE.Mesh(glassGeo, crtMat); glass.name = 'computer'; glass.applyMatrix4(monM.clone().multiply(new THREE.Matrix4().makeTranslation(0, MON.cy, MON.cz))); scene.add(glass);
   const lcdTex = new THREE.CanvasTexture(o.clock); lcdTex.colorSpace = THREE.SRGBColorSpace; const lcd = new THREE.Mesh(new THREE.PlaneGeometry(0.142, 0.0533), new THREE.MeshBasicMaterial({ map: lcdTex, toneMapped: false, color: new THREE.Color(1.5, 1.5, 1.5) })); lcd.name = 'clock'; lcd.applyMatrix4(frame([-0.52, DESK.y, -1.1], 0.22).multiply(new THREE.Matrix4().makeTranslation(0, 0.04, 0.0312))); scene.add(lcd);
   const town = new THREE.CanvasTexture(paintTown()); town.colorSpace = THREE.NoColorSpace; skyUniforms.uTown.value = town;
   const outside = new THREE.Mesh(new THREE.PlaneGeometry(9.6, 6), skyMaterial()); outside.rotation.y = Math.PI / 2; outside.position.set(-8, 2.4, -5.9); outside.name = 'window'; scene.add(outside);
   const kite = new THREE.Group(); { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0.2, 0, 0.17, 0, 0, 0, -0.2, 0, -0.17, 0, 0], 3)); g.setIndex([0, 3, 1, 1, 3, 2]); const km = new THREE.MeshBasicMaterial({ color: 0xc02030, side: THREE.DoubleSide }); kite.add(new THREE.Mesh(g, km)); const l = new THREE.BufferGeometry().setFromPoints(Array.from({ length: 24 }, (_, i) => new THREE.Vector3(i * 0.09, -0.02 * i - 0.0022 * i * i, 0))); kite.add(new THREE.Line(l, new THREE.LineBasicMaterial({ color: 0x888888, transparent: true, opacity: 0.35 }))); kite.rotation.y = Math.PI / 2; kite.scale.setScalar(0.62); scene.add(kite); }
-  const dustU = { uTime: { value: 0 }, uC: { value: new THREE.Color() }, uPx: { value: 1 } };
+  let dustPts: THREE.Points | null = null; const dustU = { uTime: { value: 0 }, uC: { value: new THREE.Color() }, uPx: { value: 1 } };
   { const pos: number[] = [], sd: number[] = [], d = new THREE.Vector3(...SUN_DIR).normalize(); for (let i = 0; i < (o.phone ? 140 : 320); i++) { const t = 0.15 + Math.random() * 2.3; pos.push(WIN.x + d.x * t, lerp(WIN.y0 + 0.06, WIN.y1 - 0.06, Math.random()) + d.y * t, lerp(WIN.z0 + 0.05, WIN.z1 - 0.05, Math.random()) + d.z * t); sd.push(Math.random() * 100); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('sd', new THREE.Float32BufferAttribute(sd, 1));
-    const pts = new THREE.Points(g, new THREE.ShaderMaterial({ uniforms: dustU, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: `attribute float sd; uniform float uTime, uPx; varying float a; void main(){ vec3 p = position + 0.05 * vec3(sin(uTime * 0.11 + sd), sin(uTime * 0.07 + sd * 1.9), cos(uTime * 0.09 + sd * 0.6)); vec4 m = viewMatrix * vec4(p, 1.0); a = 0.4 + 0.6 * sin(uTime * (0.3 + fract(sd)) + sd * 4.0); gl_PointSize = min(5.0, uPx * (1.0 + 1.6 * fract(sd * 7.3)) * 2.2 / -m.z); gl_Position = projectionMatrix * m; }`, fragmentShader: `uniform vec3 uC; varying float a; void main(){ float d = length(gl_PointCoord - 0.5); gl_FragColor = vec4(uC * max(a, 0.0) * smoothstep(0.5, 0.0, d) * 0.5, 1.0); }` })); pts.frustumCulled = false; scene.add(pts); }
+    const pts = new THREE.Points(g, new THREE.ShaderMaterial({ uniforms: dustU, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: `attribute float sd; uniform float uTime, uPx; varying float a; void main(){ vec3 p = position + 0.05 * vec3(sin(uTime * 0.11 + sd), sin(uTime * 0.07 + sd * 1.9), cos(uTime * 0.09 + sd * 0.6)); vec4 m = viewMatrix * vec4(p, 1.0); a = 0.4 + 0.6 * sin(uTime * (0.3 + fract(sd)) + sd * 4.0); gl_PointSize = min(5.0, uPx * (1.0 + 1.6 * fract(sd * 7.3)) * 2.2 / -m.z); gl_Position = projectionMatrix * m; }`, fragmentShader: `uniform vec3 uC; varying float a; void main(){ float d = length(gl_PointCoord - 0.5); gl_FragColor = vec4(uC * max(a, 0.0) * smoothstep(0.5, 0.0, d) * 0.5, 1.0); }` })); pts.frustumCulled = false; scene.add(pts); dustPts = pts; }
   const steamU = { uTime: { value: 0 }, uC: { value: new THREE.Color(0.5, 0.45, 0.42) } };
   const steam = new THREE.Mesh(new THREE.PlaneGeometry(0.075, 0.19), new THREE.ShaderMaterial({ uniforms: steamU, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: `varying vec2 u; void main(){ u = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`, fragmentShader: `uniform float uTime; uniform vec3 uC; varying vec2 u; float h(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); } float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); } void main(){ float w = (n(vec2(u.y * 3.0 - uTime * 0.5, 2.0)) - 0.5) * 0.7 * u.y; float x = (u.x - 0.5 + w * 0.6) * 2.0; float a = n(vec2(x * 2.2, u.y * 4.0 - uTime * 0.7)) * n(vec2(x * 4.0 + 7.0, u.y * 6.0 - uTime * 1.0)); a *= smoothstep(0.75, 0.0, abs(x) / (0.45 + u.y * 0.6)) * smoothstep(0.0, 0.12, u.y) * smoothstep(1.0, 0.35, u.y); gl_FragColor = vec4(uC * a * 0.55, 1.0); }` }));
   steam.position.set(0.46, DESK.y + 0.17, -0.74); steam.name = ''; scene.add(steam);
@@ -141,10 +142,13 @@ export async function createEngine(canvas: HTMLCanvasElement, D: RoomData, o: En
     uniform sampler2D t, g; uniform float expo, time, glow, asp; varying vec2 u; float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
     void main(){ vec3 c = texture2D(t, u).rgb + texture2D(g, u).rgb * glow; vec2 q = (u - 0.5) * vec2(min(asp, 1.6) * 0.75, 1.0); c *= expo * (1.0 - 0.62 * smoothstep(0.12, 0.95, dot(q, q) * 1.7)); c = ACESFilmicToneMapping(c); float l = dot(c, vec3(0.3, 0.59, 0.11)); c = mix(vec3(l), c, 1.06); c = mix(c * 12.92, 1.055 * pow(max(c, 0.0), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); c += (h(gl_FragCoord.xy + fract(time) * 71.0) - 0.5) * 0.022; gl_FragColor = vec4(c, 1.0); }`, { t: main.texture, g: null, expo: 1, time: 0, glow: 0.085, asp: 1, toneMappingExposure: 1 });
   const blit = (m: THREE.ShaderMaterial, to: THREE.WebGLRenderTarget | null, clear = true) => { quad.material = m; renderer.autoClear = clear; renderer.setRenderTarget(to); renderer.render(qs, qc); renderer.autoClear = true; };
-  let W = 1, H = 1, dpr = 1, quality = 1;
+  // How much work each frame may cost. On a slow card the extras go first (dust, the wide glow, half the frames while nothing happens, then
+  // two edge samples instead of four); the picture itself gets a little softer only after that, and never below about its natural size.
+  const TIERS = [{ dust: 1, bloom: 9, idle: 0, aa: 4, k: 1 }, { dust: 0, bloom: 3, idle: 30, aa: 4, k: 1 }, { dust: 0, bloom: 3, idle: 30, aa: 2, k: 1 }, { dust: 0, bloom: 3, idle: 30, aa: 2, k: 0.8 }, { dust: 0, bloom: 2, idle: 24, aa: 2, k: 0.66 }] as const;
+  let W = 1, H = 1, dpr = 1, tier = 0, dust = dustPts as THREE.Points | null; const maxAA = o.phone ? 2 : 4;
   function resize() {
-    W = canvas.clientWidth || innerWidth; H = canvas.clientHeight || innerHeight; const cap = o.phone ? 1.5e6 : 3.2e6; dpr = Math.min(devicePixelRatio || 1, 2, Math.sqrt(cap / (W * H))) * quality;
-    renderer.setPixelRatio(dpr); renderer.setSize(W, H, false); const w = Math.max(2, Math.floor(W * dpr)), h = Math.max(2, Math.floor(H * dpr)); main.setSize(w, h); chain.forEach((c, i) => c.setSize(Math.max(2, w >> (i + 1)), Math.max(2, h >> (i + 1)))); dustU.uPx.value = dpr; fin.uniforms.asp.value = W / H; camera.aspect = W / H; dirty = 2;
+    W = canvas.clientWidth || innerWidth; H = canvas.clientHeight || innerHeight; const cap = o.phone ? 1.5e6 : 3.2e6; const T = TIERS[tier], full = Math.min(devicePixelRatio || 1, 2, Math.sqrt(cap / (W * H))); dpr = Math.min(full, Math.max(full * T.k, Math.min(1, full) * (tier > 3 ? 0.85 : 1)));
+    renderer.setPixelRatio(dpr); renderer.setSize(W, H, false); const w = Math.max(2, Math.floor(W * dpr)), h = Math.max(2, Math.floor(H * dpr)); const aa = Math.min(maxAA, T.aa); if (main.samples !== aa) { main.dispose(); main.samples = aa; } main.setSize(w, h); if (dust) dust.visible = !!T.dust; chain.forEach((c, i) => c.setSize(Math.max(2, w >> (i + 1)), Math.max(2, h >> (i + 1)))); dustU.uPx.value = dpr; fin.uniforms.asp.value = W / H; camera.aspect = W / H; crtMat.uniforms.uEye.value = reach(); dirty = 2;
   }
 
   // ---- light switches. Each light glides to its new level; reflections are refreshed when it settles
@@ -174,9 +178,17 @@ export async function createEngine(canvas: HTMLCanvasElement, D: RoomData, o: En
   let tween: { a: Pose; b: Pose; t: number; d: number; done: () => void } | null = null; const snap = (): Pose => ({ p: pose.p.toArray() as P3, l: pose.l.toArray() as P3, fov: pose.fov });
   const fly = (b2: Pose, d = 1.4) => new Promise<void>((done) => { tween?.done(); if (o.calm) { set(b2); dirty = 2; done(); return; } tween = { a: snap(), b: b2, t: 0, d, done }; });
   // straight in front of the glass, as close as the window's shape allows
-  const parked = (): Pose => { const c = new THREE.Vector3(0, MON.cy, MON.cz).applyMatrix4(monM), n = new THREE.Vector3(0, 0, 1).transformDirection(monM), fov = 34, fill = portrait() ? 1 : 0.86, k = Math.tan((fov * Math.PI) / 360), dist = Math.max(sh / 2 / (k * fill), sw / 2 / (k * (W / H) * (portrait() ? 1 : 0.94))); const e = c.clone().addScaledVector(n, dist + 0.004); return { p: e.toArray() as P3, l: c.toArray() as P3, fov }; };
-  // where the glass will be on the page once the camera is parked in front of it
-  const screenRect = () => { const P = parked(), camera = new THREE.PerspectiveCamera(P.fov, W / H, 0.03, 40); camera.position.set(...P.p); camera.lookAt(...P.l); camera.updateMatrixWorld(); const q = [[-sw / 2, sh / 2], [sw / 2, -sh / 2]].map(([x, y]) => new THREE.Vector3(x, MON.cy + y, MON.cz - 0.004).applyMatrix4(monM).project(camera)); return { x: ((q[0].x + 1) / 2) * W, y: ((1 - q[0].y) / 2) * H, w: ((q[1].x - q[0].x) / 2) * W, h: ((q[0].y - q[1].y) / 2) * H }; };
+  const FOV = 34, tan = Math.tan((FOV * Math.PI) / 360), reach = () => Math.max(TUBE.hh / (tan * (portrait() ? 1 : 0.86)), TUBE.hw / (tan * (W / H) * (portrait() ? 1 : 0.94)));
+  const parked = (): Pose => { const c = new THREE.Vector3(0, MON.cy, MON.cz).applyMatrix4(monM), n = new THREE.Vector3(0, 0, 1).transformDirection(monM), e = c.clone().addScaledVector(n, reach()); return { p: e.toArray() as P3, l: c.toArray() as P3, fov: FOV }; };
+  // where the picture will be on the page once the camera is parked in front of it, and the outline of the glass that shows inside the lip
+  const screenRect = () => {
+    const D0 = reach(), k = H / (2 * tan * D0), X = (x: number, z = 0) => W / 2 + (x * k * D0) / (D0 - z), Y = (y: number, z = 0) => H / 2 - (y * k * D0) / (D0 - z), line: [number, number][] = [];
+    for (let q = 0; q < 4; q++) for (let i = 0; i <= 18; i++) { // corner by corner: where the lip meets the glass
+      const a = (q + i / 18) * (Math.PI / 2), cx = q === 0 || q === 3 ? 1 : -1, cy = q < 2 ? 1 : -1, at = (t: number) => { const L = LIP(t); return [cx * (L.w / 2 - L.r) + L.r * Math.cos(a), cy * (L.h / 2 - L.r) + L.r * Math.sin(a), L.z]; };
+      let lo = 0, hi = 1; for (let n = 0; n < 14; n++) { const m = (lo + hi) / 2, [x, y, z] = at(m); if (TUBE.bulge(x, y) > z) lo = m; else hi = m; } const [x, y, z] = at(lo); line.push([X(x, z - MON.cz), Y(y, z - MON.cz)]);
+    }
+    return { x: X(-TUBE.hw), y: Y(TUBE.hh), w: 2 * TUBE.hw * k, h: 2 * TUBE.hh * k, r: TUBE.r * k, line };
+  };
   const drift = { x: 0, y: 0, tx: 0, ty: 0, pan: 0, tpan: 0 }; let still = false;
   function moveCamera(dt: number, t: number, real: number) {
     if (tween) { tween.t = Math.min(1, tween.t + real / tween.d); const k = ease(tween.t), { a, b: c } = tween; pose.p.set(lerp(a.p[0], c.p[0], k), lerp(a.p[1], c.p[1], k), lerp(a.p[2], c.p[2], k)); pose.l.set(lerp(a.l[0], c.l[0], k), lerp(a.l[1], c.l[1], k), lerp(a.l[2], c.l[2], k)); pose.fov = lerp(a.fov, c.fov, k); dirty = 2; if (tween.t >= 1) { const d = tween.done; tween = null; d(); } }
@@ -200,16 +212,32 @@ export async function createEngine(canvas: HTMLCanvasElement, D: RoomData, o: En
   const act = (ids: string | string[], d: number, f: (m: THREE.Mesh, k: number, r: THREE.Vector3) => void) => { if (o.calm) d = 0.001; for (const id of [ids].flat()) if (meshes.has(id)) moves.set(id, { t: 0, d, f }); };
 
   // ---- loop
-  let dirty = 2, running = true, last = performance.now(), slow = 0, seen = 0, boot = 0; let level01 = () => 0; const stats = { ms: 0, calls: 0, tris: 0 };
+  let dirty = 2, running = true, last = performance.now(), boot = 0, drawn = 0, busy = 0; let level01 = () => 0; const stats = { ms: 0, calls: 0, tris: 0 };
   function render() {
     dirty--; renderer.setRenderTarget(main); renderer.info.reset(); renderer.render(scene, camera); stats.calls = renderer.info.render.calls; stats.tris = renderer.info.render.triangles;
-    let src: THREE.Texture = main.texture, sw2 = main.width, sh2 = main.height; chain.forEach((c, i) => { down.uniforms.t.value = src; down.uniforms.px.value.set(1 / sw2, 1 / sh2); down.uniforms.first.value = i ? 0 : 1; blit(down, c); src = c.texture; sw2 = c.width; sh2 = c.height; });
-    for (let i = chain.length - 1; i > 0; i--) { upm.uniforms.t.value = chain[i].texture; upm.uniforms.px.value.set(1 / chain[i].width, 1 / chain[i].height); blit(upm, chain[i - 1], false); }
+    const steps = chain.slice(0, TIERS[tier].bloom); let src: THREE.Texture = main.texture, sw2 = main.width, sh2 = main.height; steps.forEach((c, i) => { down.uniforms.t.value = src; down.uniforms.px.value.set(1 / sw2, 1 / sh2); down.uniforms.first.value = i ? 0 : 1; blit(down, c); src = c.texture; sw2 = c.width; sh2 = c.height; });
+    for (let i = steps.length - 1; i > 0; i--) { upm.uniforms.t.value = chain[i].texture; upm.uniforms.px.value.set(1 / chain[i].width, 1 / chain[i].height); blit(upm, chain[i - 1], false); }
     fin.uniforms.g.value = chain[0].texture; blit(fin, null);
   }
   renderer.info.autoReset = false;
+
+  // ---- keeping it smooth. Only the usual frame counts: hitches, loading and coming back to the tab are left out, two slow spells in a row are
+  // needed to give anything up, and it is taken back when things calm down. A step that was too much is not tried again for a while, so nothing flips
+  const gov = { from: 0, times: [] as number[], bad: 0, good: 0, wait: 4, up: -1e9, before: 0, first: 0, lock: 0 };
+  const calmSpell = (ms: number) => { gov.from = performance.now() + ms; gov.times.length = 0; };
+  function govern(ts: number, raw: number) {
+    if (o.calm || document.hidden || tween || ts < gov.from) { if (document.hidden) calmSpell(1500); return; } if (raw > 1) { calmSpell(1200); return; } gov.times.push(raw * 1000); let sum = 0; for (const t of gov.times) sum += t; if (sum < 2000 || gov.times.length < 7) return;
+    const usual = gov.times.sort((a, b) => a - b)[gov.times.length >> 1]; gov.times.length = 0; const go = (n: number) => { tier = n; gov.bad = gov.good = 0; resize(); calmSpell(500); };
+    if (usual > 150 && !o.force) { o.calm = true; go(0); return; } // drawn by the processor: a sharp picture that only moves when something happens
+    if (usual > 27) { gov.good = 0; if (ts < gov.lock) return; if (++gov.bad < 2 && usual < 90) return;
+      if (ts - gov.up < 12000) gov.wait = Math.min(240, gov.wait * 3); if (!tier) gov.first = usual;
+      if (tier < TIERS.length - 1) go(usual > 60 ? Math.min(TIERS.length - 1, tier + 2) : tier + 1);
+      else if (usual > gov.first * 0.85 && usual < 60) { gov.lock = ts + 600000; go(0); } // giving things up did not help: the screen itself is slow (battery saver, a 30 Hz display), so keep the good picture
+      else if (usual > 70 && !o.force) { o.calm = true; go(0); }
+    } else { gov.bad = 0; if (tier && usual < 19 && ++gov.good >= gov.wait) { gov.up = ts; go(tier - 1); } }
+  }
   function tick(ts: number) {
-    if (!running) return; requestAnimationFrame(tick); const raw = (ts - last) / 1000; last = ts; const dt = Math.min(0.05, Math.max(0, raw)), t = ts / 1000;
+    if (!running) return; requestAnimationFrame(tick); const raw = (ts - last) / 1000; last = ts; const dt = Math.min(0.05, Math.max(0, raw)), t = ts / 1000; govern(ts, raw);
     relight(dt); moveCamera(dt, t, Math.min(0.4, Math.max(0, raw)));
     for (const [id, m] of meshes) { const want = lit.includes(id) ? 1 : 0, g = glowNow.get(id) ?? 0; if (g !== want) { const n = Math.abs(g - want) < 0.02 ? want : lerp(g, want, 1 - Math.exp(-dt * 14)); glowNow.set(id, n); (m.material as THREE.ShaderMaterial).uniforms.uHover.value = id === 'books' ? 0 : n; dirty = 2; } }
     for (const [id, a] of moves) { a.t = Math.min(1, a.t + dt / a.d); a.f(meshes.get(id)!, a.t, rest.get(id)!); dirty = 2; if (a.t >= 1) moves.delete(id); }
@@ -217,19 +245,19 @@ export async function createEngine(canvas: HTMLCanvasElement, D: RoomData, o: En
     steam.rotation.y = Math.atan2(camera.position.x - steam.position.x, camera.position.z - steam.position.z); kite.visible = level.sky !== 'night';
     for (const l of leds) (l.m.material as THREE.MeshBasicMaterial).color.copy(l.c).multiplyScalar(o.calm ? 1.5 : l.f(t)); const lv = level01(); (dial.material as THREE.MeshBasicMaterial).color.setRGB(1, 0.5, 0.2).multiplyScalar(lv > 0 ? 0.35 + lv * 0.8 : 0);
     if (envAge === 1) { reflections(); envAge = 2; dirty = 2; }
-    if (dirty > 0 && !document.hidden) { const a = performance.now(); render(); stats.ms = lerp(stats.ms || raw * 1000, raw * 1000, 0.1); seen++; void a; }
-    // a slow graphics card gets fewer pixels rather than fewer frames
-    if (seen > 12 && raw < 4 && !o.calm) { slow = raw > 0.03 ? slow + Math.min(8, raw / 0.033) : Math.max(0, slow - 0.5); if (slow > 24) { slow = 0; if (quality > 0.5) { quality *= raw > 0.1 ? 0.6 : 0.8; resize(); } else if (raw > 0.12 && !o.force) o.calm = true; } }
+    // on a slow card, half the frames are enough while the visitor is only looking
+    if (tween || moves.size || Math.abs(drift.tx - drift.x) + Math.abs(drift.ty - drift.y) > 0.02 || Math.abs(drift.tpan - drift.pan) > 1e-3) busy = ts; const idle = ts - busy > 700 ? TIERS[tier].idle : 0;
+    if (dirty > 0 && !document.hidden && !(idle && ts - drawn < 1000 / idle - 4)) { drawn = ts; render(); stats.ms = lerp(stats.ms || raw * 1000, raw * 1000, 0.1); }
     boot = 1;
   }
   resize(); set(home()); const start = home(); if (!o.calm) { pose.p.set(start.p[0] + 0.12, start.p[1] + 0.05, 2.62); pose.fov = start.fov + 5; } relight(10); now.lamp = 0; o.onProgress(1);
   addEventListener('resize', () => { resize(); api.onresize?.(); });
   const api = {
-    begin() { last = performance.now(); requestAnimationFrame(tick); return fly(home(), 2.6); },
-    fly, home, parked, screenRect, portrait, pick, hover, act, resize, meshes, stats, screenDirty() { scrTex.needsUpdate = true; dirty = 2; }, clockDirty() { lcdTex.needsUpdate = true; dirty = 2; },
+    begin() { last = performance.now(); calmSpell(2500); requestAnimationFrame(tick); return fly(home(), 2.6); },
+    get tier() { return tier; }, get dpr() { return dpr; }, get calm() { return o.calm; }, fly, home, parked, screenRect, portrait, pick, hover, act, resize, meshes, stats, screenDirty() { scrTex.needsUpdate = true; dirty = 2; }, clockDirty() { lcdTex.needsUpdate = true; dirty = 2; },
     setSky(s: Sky) { level.sky = s; envAge = 0; }, get sky() { return level.sky; }, setLamp(on: boolean) { level.lamp = on ? 1 : 0; envAge = 0; }, get lamp() { return level.lamp > 0; }, setStrip(on: boolean) { level.strip = on ? 1 : 0; envAge = 0; }, get strip() { return level.strip > 0; }, stripTint(c: [number, number, number]) { stripC = c; relight(0); envAge = 0; dirty = 2; }, setCrt(k: number) { level.crt = k; },
     point(x: number, y: number) { drift.tx = x; drift.ty = y; }, pan(dx: number) { drift.tpan = Math.max(-0.95, Math.min(1.1, drift.tpan + dx)); }, get panX() { return drift.tpan; }, unpan() { drift.tpan = 0; }, still(on: boolean) { still = on; dirty = 2; },
-    pause() { running = false; }, resume() { if (running) return; running = true; last = performance.now(); dirty = 2; requestAnimationFrame(tick); }, set level01(f: () => number) { level01 = f; }, onresize: null as null | (() => void), snapTo(q: Pose) { tween = null; set(q); dirty = 2; },
+    pause() { running = false; }, resume() { if (running) return; running = true; last = performance.now(); dirty = 2; calmSpell(800); requestAnimationFrame(tick); }, set level01(f: () => number) { level01 = f; }, onresize: null as null | (() => void), snapTo(q: Pose) { tween = null; set(q); dirty = 2; },
   };
   void boot; return api;
 }

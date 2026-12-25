@@ -72,6 +72,7 @@ const top = D.projects.filter((p) => p.slug && D.top.includes(p.slug));
     <h3>Top projects</h3>
     <ul class="tops">{top.map((p) => <li><a href={`/projects/${p.slug}.html`}><b>{p.name}</b><span>{p.tagline}</span></a></li>)}</ul>
     <p class="more"><a href="/projects/">All projects</a> · <a href="/writeups/">All writeups</a> · <a href={D.report}>Sample report (PDF)</a></p>
+    <p class="reset" id="reset"><span>Changed something, or does it look wrong?</span> <button type="button" data-ask>Reset the room and the computer</button></p>
     <p class="credit">Room and desktop inspired by <a href="https://github.com/lefotugrapher/kayzee-xp" target="_blank" rel="noopener">Kayzee XP</a> by Kshitiz Mittal. Everything here was made from scratch for this site.</p>
   </dialog>
 

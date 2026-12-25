@@ -52,7 +52,7 @@ export function live(wall: HTMLElement, busy: () => boolean) {
   function place() {
     const [W, H, s] = dim; if (!W) return; const X0 = (W - S.w * s) / 2, Y0 = H - S.h * s, y = Y0 + S.lawn.y * s, hh = S.lawn.h * s;
     sky.style.cssText = `background:linear-gradient(180deg,${S.sky.map((c, i) => `${c} ${Math.round(Y0 + (i / 12) * 0.58 * S.h * s)}px`).join(',')})`; lawn.style.cssText = `left:${X0}px;top:${y}px;width:${S.w * s}px;height:${hh}px;${G ? 'visibility:hidden' : ''}`; flies.style.top = y + 'px';
-    clouds.forEach((el, i) => { const c = S.clouds[i], w = c.w * s, a = -w - 20, b = W + 20, x = X0 + c.x * s, at = START[i] ?? Math.max(0, Math.min(0.999, (x - a) / (b - a))); el.style.cssText = `top:${Y0 + c.y * s}px;width:${w}px;height:${c.h * s}px;--a:${a}px;--b:${b}px;--t:${PACE[i]}s;--at:${(-at * PACE[i]).toFixed(1)}s`; });
+    clouds.forEach((el, i) => { const c = S.clouds[i], w = c.w * s, a = -w - 20, b = W + 20, x = X0 + c.x * s, at = START[i] ?? Math.max(0, Math.min(0.999, (x - a) / (b - a))); /* on a wide window the top of the scene is cut off: a cloud hangs lower rather than losing its head */ el.style.cssText = `top:${Math.max(Y0 + c.y * s, H * (0.012 + (i % 3) * 0.012))}px;width:${w}px;height:${c.h * s}px;--a:${a}px;--b:${b}px;--t:${PACE[i]}s;--at:${(-at * PACE[i]).toFixed(1)}s`; });
     if (G) { G.cv.style.cssText = `left:0;top:${y}px;width:${W}px;height:${H - y}px`; G.size(W, H - y, [-X0 / (S.w * s), 0, W / (S.w * s), (H - y) / hh]); }
   }
   // nothing moves while nobody can see it: another wallpaper, a hidden tab, a window over the whole desktop, a log-on screen

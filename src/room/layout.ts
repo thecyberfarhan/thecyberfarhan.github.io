@@ -17,6 +17,11 @@ export const ROOM = { x0: -2.05, x1: 2.15, z0: -1.35, z1: 2.7, h: 2.65 };
 export const WIN = { x: -2.05, y0: 0.98, y1: 2.16, z0: -0.98, z1: 0.3 };
 export const DESK = { x0: -1.12, x1: 0.98, y: 0.75, z0: -1.349, z1: -0.52 };
 export const MON = { pos: [-0.1, 0.75, -0.93] as P3, yaw: 0.1, scr: [0.372, 0.279] as [number, number], cy: 0.292, cz: 0.196 };
+// the tube: how far the glass bulges, and the picture on it (half width, half height, corner), as seen from straight in front. Both the
+// 3D glass and the real desktop use these numbers, so one can take the place of the other without anything moving
+export const TUBE = { bulge: (x: number, y: number) => 0.2 - 0.026 * ((x / MON.scr[0]) ** 2 + (y / MON.scr[1]) ** 2), hw: 0.1764, hh: 0.1323, r: 0.0042, bow: 0.004 };
+// the moulded lip round the glass, from the back (0) to the front (1): width, height, corner, depth. scene.ts builds the monitor from it
+export const LIP = (t: number) => ({ w: MON.scr[0] - 0.002 + 0.03 * t, h: MON.scr[1] - 0.002 + 0.03 * t, r: 0.014 + 0.006 * t, z: 0.186 + 0.023 * t });
 export const SHELF = { x0: 0.72, x1: 1.98, y: [1.27, 1.61, 1.95], depth: 0.23, bx0: 0.8, bx1: 1.9 };
 export const BULB: P3 = [-0.475, 1.222, -0.845];
 export const SUN_DIR: P3 = [0.905, -0.2, -0.375];   // the way the light travels

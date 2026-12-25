@@ -2,6 +2,7 @@
 // one picture per light source, and the shader adds up whichever lights are on.
 import * as THREE from 'three';
 import bake from './bake.json';
+import { TUBE } from './layout';
 
 // one small tiling texture holds every surface detail: r wood grain, g plaster, b cloth, a fine speckle
 export function detailTexture(n = 512) {
@@ -95,15 +96,18 @@ export const skyMaterial = () => new THREE.ShaderMaterial({
 });
 
 // ---------------------------------------------------------------- the monitor glass
+// The picture is laid out as seen from the chair (eye: that distance), so the real desktop can take its place without anything moving.
+// Round it is bare dark glass, and the lip of the monitor covers the rest
 export const crtMaterial = (map: THREE.Texture) => new THREE.ShaderMaterial({
-  uniforms: { uMap: { value: map }, uTime: { value: 0 }, uOn: { value: 1 }, uGain: { value: 1 }, uEnv: { value: null }, uCalm: { value: 0 } },
-  vertexShader: `varying vec2 vUv; varying vec3 vW, vN; void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }`,
+  uniforms: { uMap: { value: map }, uTime: { value: 0 }, uOn: { value: 1 }, uGain: { value: 1 }, uEnv: { value: null }, uCalm: { value: 0 }, uEye: { value: 0.5 } },
+  vertexShader: `varying vec3 vL, vW, vN; void main(){ vL = position; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }`,
   fragmentShader: `
-    uniform sampler2D uMap; uniform float uTime, uOn, uGain, uCalm; varying vec2 vUv; varying vec3 vW, vN; uniform samplerCube uEnv;
+    uniform sampler2D uMap; uniform float uTime, uOn, uGain, uCalm, uEye; varying vec3 vL, vW, vN; uniform samplerCube uEnv;
     void main(){
-      vec2 q = vUv - 0.5; vec2 e = smoothstep(vec2(0.0), vec2(0.012), vUv) * smoothstep(vec2(0.0), vec2(0.012), 1.0 - vUv);
-      vec3 c = texture2D(uMap, vUv).rgb; float line = 0.9 + 0.1 * sin(vUv.y * 480.0 * 3.14159); float roll = 1.0 + (1.0 - uCalm) * 0.035 * smoothstep(0.12, 0.0, abs(fract(vUv.y + uTime * 0.09) - 0.5));
-      c *= line * roll * (1.0 - 0.5 * dot(q, q)) * e.x * e.y;
+      vec2 s = vL.xy * uEye / (uEye - vL.z), hs = vec2(${TUBE.hw}, ${TUBE.hh}), n = s / hs; vec2 uv = n * 0.5 + 0.5, q = uv - 0.5;
+      vec2 edge = hs * (1.0 - ${TUBE.bow} * n.yx * n.yx), k = abs(s) - edge + ${TUBE.r}; float d = length(max(k, 0.0)) + min(max(k.x, k.y), 0.0) - ${TUBE.r}, aa = max(fwidth(d), 1e-5), on = 1.0 - smoothstep(-aa, aa * 0.2, d);
+      vec3 c = texture2D(uMap, clamp(uv, 0.001, 0.999)).rgb; float line = 0.9 + 0.1 * sin(uv.y * 480.0 * 3.14159) * (1.0 - smoothstep(0.25, 0.6, fwidth(uv.y) * 480.0)); float roll = 1.0 + (1.0 - uCalm) * 0.035 * smoothstep(0.12, 0.0, abs(fract(uv.y + uTime * 0.09) - 0.5));
+      c *= line * roll * (1.0 - 0.35 * dot(q, q)) * on; c += vec3(0.03, 0.05, 0.08) * (1.0 - on) * exp(-max(d, 0.0) * 900.0);
       vec3 V = normalize(cameraPosition - vW), N = normalize(vN), r = reflect(-V, N); vec3 sp = textureLod(uEnv, r, 1.2).rgb;
       gl_FragColor = vec4(c * uOn * uGain * 1.25 + vec3(0.004) + sp * (0.045 + 0.4 * pow(1.0 - max(dot(N, V), 0.0), 5.0)), 1.0);
     }`,

@@ -1,11 +1,11 @@
 // The page: loads the room, connects every object to something it does, and hands over to the computer when the
 // visitor walks up to the monitor. Without WebGL the desktop still works on its own.
-import { h, link, copy, store, calm, touch } from './ui';
+import { h, link, copy, store, calm, touch, wipe } from './ui';
 import { sfx, sound, play, deck, level, onDeck } from './audio';
 import { createOs, type Os } from './os/shell';
 import { APPS, HIDDEN, warm, type AppId } from './os/registry';
 import { fill } from './os/docs';
-import { MON } from './layout';
+import { MON, TUBE } from './layout';
 import type { Engine, Pose, Sky } from './engine';
 import type { RoomData } from './types';
 
@@ -91,7 +91,7 @@ async function readNote(id: 'note0' | 'note1', back?: () => void) {
   if (mode === 'desk') { hideDesk(); after = () => showDesk(back); }
   openCard(id === 'note0' ? 'The yellow note' : 'The pink note', kids, pose);
 }
-function hideDesk() { if (!E) return; E.resume(); screenEl.classList.remove('on'); screenEl.hidden = true; back.hidden = true; wideBtn.hidden = true; document.body.classList.remove('wide-os'); }
+function hideDesk() { if (!E) return; E.resume(); screenEl.classList.remove('on'); screenEl.hidden = tube.hidden = true; back.hidden = true; wideBtn.hidden = true; document.body.classList.remove('wide-os'); }
 function showDesk(then?: () => void) { const on = () => { mode = 'desk'; document.body.dataset.mode = 'desk'; screenEl.hidden = false; placeScreen(); back.hidden = false; requestAnimationFrame(() => screenEl.classList.add('on')); then?.(); setTimeout(() => { if (mode === 'desk') E?.pause(); }, 900); }; card.hidden = true; if (!E) { on(); return; } mode = 'fly'; document.body.dataset.mode = 'fly'; void E.fly(E.parked(), 0.9).then(on); }
 
 // ---------------------------------------------------------------- keeping count of what has been found
@@ -121,26 +121,40 @@ let wideOn = false; const wideBtn = $('b-wide');
 const setWide = (on: boolean) => { wideOn = on; store.set('wide', on ? '1' : '0'); placeScreen(); };
 const os = createOs(screenEl, D, { sky: { get: () => E?.sky ?? (document.documentElement.dataset.sky as Sky) ?? 'dusk', set: setSky }, wide: { get: () => screenEl.classList.contains('filled'), set: setWide }, leave: () => void leave(), off: () => { power = false; drawScreen(); E?.screenDirty(); void leave(); }, found: () => Object.entries(things).map(([id, t]) => [id, t.name, seen.has(id)] as [string, string, boolean]), resetFound: () => { seen.clear(); store.set('found', ''); paintFound(); }, note: (f) => void readNote('note1', f), room: { lamp: (on) => E?.setLamp(on), tint: (c) => { store.set('tint', c); tint(c); }, strip: (on) => E?.setStrip(on), get: () => (E ? { lamp: E.lamp, strip: E.strip, tint: store.get('tint') ?? 'warm' } : null) } });
 if (params.has('dev')) Object.assign(window, { os });
+// the desktop takes the place of the picture on the glass: same spot, same corners, same slightly bowed edges. Over it lies the glass itself
+// (the shade under the monitor's lip, a faint reflection), cut to the outline that the 3D model really shows. It never catches a click
+const tube = h('div', { id: 'tube', 'aria-hidden': 'true', hidden: true }); screenEl.after(tube); const NS = 'http://www.w3.org/2000/svg', rim = document.createElementNS(NS, 'svg'), rimP = document.createElementNS(NS, 'path'); rim.append(rimP); tube.append(rim);
+function fit(r: ReturnType<Engine['screenRect']>) {
+  const x = Math.round(r.x), y = Math.round(r.y), w = Math.round(r.x + r.w) - x, hh = Math.round(r.y + r.h) - y, a = (TUBE.bow * w) / 2, b = (TUBE.bow * hh) / 2, q = r.r, f = (...n: number[]) => n.map((v) => v.toFixed(1)).join(' '), arc = `A${f(q, q)} 0 0 0 `;
+  const xs = r.line.map((p) => p[0]), ys = r.line.map((p) => p[1]), X = Math.min(...xs), Y = Math.min(...ys), TW = Math.max(...xs) - X, TH = Math.max(...ys) - Y, d = 'M' + r.line.map((p) => f(p[0] - X, p[1] - Y)).join('L') + 'Z';
+  tube.style.cssText = `left:${X}px;top:${Y}px;width:${TW}px;height:${TH}px;clip-path:path('${d}')`; rim.setAttribute('viewBox', `0 0 ${f(TW, TH)}`); rimP.setAttribute('d', d);
+  return `left:${x}px;top:${y}px;width:${w}px;height:${hh}px;clip-path:path('M${f(a, q + b)}Q${f(-a, hh / 2, a, hh - q - b)}${arc}${f(a + q, hh - b)}Q${f(w / 2, hh + b, w - a - q, hh - b)}${arc}${f(w - a, hh - b - q)}Q${f(w + a, hh / 2, w - a, q + b)}${arc}${f(w - a - q, b)}Q${f(w / 2, -b, a + q, b)}${arc}${f(a, q + b)}Z')`;
+}
 // on the monitor's glass when there is room for it; otherwise, or when asked, under a thin bar across the whole window
 function placeScreen() {
   const small = innerWidth < 700 || innerHeight < 480, r = E?.screenRect(), glass = !!r && !!E && !E.portrait() && !small && !wideOn; screenEl.classList.toggle('glass', glass); screenEl.classList.toggle('filled', !glass); document.body.classList.toggle('wide-os', !glass);
-  screenEl.style.cssText = glass ? `left:${Math.round(r.x)}px;top:${Math.round(r.y)}px;width:${Math.round(r.w)}px;height:${Math.round(r.h)}px` : ''; wideBtn.hidden = mode !== 'desk' || small || !E || E.portrait(); wideBtn.querySelector('span')!.textContent = glass ? 'Bigger screen' : 'Back to the monitor'; os.layout();
+  screenEl.style.cssText = glass ? fit(r!) : ''; tube.hidden = !glass; wideBtn.hidden = mode !== 'desk' || small || !E || E.portrait(); wideBtn.querySelector('span')!.textContent = glass ? 'Bigger screen' : 'Back to the monitor'; os.layout();
 }
 wideBtn.addEventListener('click', () => { setWide(!wideOn); });
+let early = null as [AppId?, string?] | null; // asked for before the room was ready: done as soon as it is
 async function enter(app?: AppId, arg?: string) {
-  if (mode === 'desk' || mode === 'fly') { if (app) os.open(app, arg); return; } if (mode === 'load') return; const fromCard = mode === 'look'; mode = 'fly'; document.body.dataset.mode = 'fly'; hideTip(); toastEl.classList.remove('on'); card.classList.remove('on'); card.hidden = true; found('computer'); E?.hover([]); hot = null;
+  if (mode === 'desk' || mode === 'fly') { if (app) os.open(app, arg); return; } if (mode === 'load') { early = [app, arg]; return; } const fromCard = mode === 'look'; mode = 'fly'; document.body.dataset.mode = 'fly'; hideTip(); toastEl.classList.remove('on'); card.classList.remove('on'); card.hidden = true; found('computer'); E?.hover([]); hot = null;
   if (E) { E.still(true); E.unpan(); sfx('click'); await E.fly(E.parked(), fromCard ? 1.3 : 1.7); }
   desk(!!app, app, arg);
 }
 function desk(quickBoot: boolean, app?: AppId, arg?: string) { mode = 'desk'; power = true; document.body.dataset.mode = 'desk'; wideOn = store.get('wide') === '1'; screenEl.hidden = false; placeScreen(); back.hidden = false; requestAnimationFrame(() => screenEl.classList.add('on')); void os.start(quickBoot, app, arg); setTimeout(() => { if (mode === 'desk') E?.pause(); }, 900); }
 async function leave() {
-  if (mode !== 'desk') return; if (!E) { location.href = '/'; return; } mode = 'fly'; document.body.dataset.mode = 'fly'; E.resume(); screenEl.classList.remove('on'); back.hidden = true; wideBtn.hidden = true; document.body.classList.remove('wide-os'); sfx('close'); await new Promise((r) => setTimeout(r, still ? 0 : 180)); screenEl.hidden = true; await E.fly(E.home(), 1.6); E.still(false); mode = 'room'; document.body.dataset.mode = 'room'; $('b-enter').focus({ preventScroll: true });
+  if (mode !== 'desk') return; if (!E) { location.href = '/'; return; } mode = 'fly'; document.body.dataset.mode = 'fly'; E.resume(); screenEl.classList.remove('on'); back.hidden = true; wideBtn.hidden = true; document.body.classList.remove('wide-os'); sfx('close'); await new Promise((r) => setTimeout(r, still ? 0 : 180)); screenEl.hidden = tube.hidden = true; await E.fly(E.home(), 1.6); E.still(false); mode = 'room'; document.body.dataset.mode = 'room'; $('b-enter').focus({ preventScroll: true });
 }
 
 // ---------------------------------------------------------------- page controls
 const bs = $('b-sound'), paintSound = () => { bs.setAttribute('aria-pressed', String(sound.on)); bs.classList.toggle('off', !sound.on); }; bs.addEventListener('click', () => sound.set(!sound.on)); onDeck(paintSound); paintSound();
 $('b-enter').addEventListener('click', () => void enter()); back.addEventListener('click', () => void leave());
 $('b-quick').addEventListener('click', () => { quick.showModal(); sfx('paper'); }); quick.addEventListener('click', (e) => { if (e.target === quick) quick.close(); });
+// the same two choices as System Restore on the computer, for when the computer itself is what looks wrong
+$('reset').querySelector('button')!.addEventListener('click', () => {
+  const go = (k: 'settings' | 'all') => () => { wipe(k); location.replace('/room/'); }, was = [...$('reset').childNodes]; $('reset').replaceChildren(h('span', null, 'Settings only puts back colours, sound, light and layout. Everything also removes your files, lab progress, scores and found items for good.'), h('span.row', null, btn('Settings only', go('settings')), btn('Everything', go('all')), btn('Cancel', () => $('reset').replaceChildren(...was)))); $('reset').querySelector<HTMLElement>('.cta')?.focus();
+});
 addEventListener('keydown', (e) => { if (e.key !== 'Escape' || quick.open) return; if (mode === 'look') closeCard(); else if (mode === 'desk' && !os.escape()) void leave(); });
 setInterval(drawClock, 5000);
 
@@ -164,7 +178,7 @@ try {
   E.onresize = () => { if (mode === 'desk' && E) { E.snapTo(E.parked()); E.resume(); placeScreen(); setTimeout(() => { if (mode === 'desk') E?.pause(); }, 300); } else if (mode === 'room' && E) E.snapTo(E.home()); }; E.level01 = level; drawScreen(); E.screenDirty(); drawClock(); { const s = store.get('sky') as Sky; setSky(skies.includes(s) ? s : 'dusk'); if (store.get('tint')) tint(store.get('tint')!); }
   if (params.has('sky') && skies.includes(params.get('sky') as Sky)) setSky(params.get('sky') as Sky, false);
   const d = deep(); if (d) { E.snapTo(E.parked()); void E.begin(); E.snapTo(E.parked()); E.still(true); doneLoading(); desk(true, d[0], d[1]); }
-  else { const go = E.begin(); view.classList.add('on'); doneLoading(); await go; if (mode === 'load') { mode = 'room'; document.body.dataset.mode = 'room'; } if (params.has('at') && params.get('at')! in things) use(params.get('at')!); }
+  else { const go = E.begin(); view.classList.add('on'); doneLoading(); mode = 'room'; document.body.dataset.mode = 'room'; { const q = early as [AppId?, string?] | null; if (q) void enter(...q); } await go; if (params.has('at') && params.get('at')! in things) use(params.get('at')!); }
   view.classList.add('on');
 } catch (err) { doneLoading(); flat(err); }
 view.addEventListener('webglcontextlost', (e) => { e.preventDefault(); const lost = E; lost?.pause(); view.classList.remove('on'); flat('the graphics context was lost'); });

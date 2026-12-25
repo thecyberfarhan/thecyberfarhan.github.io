@@ -42,29 +42,35 @@ static V skyc(V d) { float y = cl(d.y, 0, 1); V lo = v(0.27f, 0.54f, 0.98f), mi 
 
 // ================================================================ clouds: heaps of balls with a cauliflower surface
 typedef struct { V c; float r; } Ball;
-typedef struct { V c; float r; int a, n; float base; V lo; float cell; int nx, ny, nz; float *d, *T; } Cloud;
+typedef struct { V c; float r; int a, n; float base, fine; V lo; float cell; int nx, ny, nz; float *d, *T; } Cloud;
 static V vmin3(V a, V b) { return v(mf(a.x, b.x), mf(a.y, b.y), mf(a.z, b.z)); } static V vmax3(V a, V b) { return v(Mf(a.x, b.x), Mf(a.y, b.y), Mf(a.z, b.z)); }
 static Ball BL[6000]; static Cloud CD[40]; static int NB, NC;
 static float worley(V p) { int i = (int)floorf(p.x), j = (int)floorf(p.y), k = (int)floorf(p.z); float m = 9; for (int c = -1; c <= 1; c++) for (int b = -1; b <= 1; b++) for (int a = -1; a <= 1; a++) { int x = i + a, y = j + b, z = k + c; V q = v(x + hs(x, y, z) - p.x, y + hs(x, y, z + 71) - p.y, z + hs(x, y, z + 143) - p.z); m = mf(m, dot(q, q)); } return sqrtf(m); }
-// one heap: big balls low in the middle, smaller ones climbing on top of them
-static void cloud(float ax, float ay, float w, float h, float dist, int seed) {
-  Cloud *c = &CD[NC++]; c->a = NB; V mid = v(ax * dist, ay * dist, dist); float W2 = w * dist / 2, Hh = h * dist; c->base = mid.y;
-  int n = 60 + (int)(110 * w / 0.4f); if (n > 230) n = 230; float lx = -1; (void)lx;
-  for (int i = 0; i < n; i++) { float u = (i + hs(i, seed, 1)) / n * 2 - 1, top = powf(Mf(0, 1 - u * u), 0.62f) * (0.30f + 0.95f * sm(0.18f, 0.85f, n2(u * 1.9f + seed * 7.7f, 3.3f) * 0.7f + n2(u * 5.1f + seed * 3.1f, 9.3f) * 0.3f)); float r = Hh * (0.085f + 0.15f * powf(hs(i, seed, 2), 2)) * (0.55f + 0.75f * top); float q = sqrtf(hs(i, seed, 3)), y = r * 0.5f + q * Mf(0, Hh * top - r * 1.3f); BL[NB++] = (Ball){v(mid.x + u * (W2 - r), mid.y + y, mid.z + (hs(i, seed, 4) - 0.5f) * Hh * 0.75f * (1.1f - q * 0.6f)), r}; }
+// one heap: a solid row of cores from end to end (so no cloud is hollow or falls apart), then smaller balls climbing on top of them.
+// lumps: how uneven the outline is, from 0 (one smooth dome) to 1 (towers and gaps)
+static void cloud(float ax, float ay, float w, float h, float dist, int seed, float lumps) {
+  Cloud *c = &CD[NC++]; c->a = NB; V mid = v(ax * dist, ay * dist, dist); float W2 = w * dist / 2, Hh = h * dist; c->base = mid.y; c->fine = 24.0f / dist * cl(31 / Hh, 1, 2.1f);   /* small clouds get smaller bumps */ float at[65];
+  for (int i = 0; i <= 64; i++) { float u = i / 32.0f - 1, k = n2(u * 1.7f + seed * 7.7f, 3.3f) * 0.62f + n2(u * 4.3f + seed * 3.1f, 9.3f) * 0.38f; at[i] = powf(Mf(0, 1 - u * u), 0.58f) * (1 + (0.34f + 0.92f * sm(0.22f, 0.80f, k) - 1) * lumps); }
+  for (int t = 0; t < 3; t++) { float o = at[0]; for (int i = 1; i < 64; i++) { float m = (o + 2 * at[i] + at[i + 1]) * 0.25f; o = at[i]; at[i] = m; } }   // no spikes
+  #define TOP(u) at[(int)cl(((u) + 1) * 32 + 0.5f, 0, 64)]
+  for (int i = 0; i < 34; i++) { float u = (i + 0.5f) / 17 - 1, top = Hh * TOP(u), r = Mf(Hh * 0.10f, top * 0.46f), x = u * (W2 - r); for (float y = r * 0.35f; ; y += r * 0.62f) { int last = y > top - r * 1.05f; float yy = last ? Mf(r * 0.35f, top - r * 1.05f) : y; BL[NB++] = (Ball){v(mid.x + x, mid.y + yy, mid.z + (hs(i, seed, 5) - 0.5f) * Hh * 0.2f), r}; if (last) break; } }
+  int n = 70 + (int)(150 * w / 0.4f); if (n > 280) n = 280;
+  for (int i = 0; i < n; i++) { float u = ((i + hs(i, seed, 1)) / n * 2 - 1) * 0.96f, top = TOP(u), r = Hh * (0.075f + 0.13f * powf(hs(i, seed, 2), 2)) * (0.6f + 0.7f * top), q = sqrtf(hs(i, seed, 3)), y = r * 0.4f + q * Mf(0, Hh * top - r * 1.0f); BL[NB++] = (Ball){v(mid.x + u * (W2 - r), mid.y + y, mid.z + (hs(i, seed, 4) - 0.62f) * Hh * 0.95f * (1.1f - q * 0.55f)), r}; }
   c->n = NB - c->a; c->c = v(mid.x, mid.y + Hh * 0.45f, mid.z); c->r = sqrtf(W2 * W2 + Hh * Hh * 0.5f) * 1.1f; }
 static float ballD(const Cloud *c, V p) {
   float d = 1e9f, k = c->r * 0.045f; for (int i = c->a; i < c->a + c->n; i++) { float q = len(sub(p, BL[i].c)) - BL[i].r; float h = Mf(k - fabsf(d - q), 0) / k; d = mf(d, q) - h * h * k * 0.25f; }
-  float s = 24.0f / c->c.z; if (d < c->r * 0.2f) { V q = mul(p, s); d += ((worley(mul(q, 0.42f)) - 0.45f) * 1.25f + (worley(mul(q, 0.95f)) - 0.45f) * 0.80f + (worley(mul(q, 2.3f)) - 0.45f) * 0.36f + (worley(mul(q, 5.1f)) - 0.45f) * 0.17f) / s * 0.62f; }
-  float flat = c->base - p.y + (n2(p.x * s * 1.1f, p.z * s) - 0.5f) * 0.9f / s, kk = c->r * 0.05f, hh = Mf(kk - fabsf(d - flat), 0) / kk; return Mf(d, flat) + hh * hh * kk * 0.25f; }
+  float s = c->fine; if (d < c->r * 0.2f) { V q = mul(p, s); d += ((worley(mul(q, 0.42f)) - 0.45f) * 1.25f + (worley(mul(q, 0.95f)) - 0.45f) * 0.80f + (worley(mul(q, 2.3f)) - 0.45f) * 0.36f + (worley(mul(q, 5.1f)) - 0.45f) * 0.17f) / s * 0.62f; }
+  float flat = c->base - p.y + (n2(p.x * s * 0.7f, p.z * s) - 0.5f) * 0.55f / s, kk = c->r * 0.05f, hh = Mf(kk - fabsf(d - flat), 0) / kk; return Mf(d, flat) + hh * hh * kk * 0.25f; }
 static float look(const Cloud *c, const float *g, V p, float out) { float x = (p.x - c->lo.x) / c->cell, y = (p.y - c->lo.y) / c->cell, z = (p.z - c->lo.z) / c->cell; int i = (int)floorf(x), j = (int)floorf(y), k = (int)floorf(z); if (i < 0 || j < 0 || k < 0 || i >= c->nx - 1 || j >= c->ny - 1 || k >= c->nz - 1) return out; x -= i; y -= j; z -= k; const float *q = g + (k * c->ny + j) * c->nx + i; int Y = c->nx, Z = c->nx * c->ny;
   return ((q[0] * (1 - x) + q[1] * x) * (1 - y) + (q[Y] * (1 - x) + q[Y + 1] * x) * y) * (1 - z) + ((q[Z] * (1 - x) + q[Z + 1] * x) * (1 - y) + (q[Z + Y] * (1 - x) + q[Z + Y + 1] * x) * y) * z; }
 // the shape and the sunlight inside each cloud are worked out once, on a grid
-static void bakeClouds(void) { for (int q = 0; q < NC; q++) { Cloud *c = &CD[q]; V lo = v(1e9f, 1e9f, 1e9f), hi = v(-1e9f, -1e9f, -1e9f); for (int i = c->a; i < c->a + c->n; i++) { V r = v(BL[i].r, BL[i].r, BL[i].r); lo = vmin3(lo, sub(BL[i].c, r)); hi = vmax3(hi, add(BL[i].c, r)); } float m = c->r * 0.05f; V M = v(m, m, m); c->lo = sub(lo, M); hi = add(hi, M); V e = sub(hi, c->lo); c->cell = e.x / 250; c->nx = 252; c->ny = (int)(e.y / c->cell) + 2; c->nz = (int)(e.z / c->cell) + 2; long n = (long)c->nx * c->ny * c->nz; c->d = malloc(n * 4); c->T = malloc(n * 4);
+static int ONLY = -1, NOCLOUD = 0;
+static void bakeClouds(void) { for (int q = 0; q < NC; q++) { if (ONLY >= 0 && q != ONLY) continue; Cloud *c = &CD[q]; V lo = v(1e9f, 1e9f, 1e9f), hi = v(-1e9f, -1e9f, -1e9f); for (int i = c->a; i < c->a + c->n; i++) { V r = v(BL[i].r, BL[i].r, BL[i].r); lo = vmin3(lo, sub(BL[i].c, r)); hi = vmax3(hi, add(BL[i].c, r)); } float m = c->r * 0.05f; V M = v(m, m, m); c->lo = sub(lo, M); hi = add(hi, M); V e = sub(hi, c->lo); c->cell = e.x / 250; c->nx = 252; c->ny = (int)(e.y / c->cell) + 2; c->nz = (int)(e.z / c->cell) + 2; long n = (long)c->nx * c->ny * c->nz; c->d = malloc(n * 4); c->T = malloc(n * 4);
     #pragma omp parallel for schedule(dynamic, 1)
     for (int k = 0; k < c->nz; k++) for (int j = 0; j < c->ny; j++) for (int i = 0; i < c->nx; i++) c->d[(k * c->ny + j) * c->nx + i] = ballD(c, add(c->lo, mul(v(i, j, k), c->cell)));
     #pragma omp parallel for schedule(dynamic, 1)
     for (int k = 0; k < c->nz; k++) for (int j = 0; j < c->ny; j++) for (int i = 0; i < c->nx; i++) { V p = add(c->lo, mul(v(i, j, k), c->cell)); float od = 0, st = c->r * 0.014f; for (int a = 1; a <= 26; a++) od += sm(0.3f, -1.0f, look(c, c->d, add(p, mul(SUN, st * (a - 0.5f))), 1e9f) / (c->r * 0.016f)); float tau = od * 0.36f; c->T[(k * c->ny + j) * c->nx + i] = 0.56f * expf(-tau) + 0.44f * expf(-tau * 0.13f); } } }
-static int ONLY = -1, NOCLOUD = 0; static __thread float LEFT;   // render one cloud alone; LEFT is how much sky still shows through it
+static __thread float LEFT;   // render one cloud alone; LEFT is how much sky still shows through it
 static V sky(V d, int fine) {
   V c = skyc(d); LEFT = 1; if (NOCLOUD) return c; if (d.y < -0.12f) return c; float Tr = 1; V L = v(0, 0, 0); int order[40], no = 0; for (int i = 0; i < NC; i++) order[no++] = i; for (int i = 1; i < no; i++) for (int j = i; j > 0 && CD[order[j]].c.z < CD[order[j - 1]].c.z; j--) { int t = order[j]; order[j] = order[j - 1]; order[j - 1] = t; }
   for (int oi = 0; oi < no && Tr > 0.01f; oi++) { const Cloud *q = &CD[order[oi]]; float b = dot(q->c, d), h = dot(q->c, q->c) - b * b; if (b < 0 || h > q->r * q->r || (ONLY >= 0 && order[oi] != ONLY)) continue; float half = sqrtf(q->r * q->r - h), t = b - half, e = b + half, st = q->r * 0.0065f, w = q->r * 0.010f; t += rnd() * st; float s = 24.0f / q->c.z * 13.0f; float hz = sm(90, 420, q->c.z) * 0.22f; V hc = skyc(v(d.x, 0.02f, d.z));
@@ -152,9 +158,10 @@ static void frame(int W, int H, int *x0, int *y0, int *x1, int *y1) { float a = 
 int main(int ac, char **av) {
   int W = atoi(av[2]), H = atoi(av[3]), spp = atoi(av[4]); const char *what = ac > 5 ? av[5] : ""; OBJ = atoi(what); int lone = !strncmp(what, "cloud", 5); if (lone) ONLY = atoi(what + 5) - 1; if (!strcmp(what, "lawn")) SEE = 1; if (!strcmp(what, "sky")) NOCLOUD = 1; int x0 = 0, y0 = 0, x1 = W, y1 = H;   SUN = norm(v(0.80f, 0.56f, -0.40f)); lawn(); objSetup(); if (OBJ) frame(W, H, &x0, &y0, &x1, &y1);
   // the clouds, placed by hand: direction (x, y at one unit away), width, height, distance
-  cloud(-0.52f, 0.070f, 0.62f, 0.215f, 160, 3); cloud(-0.16f, -0.075f, 0.56f, 0.140f, 260, 8); cloud(0.62f, 0.085f, 0.60f, 0.270f, 150, 5); cloud(0.36f, -0.080f, 0.62f, 0.135f, 280, 12); cloud(0.02f, 0.262f, 0.30f, 0.085f, 140, 21); cloud(0.40f, 0.385f, 0.30f, 0.070f, 130, 17); cloud(-0.62f, -0.075f, 0.56f, 0.120f, 290, 37);
-  if (lone) { cloud(0.0f, 0.170f, 0.34f, 0.110f, 170, 44); cloud(0.10f, -0.050f, 0.40f, 0.150f, 230, 29); }   // two more that only pass by
+  cloud(-0.54f, 0.075f, 0.62f, 0.195f, 160, 3, 0.62f); cloud(-0.16f, -0.075f, 0.56f, 0.140f, 260, 8, 0.8f); cloud(0.64f, 0.085f, 0.60f, 0.240f, 150, 5, 0.8f); cloud(0.36f, -0.080f, 0.62f, 0.120f, 280, 12, 0.8f); cloud(0.03f, 0.225f, 0.36f, 0.105f, 145, 21, 0.7f); cloud(0.34f, 0.265f, 0.20f, 0.060f, 150, 23, 0.6f); cloud(-0.62f, -0.075f, 0.56f, 0.120f, 290, 37, 0.8f);
+  if (lone) { cloud(0.0f, 0.140f, 0.34f, 0.115f, 170, 44, 0.75f); cloud(0.10f, -0.050f, 0.40f, 0.125f, 230, 29, 0.8f); }   // two more that only pass by
   bakeClouds(); ENV = malloc(EW * EH * sizeof(V));
+  if (!lone)
   #pragma omp parallel for schedule(dynamic, 2)
   for (int j = 0; j < EH; j++) for (int i = 0; i < EW; i++) { float y = (j + 0.5f) / EH, a = ((i + 0.5f) / EW - 0.5f) * 2 * PI, r = sqrtf(1 - y * y); ENV[j * EW + i] = sky(v(sinf(a) * r, y, cosf(a) * r), 1); }
   int w = x1 - x0, hh = y1 - y0, ch = OBJ || SEE || lone ? 4 : 3; unsigned char *o = calloc(w * hh, ch); int side = (int)ceilf(sqrtf(spp));

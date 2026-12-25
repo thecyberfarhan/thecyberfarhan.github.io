@@ -4,7 +4,7 @@ type Mod = Record<string, (w: Win, os: Os, arg?: string) => unknown>;
 export interface App { title: string; short?: string; icon: string; size: [number, number]; min?: [number, number]; many?: boolean; fixed?: boolean; fn: string; load: () => Promise<Mod> }
 // asking twice shares one download; a failed one is forgotten, so trying again really tries again
 const m = (f: () => Promise<unknown>) => { let p: Promise<Mod> | null = null; return () => (p ??= (f() as Promise<Mod>).catch((e: unknown) => { p = null; throw e; })); };
-const explorer = m(() => import('./apps/explorer')), work = m(() => import('./apps/work')), write = m(() => import('./apps/writer')), desk = m(() => import('./apps/accessories')), paint = m(() => import('./apps/paint')), system = m(() => import('./apps/system')), games = m(() => import('./apps/games')), cards = m(() => import('./apps/solitaire')), pin = m(() => import('./apps/pinball')), tools = m(() => import('./apps/tools')), net = m(() => import('./apps/browser')), term = m(() => import('./apps/terminal')), labs = m(() => import('./apps/labs')), admin = m(() => import('./apps/admin')), proj = m(() => import('./apps/projects'));
+const explorer = m(() => import('./apps/explorer')), work = m(() => import('./apps/work')), write = m(() => import('./apps/writer')), desk = m(() => import('./apps/accessories')), paint = m(() => import('./apps/paint')), system = m(() => import('./apps/system')), games = m(() => import('./apps/games')), cards = m(() => import('./apps/solitaire')), pin = m(() => import('./apps/pinball')), tools = m(() => import('./apps/tools')), net = m(() => import('./apps/browser')), term = m(() => import('./apps/terminal')), labs = m(() => import('./apps/labs')), admin = m(() => import('./apps/admin')), proj = m(() => import('./apps/projects')), back = m(() => import('./apps/restore'));
 const place = (title: string, icon: string, size: [number, number] = [680, 470]): App => ({ title, icon, size, fn: 'explorer', load: explorer });
 export const APPS = {
   // folders
@@ -17,6 +17,7 @@ export const APPS = {
   mines: { title: 'Mines', icon: 'mines', size: [200, 0], fixed: true, fn: 'mines', load: games }, worm: { title: 'Worm', icon: 'worm', size: [420, 500], min: [280, 340], fn: 'worm', load: games }, lock: { title: 'Pin and Tumbler', icon: 'lock', size: [560, 450], min: [320, 320], fn: 'lock', load: games }, cards: { title: 'Solitaire', icon: 'cards', size: [640, 500], min: [330, 340], fn: 'solitaire', load: cards }, pinball: { title: 'Pinball', icon: 'pinball', size: [520, 600], min: [300, 380], fn: 'pinball', load: pin },
   // system
   control: { title: 'Control Panel', icon: 'control', size: [640, 420], fn: 'explorer', load: explorer }, display: { title: 'Display Properties', icon: 'display', size: [410, 0], fixed: true, fn: 'display', load: system }, sounds: { title: 'Sounds', icon: 'sound', size: [360, 0], fixed: true, fn: 'sounds', load: system }, access: { title: 'Accessibility Options', icon: 'user', size: [380, 0], fixed: true, fn: 'access', load: system }, sysinfo: { title: 'System Properties', icon: 'computer', size: [410, 0], fixed: true, fn: 'sysinfo', load: system }, taskmgr: { title: 'Task Manager', icon: 'taskmgr', size: [420, 440], min: [300, 300], fn: 'taskmgr', load: system }, run: { title: 'Run', icon: 'run', size: [350, 0], fixed: true, fn: 'run', load: system }, search: { title: 'Search', icon: 'search', size: [600, 420], fn: 'search', load: system }, found: { title: 'Room Checklist', icon: 'room', size: [420, 440], fn: 'found', load: system },
+  restore: { title: 'System Restore', icon: 'restore', size: [520, 0], fixed: true, fn: 'restore', load: back },
   // only for the Administrator
   remote: { title: 'Room Remote', icon: 'room', size: [380, 0], fixed: true, fn: 'remote', load: admin }, secure: { title: 'Security Centre', icon: 'shield', size: [600, 480], min: [330, 320], fn: 'secure', load: admin },
   // hacker tools and labs
@@ -39,5 +40,5 @@ export const GROUPS: [string, string, AppId[]][] = [
   ['Hacker Tools', 'hacker', ['request', 'codec', 'hash', 'token', 'scan', 'cmd', 'flaw']],
   ['Games', 'games', ['mines', 'cards', 'pinball', 'worm', 'lock']],
   ['Accessories', 'folder', ['paint', 'writer', 'notepad', 'calc', 'media', 'cmd', 'clock']],
-  ['System Tools', 'system', ['control', 'display', 'sounds', 'access', 'taskmgr', 'sysinfo', 'found', 'bin']],
+  ['System Tools', 'system', ['control', 'display', 'sounds', 'access', 'taskmgr', 'restore', 'sysinfo', 'found', 'bin']],
 ];

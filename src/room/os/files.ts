@@ -7,7 +7,8 @@ export const files = {
   list: () => read('files'), bin: () => read('bin'), on(f: () => void) { subs.add(f); return () => { subs.delete(f); }; }, get: (n: string) => read('files').find((x) => x.name === n),
   save(f: Omit<File_, 'when'>) { write('files', [...read('files').filter((x) => x.name !== f.name), { ...f, when: Date.now() }]); },
   remove(n: string) { const f = files.get(n); if (!f) return; write('files', read('files').filter((x) => x.name !== n)); write('bin', [...read('bin'), f]); },
-  restore(n: string) { const f = read('bin').find((x) => x.name === n); if (!f) return; write('bin', read('bin').filter((x) => x !== f && x.name !== n)); write('files', [...read('files').filter((x) => x.name !== n), f]); },
+  // out of the bin again. If there is a newer file with that name, both are kept
+  restore(i: number) { const B = read('bin'), f = B[i]; if (!f) return; const F = read('files'); let name = f.name; for (let k = 2; F.some((x) => x.name === name); k++) name = f.name.replace(/(\.\w+)?$/, (e) => ` (${k})${e}`); write('files', [...F, { ...f, name }]); write('bin', B.filter((_, k) => k !== i)); return name; },
   empty() { write('bin', []); },
   rename(a: string, b: string) { write('files', read('files').map((x) => (x.name === a ? { ...x, name: b } : x))); },
 };

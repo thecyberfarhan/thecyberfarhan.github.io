@@ -1,6 +1,6 @@
 // The room itself: every object, built from the geometry kit. Units are metres.
 import { Builder, curve, type P3 } from './geo.ts';
-import { ROOM as R, WIN as W, DESK as D, MON, SHELF as S, BULB, STRING, BULBS, tex } from './layout.ts';
+import { ROOM as R, WIN as W, DESK as D, MON, LIP, SHELF as S, BULB, STRING, BULBS, tex } from './layout.ts';
 
 // the palette: a teenager's room after sunset. Slate blue walls, dark walnut, ochre curtains, silver plastic, a yellow lamp
 const WOOD = '#8f6038', WOOD_D = '#6b4425', PINE = '#a8783f', BEIGE = '#c6cbd1', INK = '#1c2026', RED = '#2f8f8a', PAPER = '#f1f3f4', BRASS = '#aeb6be', LIME = '#e0a01c';
@@ -117,7 +117,7 @@ export function buildRoom(): Builder {
         [{ w: 0.478, h: 0.424, r: 0.03, z: 0.2, y: cy - 0.016 }, { w: 0.472, h: 0.418, r: 0.028, z: 0.209, y: cy - 0.016 }, { w: 0.46, h: 0.406, r: 0.026, z: 0.213, y: cy - 0.016 }],
         [{ w: 0.46, h: 0.406, r: 0.026, z: 0.213, y: cy - 0.016 }, { w: sw + 0.036, h: sh + 0.036, r: 0.022, z: 0.213, y: cy }],
         [{ w: sw + 0.036, h: sh + 0.036, r: 0.022, z: 0.213, y: cy }, { w: sw + 0.028, h: sh + 0.028, r: 0.02, z: 0.209, y: cy }],
-        [{ w: sw + 0.028, h: sh + 0.028, r: 0.02, z: 0.209, y: cy }, { w: sw - 0.002, h: sh - 0.002, r: 0.014, z: 0.186, y: cy }],
+        [{ ...LIP(1), y: cy }, { ...LIP(0), y: cy }],
       ], 5);
       b.at([0, 0.056, -0.02], 0, () => b.box(0.13, 0.05, 0.13, 0.01, 'xXzZ')); b.at([0, 0.018, -0.02], 0, () => b.box(0.3, 0.036, 0.27, 0.014, 'xXYzZ', 3));
     });
