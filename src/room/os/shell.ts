@@ -153,7 +153,7 @@ export function createOs(root: HTMLElement, D: RoomData, hooks: Hooks) {
     area.append(el); wins.push(w); if (small && !dialog) w.maximise(true); if (!dialog) sfx('open'); w.focus(); fire(); return w;
   }
   function open(app: AppId, arg?: string): Win | null {
-    let A = APPS[app] as App | undefined; if (!A) return null; if (app === 'project') { const p = D.projects.find((x) => (x.slug ?? 'venv') === arg); if (!p) return null; A = { ...A, title: p.name, icon: pIcon(p.slug), size: SHAPES[arg!] ?? A.size }; } balloon.hidden = true; store.set('dbl', '1');
+    let A = APPS[app] as App | undefined; if (!A) return null; if (app === 'project') { const p = D.projects.find((x) => (x.slug ?? 'venv') === arg); if (!p) return null; if (!(arg! in SHAPES)) return p.slug ? open('reader', 'projects/' + p.slug) : null; /* a new project has no program yet: its document opens */ A = { ...A, title: p.name, icon: pIcon(p.slug), size: SHAPES[arg!] ?? A.size }; } balloon.hidden = true; store.set('dbl', '1');
     if (ADMIN.includes(app) && os.user !== 'Administrator') { void ask(os, { title: A.title, icon: 'shield', text: 'You need to be logged on as Administrator to open this. The password is written down somewhere in the room.', buttons: ['Log Off', 'Not now'] }).then((r) => { if (r === 'Log Off') void logOff(); }); return null; }
     const id = A.many ? `${app}:${arg ?? Math.random()}` : app, same = wins.find((w) => w.id === id) as (Win & { late?: string }) | undefined; if (same) { same.focus(); if (arg !== undefined) { if (same.goto) same.goto(arg); else same.late = arg; } return same; }
     noted(app, arg); const w: Win & { late?: string } = make({ app, id, title: A.title, icon: A.icon, size: A.size, min: A.min, resizable: A.fixed ? false : true });
