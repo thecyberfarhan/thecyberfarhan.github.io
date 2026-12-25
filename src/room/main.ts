@@ -125,7 +125,9 @@ deckEl.append(h('header', null, h('b', null, 'Cassette player'), h('button.x', {
 const paintDeck = () => { const s = tape.now, own = deck.on && tape.n < 0; slot.hidden = own; dT.textContent = own ? 'Made by your browser' : s?.title ?? ''; dS.textContent = own ? 'No recording: it writes the music while it plays' : s ? `${s.by} · ${tape.song + 1} of ${tape.cassette.songs.length}` : ''; dP.textContent = (own ? deck.on : tape.on) ? '⏸' : '▶'; dP.setAttribute('aria-label', (own ? deck.on : tape.on) ? 'Pause' : 'Play'); dN.textContent = tape.note; dN.hidden = !tape.note; dL.replaceChildren(...tape.list.map((c) => { const i = CASSETTES.indexOf(c); return h('button', { type: 'button', style: `--p:${c.paper};--i:${c.ink}`, 'aria-pressed': String(i === tape.n), onclick: () => putTape(i) }, c.label); })); if (!own && !s && !deckEl.hidden) closeDeck(); };
 tape.watch(paintDeck); onDeck(paintDeck);
 function putTape(i: number) { if (mode === 'desk') return; const id = `tape${i}`; sfx('click'); E?.act(id, 0.5, (m, k, r) => { m.position.y = r.y + Math.sin(k * Math.PI) * 0.06; }); wig('radio', 0.015); found('radio'); if (i < 4) found(id); deckEl.hidden = false; document.body.classList.add('tape'); requestAnimationFrame(() => deckEl.classList.add('on')); tape.open(i, 0, slot); }
-function closeDeck() { deckEl.classList.remove('on'); deckEl.hidden = true; document.body.classList.remove('tape'); if (deck.on) play(false); tape.stop(); }
+function closeDeck() { deckEl.classList.remove('on'); deckEl.hidden = true; document.body.classList.remove('tape'); if (deck.on) play(false); tape.stop(true); }
+// the player waits in its closed window, so the first tape starts at once too
+const readyTape = () => { if (mode === 'room' || mode === 'look') tape.warm(slot); };
 // ---------------------------------------------------------------- the printer
 let busyPrint = false; const labsDone = () => { try { return Object.keys(JSON.parse(store.get('labs') ?? '{}') as object).length; } catch { return 0; } }, AT: Pose = { p: [-1.18, 1.22, 0.02], l: [-1.58, 0.72, -1.05], fov: 40 };
 function printer() { const n = labsDone(); spot(['printer', 'sheet', 'stand'], 0.26); openCard('Printer', [P('An old one with 24 pins and no manners. It takes a moment and everybody in the house knows about it.'), row(btn('Print the résumé', () => void printing('resume'), 'cta'), btn('Print the lab certificate', () => (n >= 6 ? void printing('cert') : toast(`Solve all six labs first. ${n ? `${n} of 6 so far.` : 'The first one takes about two minutes.'}`)))), h('p.dim', null, n >= 6 ? 'You solved all six labs, so the certificate is yours.' : `The certificate is for visitors who solved all six hacking labs on the computer: ${n} of 6 so far.`)], AT); }
@@ -209,7 +211,7 @@ async function enter(app?: AppId, arg?: string, pc = false) {
 }
 function desk(quickBoot: boolean, app?: AppId, arg?: string) { mode = 'desk'; power = true; document.body.dataset.mode = 'desk'; wideOn = store.get('wide') === '1'; screenEl.hidden = false; placeScreen(); back.hidden = false; requestAnimationFrame(() => screenEl.classList.add('on')); void os.start(quickBoot, app, arg).then(() => { if (music) { music = false; os.open('media', 'go on'); } }); setTimeout(() => { if (mode === 'desk') E?.pause(); }, 900); }
 async function leave() {
-  if (mode !== 'desk') return; if (!E) { location.href = '/'; return; } mode = 'fly'; document.body.dataset.mode = 'fly'; E.resume(); screenEl.classList.remove('on'); back.hidden = true; wideBtn.hidden = true; document.body.classList.remove('wide-os'); sfx('close'); await new Promise((r) => setTimeout(r, still ? 0 : 180)); screenEl.hidden = tube.hidden = true; if (tape.n >= 0 && tape.on) { deckEl.hidden = false; document.body.classList.add('tape'); deckEl.classList.add('on'); tape.move(slot); } await E.fly(E.home(), 1.6); E.still(false); mode = 'room'; document.body.dataset.mode = 'room'; $('b-enter').focus({ preventScroll: true });
+  if (mode !== 'desk') return; if (!E) { location.href = '/'; return; } mode = 'fly'; document.body.dataset.mode = 'fly'; E.resume(); screenEl.classList.remove('on'); back.hidden = true; wideBtn.hidden = true; document.body.classList.remove('wide-os'); sfx('close'); await new Promise((r) => setTimeout(r, still ? 0 : 180)); screenEl.hidden = tube.hidden = true; if (tape.n >= 0 && tape.on) { deckEl.hidden = false; document.body.classList.add('tape'); deckEl.classList.add('on'); tape.move(slot); } await E.fly(E.home(), 1.6); E.still(false); mode = 'room'; document.body.dataset.mode = 'room'; $('b-enter').focus({ preventScroll: true }); readyTape();
 }
 
 // ---------------------------------------------------------------- the handheld: what a phone opens instead of the computer, and what lies on the desk for everybody
@@ -224,7 +226,7 @@ async function pickUp(app?: AppId, arg?: string) {
 }
 async function putDown() {
   if (mode !== 'hand') return; if (!E) { if (!document.body.classList.contains('flat')) { mode = 'load'; document.body.dataset.mode = 'load'; handEl.classList.remove('on'); handEl.hidden = true; trade(screenEl, handEl, 'screen-hand'); return; } location.href = lean ? '/room/?room' : '/'; return; } mode = 'fly'; document.body.dataset.mode = 'fly'; (document.activeElement as HTMLElement | null)?.blur(); E.resume(); handEl.classList.remove('on'); sfx('close'); if (tape.n >= 0 && tape.on) { deckEl.hidden = false; document.body.classList.add('tape'); deckEl.classList.add('on'); tape.move(slot); }
-  const m = E.meshes.get('pda'); if (m) m.visible = true; hop('pda', 0.03); await Promise.all([E.fly(E.home(), 1.1), new Promise((r) => setTimeout(r, still ? 0 : 340))]); handEl.hidden = true; trade(screenEl, handEl, 'screen-hand'); if (params.has('dev')) Object.assign(window, { os }); E.still(false); mode = 'room'; document.body.dataset.mode = 'room'; $('b-enter').focus({ preventScroll: true });
+  const m = E.meshes.get('pda'); if (m) m.visible = true; hop('pda', 0.03); await Promise.all([E.fly(E.home(), 1.1), new Promise((r) => setTimeout(r, still ? 0 : 340))]); handEl.hidden = true; trade(screenEl, handEl, 'screen-hand'); if (params.has('dev')) Object.assign(window, { os }); E.still(false); mode = 'room'; document.body.dataset.mode = 'room'; $('b-enter').focus({ preventScroll: true }); readyTape();
 }
 handEl.addEventListener('click', (e) => { if (e.target === handEl) hand?.put(); });
 
@@ -269,4 +271,5 @@ try {
 view.addEventListener('webglcontextlost', (e) => { e.preventDefault(); const lost = E; lost?.pause(); view.classList.remove('on'); flat('the graphics context was lost'); });
 document.documentElement.dataset.ready = '1';
 // the visitor is still looking around the room: a good moment to fetch the computer's programs
+setTimeout(readyTape, 2500);
 setTimeout(() => void warm().then(() => fill([...D.projects.filter((p) => p.slug).map((p) => 'projects/' + p.slug), ...D.writeups.slice(0, 16).map((x) => 'writeups/' + x.slug)])), 400);
