@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { buildRoom } from './scene';
 import { MAT, type P3 } from './geo';
 import { ROOM, WIN, DESK, MON, SHELF as S, SUN_DIR, TUBE, LIP } from './layout';
-import { detailTexture, roomMaterial, skyMaterial, skyUniforms, crtMaterial, lights } from './materials';
+import { detailTexture, roomMaterial, skyMaterial, skyUniforms, crtMaterial, lights, squeeze, OPEN } from './materials';
 import { loadFonts, paintArt, paintTown } from './art';
 import bake from './bake.json';
 import type { RoomData } from './types';
@@ -21,6 +21,9 @@ const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 
 export interface EngineOpts { calm: boolean; phone: boolean; force?: boolean; onProgress(p: number): void; screen: HTMLCanvasElement; clock: HTMLCanvasElement }
+
+// the few plain materials (lamps, the clock, the kite) go through the same squeeze as the rest
+THREE.ShaderChunk.colorspace_fragment = 'gl_FragColor.rgb /= 1.0 + max(gl_FragColor.r, max(gl_FragColor.g, gl_FragColor.b));';
 
 export async function createEngine(canvas: HTMLCanvasElement, D: RoomData, o: EngineOpts) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', alpha: false });
@@ -50,7 +53,7 @@ export async function createEngine(canvas: HTMLCanvasElement, D: RoomData, o: En
   // ---- build the room
   const b = buildRoom(); if (rects.length !== b.charts.length * 4) throw new Error('charts.bin does not match scene.ts: run npm run room:bake');
   await pause(); o.onProgress(0.85);
-  const artTex = new THREE.CanvasTexture(paintArt(D, o.phone ? 1024 : 2048)); artTex.colorSpace = THREE.SRGBColorSpace; artTex.anisotropy = 8;
+  const artTex = new THREE.CanvasTexture(paintArt(D, o.phone ? 2048 : Math.min(4096, renderer.capabilities.maxTextureSize))); artTex.colorSpace = THREE.SRGBColorSpace; artTex.anisotropy = 8;
   await pause();
   const cube = new THREE.WebGLCubeRenderTarget(128, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
   const cubeCam = new THREE.CubeCamera(0.05, 30, cube); cubeCam.position.set(0.05, 1.28, -0.1); scene.add(cubeCam);
@@ -135,20 +138,37 @@ export async function createEngine(canvas: HTMLCanvasElement, D: RoomData, o: En
   const main = new THREE.WebGLRenderTarget(4, 4, { ...RTo, depthBuffer: true, samples: o.phone ? 2 : 4 }), chain = Array.from({ length: o.phone ? 4 : 5 }, () => new THREE.WebGLRenderTarget(4, 4, RTo));
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)), qs = new THREE.Scene(), qc = new THREE.Camera(); quad.frustumCulled = false; qs.add(quad); const vs = `varying vec2 u; void main(){ u = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
   const pass = (fs: string, un: Record<string, unknown>, extra = {}) => new THREE.ShaderMaterial({ vertexShader: vs, fragmentShader: fs, uniforms: Object.fromEntries(Object.entries(un).map(([k, v]) => [k, { value: v }])), depthTest: false, depthWrite: false, ...extra });
-  const down = pass(`uniform sampler2D t; uniform vec2 px; uniform float first; varying vec2 u; vec3 s(vec2 o){ vec3 c = min(texture2D(t, u + o * px).rgb, vec3(24.0)); return first > 0.5 ? c * smoothstep(0.55, 2.2, max(c.r, max(c.g, c.b))) : c; } void main(){ gl_FragColor = vec4(s(vec2(0.0)) * 0.5 + (s(vec2(1.0)) + s(vec2(-1.0)) + s(vec2(1.0, -1.0)) + s(vec2(-1.0, 1.0))) * 0.125, 1.0); }`, { t: null, px: new THREE.Vector2(), first: 0 });
+  const down = pass(`${OPEN} uniform sampler2D t; uniform vec2 px; uniform float first; varying vec2 u; vec3 s(vec2 o){ vec3 c = texture2D(t, u + o * px).rgb; if (first < 0.5) return c; c = min(op(c), vec3(24.0)); return c * smoothstep(0.55, 2.2, max(c.r, max(c.g, c.b))); } void main(){ gl_FragColor = vec4(s(vec2(0.0)) * 0.5 + (s(vec2(1.0)) + s(vec2(-1.0)) + s(vec2(1.0, -1.0)) + s(vec2(-1.0, 1.0))) * 0.125, 1.0); }`, { t: null, px: new THREE.Vector2(), first: 0 });
   const upm = pass(`uniform sampler2D t; uniform vec2 px; varying vec2 u; void main(){ vec3 c = vec3(0.0); c += (texture2D(t, u + px * vec2(-2, 0)).rgb + texture2D(t, u + px * vec2(2, 0)).rgb + texture2D(t, u + px * vec2(0, 2)).rgb + texture2D(t, u + px * vec2(0, -2)).rgb); c += 2.0 * (texture2D(t, u + px * vec2(-1, 1)).rgb + texture2D(t, u + px * vec2(1, 1)).rgb + texture2D(t, u + px * vec2(1, -1)).rgb + texture2D(t, u + px * vec2(-1, -1)).rgb); gl_FragColor = vec4(c / 12.0, 1.0); }`, { t: null, px: new THREE.Vector2() }, { blending: THREE.AdditiveBlending, transparent: true });
   const fin = pass(`#include <common>
     #include <tonemapping_pars_fragment>
-    uniform sampler2D t, g; uniform float expo, time, glow, asp; varying vec2 u; float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
-    void main(){ vec3 c = texture2D(t, u).rgb + texture2D(g, u).rgb * glow; vec2 q = (u - 0.5) * vec2(min(asp, 1.6) * 0.75, 1.0); c *= expo * (1.0 - 0.62 * smoothstep(0.12, 0.95, dot(q, q) * 1.7)); c = ACESFilmicToneMapping(c); float l = dot(c, vec3(0.3, 0.59, 0.11)); c = mix(vec3(l), c, 1.06); c = mix(c * 12.92, 1.055 * pow(max(c, 0.0), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); c += (h(gl_FragCoord.xy + fract(time) * 71.0) - 0.5) * 0.022; gl_FragColor = vec4(c, 1.0); }`, { t: main.texture, g: null, expo: 1, time: 0, glow: 0.085, asp: 1, toneMappingExposure: 1 });
+    ${OPEN} uniform sampler2D t, g; uniform float expo, glow, asp; varying vec2 u;
+    void main(){ vec3 c = op(texture2D(t, u).rgb) + texture2D(g, u).rgb * glow; vec2 q = (u - 0.5) * vec2(min(asp, 1.6) * 0.75, 1.0); c *= expo * (1.0 - 0.62 * smoothstep(0.12, 0.95, dot(q, q) * 1.7)); c = ACESFilmicToneMapping(c); float l = dot(c, vec3(0.3, 0.59, 0.11)); c = mix(vec3(l), c, 1.06); c = mix(c * 12.92, 1.055 * pow(max(c, 0.0), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); gl_FragColor = vec4(c, dot(c, vec3(0.299, 0.587, 0.114))); }`, { t: main.texture, g: null, expo: 1, glow: 0.085, asp: 1, toneMappingExposure: 1 });
+  // the last step works on the finished picture: find what is left of a staircase (brightness is in the alpha channel), follow the edge both ways to
+  // see how long the step is, and blend across it by that much. Flat areas and lettering inside a surface are left alone. Then a little film grain
+  const flat = new THREE.WebGLRenderTarget(4, 4, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false });
+  const edge = pass(`uniform sampler2D t; uniform vec2 px; uniform float time, on; varying vec2 u; float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); } float L(vec2 o){ return texture2D(t, u + o * px).a; }
+    vec2 smoothed(){
+      float m = L(vec2(0.0)), n = L(vec2(0, 1)), s = L(vec2(0, -1)), e = L(vec2(1, 0)), w = L(vec2(-1, 0)), hi = max(m, max(max(n, s), max(e, w))), lo = min(m, min(min(n, s), min(e, w))), range = hi - lo;
+      if (on < 0.5 || range < max(0.045, hi * 0.11)) return u;
+      float ne = L(vec2(1, 1)), nw = L(vec2(-1, 1)), se = L(vec2(1, -1)), sw = L(vec2(-1, -1));
+      float across = abs(nw + sw - 2.0 * w) + 2.0 * abs(n + s - 2.0 * m) + abs(ne + se - 2.0 * e), along = abs(nw + ne - 2.0 * n) + 2.0 * abs(w + e - 2.0 * m) + abs(sw + se - 2.0 * s); bool flatEdge = across >= along;
+      float a = flatEdge ? s : w, b = flatEdge ? n : e, ga = abs(a - m), gb = abs(b - m); vec2 out1 = flatEdge ? vec2(0, 1) : vec2(1, 0), dir = flatEdge ? vec2(1, 0) : vec2(0, 1); float side = gb >= ga ? 1.0 : -1.0, mid = 0.5 * (m + (gb >= ga ? b : a)), limit = 0.25 * max(ga, gb);
+      vec2 base = out1 * side * 0.5; float d1 = 0.0, d2 = 0.0, v1 = 0.0, v2 = 0.0; bool f1 = false, f2 = false;
+      for (int i = 0; i < 9; i++) { float st = i < 3 ? 1.0 : i < 6 ? 2.0 : 4.0; if (!f1) { d1 += st; v1 = L(base - dir * d1) - mid; f1 = abs(v1) >= limit; } if (!f2) { d2 += st; v2 = L(base + dir * d2) - mid; f2 = abs(v2) >= limit; } if (f1 && f2) break; }
+      bool near1 = d1 < d2; if (((near1 ? v1 : v2) < 0.0) == (m - mid < 0.0)) return u; return u + out1 * side * (0.5 - min(d1, d2) / (d1 + d2)) * px;
+    }
+    void main(){ vec3 c = texture2D(t, smoothed()).rgb; c += (h(gl_FragCoord.xy + fract(time) * 71.0) - 0.5) * 0.022; gl_FragColor = vec4(c, 1.0); }`, { t: flat.texture, px: new THREE.Vector2(), time: 0, on: 1 });
   const blit = (m: THREE.ShaderMaterial, to: THREE.WebGLRenderTarget | null, clear = true) => { quad.material = m; renderer.autoClear = clear; renderer.setRenderTarget(to); renderer.render(qs, qc); renderer.autoClear = true; };
-  // How much work each frame may cost. On a slow card the extras go first (dust, the wide glow, half the frames while nothing happens, then
-  // two edge samples instead of four); the picture itself gets a little softer only after that, and never below about its natural size.
-  const TIERS = [{ dust: 1, bloom: 9, idle: 0, aa: 4, k: 1 }, { dust: 0, bloom: 3, idle: 30, aa: 4, k: 1 }, { dust: 0, bloom: 3, idle: 30, aa: 2, k: 1 }, { dust: 0, bloom: 3, idle: 30, aa: 2, k: 0.8 }, { dust: 0, bloom: 2, idle: 24, aa: 2, k: 0.66 }] as const;
-  let W = 1, H = 1, dpr = 1, tier = 0, dust = dustPts as THREE.Points | null; const maxAA = o.phone ? 2 : 4;
+  // How much work each frame may cost. The canvas itself always has the screen's own resolution; k is how finely the room is drawn before it goes
+  // there. On an ordinary screen with a card that can take it, more finely than needed (that is what makes lettering and thin edges clean). On a
+  // slow card that goes first, then the extras (dust, the wide glow, half the frames while nothing happens, two edge samples instead of four). The
+  // picture gets a little softer only after all that, and never much below its natural size.
+  const TIERS = [{ dust: 1, bloom: 9, idle: 0, aa: 4, k: 1.5 }, { dust: 1, bloom: 9, idle: 0, aa: 4, k: 1 }, { dust: 0, bloom: 3, idle: 30, aa: 4, k: 1 }, { dust: 0, bloom: 3, idle: 30, aa: 2, k: 1 }, { dust: 0, bloom: 3, idle: 30, aa: 2, k: 0.8 }, { dust: 0, bloom: 2, idle: 24, aa: 2, k: 0.66 }] as const;
+  let W = 1, H = 1, dpr = 1, tier = o.phone || devicePixelRatio > 1.4 ? 1 : 0, dust = dustPts as THREE.Points | null; const maxAA = o.phone ? 2 : 4;
   function resize() {
-    W = canvas.clientWidth || innerWidth; H = canvas.clientHeight || innerHeight; const cap = o.phone ? 1.5e6 : 3.2e6; const T = TIERS[tier], full = Math.min(devicePixelRatio || 1, 2, Math.sqrt(cap / (W * H))); dpr = Math.min(full, Math.max(full * T.k, Math.min(1, full) * (tier > 3 ? 0.85 : 1)));
-    renderer.setPixelRatio(dpr); renderer.setSize(W, H, false); const w = Math.max(2, Math.floor(W * dpr)), h = Math.max(2, Math.floor(H * dpr)); const aa = Math.min(maxAA, T.aa); if (main.samples !== aa) { main.dispose(); main.samples = aa; } main.setSize(w, h); if (dust) dust.visible = !!T.dust; chain.forEach((c, i) => c.setSize(Math.max(2, w >> (i + 1)), Math.max(2, h >> (i + 1)))); dustU.uPx.value = dpr; fin.uniforms.asp.value = W / H; camera.aspect = W / H; crtMat.uniforms.uEye.value = reach(); dirty = 2;
+    W = canvas.clientWidth || innerWidth; H = canvas.clientHeight || innerHeight; const cap = o.phone ? 1.5e6 : 3.2e6; const T = TIERS[tier], full = Math.min(devicePixelRatio || 1, 2, Math.sqrt(cap / (W * H))); dpr = T.k > 1 ? Math.max(full, Math.min(full * T.k, Math.sqrt(4.6e6 / (W * H)))) : Math.min(full, Math.max(full * T.k, Math.min(1, full) * (tier > 4 ? 0.85 : 1)));
+    const cw = Math.floor(W * full), ch = Math.floor(H * full); if (canvas.width !== cw || canvas.height !== ch) { renderer.setPixelRatio(full); renderer.setSize(W, H, false); } const w = Math.max(2, Math.floor(W * dpr)), h = Math.max(2, Math.floor(H * dpr)); const aa = Math.min(maxAA, T.aa); if (main.samples !== aa) { main.dispose(); main.samples = aa; } main.setSize(w, h); flat.setSize(w, h); edge.uniforms.px.value.set(1 / w, 1 / h); if (dust) dust.visible = !!T.dust; chain.forEach((c, i) => c.setSize(Math.max(2, w >> (i + 1)), Math.max(2, h >> (i + 1)))); dustU.uPx.value = dpr; fin.uniforms.asp.value = W / H; camera.aspect = W / H; crtMat.uniforms.uEye.value = reach(); dirty = 2;
   }
 
   // ---- light switches. Each light glides to its new level; reflections are refreshed when it settles
@@ -167,8 +187,8 @@ export async function createEngine(canvas: HTMLCanvasElement, D: RoomData, o: En
     if (moved > 1e-4) { dirty = 2; envAge = 0; } else if (envAge === 0) envAge = 1;
   }
   function reflections() {
-    base.uniforms.uEnvOn.value = 0; const keep = base.uniforms.uEnv.value; base.uniforms.uEnv.value = null; crtMat.uniforms.uEnv.value = null; steam.visible = false;
-    cubeCam.update(renderer, scene); base.uniforms.uEnv.value = keep; crtMat.uniforms.uEnv.value = keep; base.uniforms.uEnvOn.value = 1; steam.visible = true;
+    squeeze.value = 0; base.uniforms.uEnvOn.value = 0; const keep = base.uniforms.uEnv.value; base.uniforms.uEnv.value = null; crtMat.uniforms.uEnv.value = null; steam.visible = false;
+    cubeCam.update(renderer, scene); base.uniforms.uEnv.value = keep; crtMat.uniforms.uEnv.value = keep; base.uniforms.uEnvOn.value = 1; steam.visible = true; squeeze.value = 1;
   }
 
   // ---- camera
@@ -217,31 +237,31 @@ export async function createEngine(canvas: HTMLCanvasElement, D: RoomData, o: En
     dirty--; renderer.setRenderTarget(main); renderer.info.reset(); renderer.render(scene, camera); stats.calls = renderer.info.render.calls; stats.tris = renderer.info.render.triangles;
     const steps = chain.slice(0, TIERS[tier].bloom); let src: THREE.Texture = main.texture, sw2 = main.width, sh2 = main.height; steps.forEach((c, i) => { down.uniforms.t.value = src; down.uniforms.px.value.set(1 / sw2, 1 / sh2); down.uniforms.first.value = i ? 0 : 1; blit(down, c); src = c.texture; sw2 = c.width; sh2 = c.height; });
     for (let i = steps.length - 1; i > 0; i--) { upm.uniforms.t.value = chain[i].texture; upm.uniforms.px.value.set(1 / chain[i].width, 1 / chain[i].height); blit(upm, chain[i - 1], false); }
-    fin.uniforms.g.value = chain[0].texture; blit(fin, null);
+    fin.uniforms.g.value = chain[0].texture; blit(fin, flat); blit(edge, null);
   }
   renderer.info.autoReset = false;
 
   // ---- keeping it smooth. Only the usual frame counts: hitches, loading and coming back to the tab are left out, two slow spells in a row are
   // needed to give anything up, and it is taken back when things calm down. A step that was too much is not tried again for a while, so nothing flips
   const gov = { from: 0, times: [] as number[], bad: 0, good: 0, wait: 4, up: -1e9, before: 0, first: 0, lock: 0 };
-  const calmSpell = (ms: number) => { gov.from = performance.now() + ms; gov.times.length = 0; };
+  const top = tier; const calmSpell = (ms: number) => { gov.from = performance.now() + ms; gov.times.length = 0; };
   function govern(ts: number, raw: number) {
     if (o.calm || document.hidden || tween || ts < gov.from) { if (document.hidden) calmSpell(1500); return; } if (raw > 1) { calmSpell(1200); return; } gov.times.push(raw * 1000); let sum = 0; for (const t of gov.times) sum += t; if (sum < 2000 || gov.times.length < 7) return;
     const usual = gov.times.sort((a, b) => a - b)[gov.times.length >> 1]; gov.times.length = 0; const go = (n: number) => { tier = n; gov.bad = gov.good = 0; resize(); calmSpell(500); };
-    if (usual > 150 && !o.force) { o.calm = true; go(0); return; } // drawn by the processor: a sharp picture that only moves when something happens
+    if (usual > 150 && !o.force) { o.calm = true; go(1); return; } // drawn by the processor: a sharp picture that only moves when something happens
     if (usual > 27) { gov.good = 0; if (ts < gov.lock) return; if (++gov.bad < 2 && usual < 90) return;
-      if (ts - gov.up < 12000) gov.wait = Math.min(240, gov.wait * 3); if (!tier) gov.first = usual;
+      if (ts - gov.up < 12000) gov.wait = Math.min(240, gov.wait * 3); if (tier <= top) gov.first = usual;
       if (tier < TIERS.length - 1) go(usual > 60 ? Math.min(TIERS.length - 1, tier + 2) : tier + 1);
-      else if (usual > gov.first * 0.85 && usual < 60) { gov.lock = ts + 600000; go(0); } // giving things up did not help: the screen itself is slow (battery saver, a 30 Hz display), so keep the good picture
-      else if (usual > 70 && !o.force) { o.calm = true; go(0); }
-    } else { gov.bad = 0; if (tier && usual < 19 && ++gov.good >= gov.wait) { gov.up = ts; go(tier - 1); } }
+      else if (usual > gov.first * 0.85 && usual < 60) { gov.lock = ts + 600000; go(1); } // giving things up did not help: the screen itself is slow (battery saver, a 30 Hz display), so keep the good picture
+      else if (usual > 70 && !o.force) { o.calm = true; go(1); }
+    } else { gov.bad = 0; if (tier > top && usual < 19 && ++gov.good >= gov.wait) { gov.up = ts; go(tier - 1); } }
   }
   function tick(ts: number) {
     if (!running) return; requestAnimationFrame(tick); const raw = (ts - last) / 1000; last = ts; const dt = Math.min(0.05, Math.max(0, raw)), t = ts / 1000; govern(ts, raw);
     relight(dt); moveCamera(dt, t, Math.min(0.4, Math.max(0, raw)));
     for (const [id, m] of meshes) { const want = lit.includes(id) ? 1 : 0, g = glowNow.get(id) ?? 0; if (g !== want) { const n = Math.abs(g - want) < 0.02 ? want : lerp(g, want, 1 - Math.exp(-dt * 14)); glowNow.set(id, n); (m.material as THREE.ShaderMaterial).uniforms.uHover.value = id === 'books' ? 0 : n; dirty = 2; } }
     for (const [id, a] of moves) { a.t = Math.min(1, a.t + dt / a.d); a.f(meshes.get(id)!, a.t, rest.get(id)!); dirty = 2; if (a.t >= 1) moves.delete(id); }
-    if (!o.calm) { dirty = 2; skyUniforms.uTime.value = dustU.uTime.value = steamU.uTime.value = crtMat.uniforms.uTime.value = fin.uniforms.time.value = t % 1000; const kt = t * 0.35; kite.position.set(-7.6, 2.55 + Math.sin(kt) * 0.16 + Math.sin(kt * 2.7) * 0.05, -5.7 + Math.sin(kt * 0.7) * 0.5); kite.rotation.z = Math.sin(kt * 2.1) * 0.35; } else kite.position.set(-7.6, 2.55, -5.7);
+    if (!o.calm) { dirty = 2; skyUniforms.uTime.value = dustU.uTime.value = steamU.uTime.value = crtMat.uniforms.uTime.value = edge.uniforms.time.value = t % 1000; const kt = t * 0.35; kite.position.set(-7.6, 2.55 + Math.sin(kt) * 0.16 + Math.sin(kt * 2.7) * 0.05, -5.7 + Math.sin(kt * 0.7) * 0.5); kite.rotation.z = Math.sin(kt * 2.1) * 0.35; } else kite.position.set(-7.6, 2.55, -5.7);
     steam.rotation.y = Math.atan2(camera.position.x - steam.position.x, camera.position.z - steam.position.z); kite.visible = level.sky !== 'night';
     for (const l of leds) (l.m.material as THREE.MeshBasicMaterial).color.copy(l.c).multiplyScalar(o.calm ? 1.5 : l.f(t)); const lv = level01(); (dial.material as THREE.MeshBasicMaterial).color.setRGB(1, 0.5, 0.2).multiplyScalar(lv > 0 ? 0.35 + lv * 0.8 : 0);
     if (envAge === 1) { reflections(); envAge = 2; dirty = 2; }
@@ -254,7 +274,7 @@ export async function createEngine(canvas: HTMLCanvasElement, D: RoomData, o: En
   addEventListener('resize', () => { resize(); api.onresize?.(); });
   const api = {
     begin() { last = performance.now(); calmSpell(2500); requestAnimationFrame(tick); return fly(home(), 2.6); },
-    get tier() { return tier; }, get dpr() { return dpr; }, get calm() { return o.calm; }, fly, home, parked, screenRect, portrait, pick, hover, act, resize, meshes, stats, screenDirty() { scrTex.needsUpdate = true; dirty = 2; }, clockDirty() { lcdTex.needsUpdate = true; dirty = 2; },
+    get tier() { return tier; }, get size() { return `${main.width}x${main.height}`; }, get fx() { return { edge, squeeze, fin, resize, main, set(n: number) { tier = n; resize(); } }; }, get calm() { return o.calm; }, fly, home, parked, screenRect, portrait, pick, hover, act, resize, meshes, stats, screenDirty() { scrTex.needsUpdate = true; dirty = 2; }, clockDirty() { lcdTex.needsUpdate = true; dirty = 2; },
     setSky(s: Sky) { level.sky = s; envAge = 0; }, get sky() { return level.sky; }, setLamp(on: boolean) { level.lamp = on ? 1 : 0; envAge = 0; }, get lamp() { return level.lamp > 0; }, setStrip(on: boolean) { level.strip = on ? 1 : 0; envAge = 0; }, get strip() { return level.strip > 0; }, stripTint(c: [number, number, number]) { stripC = c; relight(0); envAge = 0; dirty = 2; }, setCrt(k: number) { level.crt = k; },
     point(x: number, y: number) { drift.tx = x; drift.ty = y; }, pan(dx: number) { drift.tpan = Math.max(-0.95, Math.min(1.1, drift.tpan + dx)); }, get panX() { return drift.tpan; }, unpan() { drift.tpan = 0; }, still(on: boolean) { still = on; dirty = 2; },
     pause() { running = false; }, resume() { if (running) return; running = true; last = performance.now(); dirty = 2; calmSpell(800); requestAnimationFrame(tick); }, set level01(f: () => number) { level01 = f; }, onresize: null as null | (() => void), snapTo(q: Pose) { tween = null; set(q); dirty = 2; },

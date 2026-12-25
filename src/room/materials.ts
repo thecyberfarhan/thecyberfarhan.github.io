@@ -22,6 +22,10 @@ export function detailTexture(n = 512) {
   return t;
 }
 
+// Bright things are squeezed into 0..1 before the graphics card averages the edge samples, and opened up again afterwards (SQUEEZE, OPEN).
+// Without this, an edge next to a lamp or the window stays a staircase, however many samples it has. Off while drawing the reflections
+export const squeeze = { value: 1 }, SQUEEZE = 'vec3 sq(vec3 c){ return c / (1.0 + max(c.r, max(c.g, c.b)) * uSq); }', OPEN = 'vec3 op(vec3 c){ return c / max(1.0 - max(c.r, max(c.g, c.b)), 0.012); }';
+
 export interface Lights { sun: THREE.Color; sky: THREE.Color; strip: THREE.Color; crt: THREE.Color; door: THREE.Color; lamp: THREE.Color }
 export const lights: Lights = { sun: new THREE.Color(), sky: new THREE.Color(), strip: new THREE.Color(), crt: new THREE.Color(), door: new THREE.Color(), lamp: new THREE.Color() };
 
@@ -31,7 +35,7 @@ export function roomMaterial(maps: Record<'sun' | 'sky' | 'strip' | 'crt' | 'doo
     uniforms: {
       mSun: { value: maps.sun }, mSky: { value: maps.sky }, mStrip: { value: maps.strip }, mCrt: { value: maps.crt }, mDoor: { value: maps.door }, mLamp: { value: maps.lamp },
       cSun: { value: lights.sun }, cSky: { value: lights.sky }, cStrip: { value: lights.strip }, cCrt: { value: lights.crt }, cDoor: { value: lights.door }, cLamp: { value: lights.lamp },
-      uDetail: { value: detail }, uArt: { value: art }, uEnv: { value: env }, uEnvOn: { value: env ? 1 : 0 }, uHover: { value: 0 }, uPick: { value: -1 },
+      uDetail: { value: detail }, uArt: { value: art }, uEnv: { value: env }, uEnvOn: { value: env ? 1 : 0 }, uHover: { value: 0 }, uPick: { value: -1 }, uSq: squeeze,
     },
     vertexShader: /* glsl */ `
       attribute vec2 lm; attribute vec4 mat; attribute vec3 tint; varying vec2 vUv, vLm; varying vec3 vN, vW, vC; varying vec4 vM; varying float vPick;
@@ -47,14 +51,14 @@ export function roomMaterial(maps: Record<'sun' | 'sky' | 'strip' | 'crt' | 'doo
         gl_Position = projectionMatrix * viewMatrix * w;
       }`,
     fragmentShader: /* glsl */ `
-      uniform sampler2D mSun, mSky, mStrip, mCrt, mDoor, mLamp, uDetail, uArt; uniform samplerCube uEnv; uniform vec3 cSun, cSky, cStrip, cCrt, cDoor, cLamp; uniform float uEnvOn, uHover;
+      uniform sampler2D mSun, mSky, mStrip, mCrt, mDoor, mLamp, uDetail, uArt; uniform samplerCube uEnv; uniform vec3 cSun, cSky, cStrip, cCrt, cDoor, cLamp; uniform float uEnvOn, uHover, uSq; ${SQUEEZE}
       varying vec2 vUv, vLm; varying vec3 vN, vW, vC; varying vec4 vM; varying float vPick;
       void main(){
         float a = texture2D(mSun, vLm).r, b = texture2D(mSky, vLm).r, c = texture2D(mStrip, vLm).r, d = texture2D(mCrt, vLm).r, f = texture2D(mDoor, vLm).r; vec3 e = texture2D(mLamp, vLm).rgb;
         vec3 L = a * a * ${S.sun.toFixed(5)} * cSun + b * b * ${S.sky.toFixed(5)} * cSky + c * c * ${S.strip.toFixed(5)} * cStrip + d * d * ${S.crt.toFixed(5)} * cCrt + f * f * ${S.door.toFixed(5)} * cDoor + e * e * ${S.lamp.toFixed(5)} * cLamp;
         int m = int(vM.x + 0.5); float gloss = vM.y, metal = vM.z; vec3 col = vC; vec3 V = normalize(cameraPosition - vW), N = normalize(vN); if (dot(N, V) < 0.0) N = -N;
         float h = 0.5;
-        if (m == 4) { col = texture2D(uArt, vUv).rgb; }
+        if (m == 4) { col = texture2D(uArt, vUv, -0.6).rgb; }
         else if (m == 1) { vec4 t = texture2D(uDetail, vUv * vec2(0.9, 2.6)); float t2 = texture2D(uDetail, vUv * vec2(0.23, 0.7) + 0.37).r; h = t.r * 0.65 + t2 * 0.35; col *= mix(0.52, 1.42, h); col *= 0.96 + 0.08 * t.a; gloss *= 0.75 + 0.5 * t.r; }
         else if (m == 2) { vec4 t = texture2D(uDetail, vUv * 0.55), t1 = texture2D(uDetail, vUv * 2.7); h = t1.g; col *= 0.90 + 0.12 * t.g + 0.08 * t1.g; }
         else if (m == 3) { vec4 t = texture2D(uDetail, vUv * 3.2); float t2 = texture2D(uDetail, vUv * 0.8).g; h = t.b; col *= (0.72 + 0.5 * t.b) * (0.85 + 0.3 * t2); }
@@ -72,26 +76,26 @@ export function roomMaterial(maps: Record<'sun' | 'sky' | 'strip' | 'crt' | 'doo
         if (vM.w > 0.0) { float on = m == 6 ? 1.0 : 0.0; vec3 g = vC * vM.w; outc = vC.g > 0.9 && vM.w > 0.9 ? cLamp * 60.0 + 0.02 : vC.g > 0.9 && vM.w < 0.7 ? cStrip * 0.55 + vec3(0.05, 0.035, 0.02) : vC.g > 0.9 ? cStrip * 0.02 + 0.01 : g * 1.6; }
         float hov = max(uHover, vPick);
         if (hov > 0.0) { float rim = pow(1.0 - max(dot(N, V), 0.0), 2.0); outc += hov * (col * 0.10 + vec3(1.0, 0.72, 0.5) * (0.035 + 0.30 * rim)); }
-        gl_FragColor = vec4(outc, 1.0);
+        gl_FragColor = vec4(sq(outc), 1.0);
       }`,
     side: THREE.DoubleSide,
   });
 }
 
 // ---------------------------------------------------------------- the view outside: sky, rooftops, a minaret, lit windows after dark
-export const skyUniforms = { uLow: { value: new THREE.Color() }, uMid: { value: new THREE.Color() }, uHigh: { value: new THREE.Color() }, uFar: { value: new THREE.Color() }, uNear: { value: new THREE.Color() }, uLit: { value: 0 }, uStars: { value: 0 }, uTown: { value: null as THREE.Texture | null }, uTime: { value: 0 } };
+export const skyUniforms = { uLow: { value: new THREE.Color() }, uMid: { value: new THREE.Color() }, uHigh: { value: new THREE.Color() }, uFar: { value: new THREE.Color() }, uNear: { value: new THREE.Color() }, uLit: { value: 0 }, uStars: { value: 0 }, uTown: { value: null as THREE.Texture | null }, uTime: { value: 0 }, uSq: squeeze };
 export const skyMaterial = () => new THREE.ShaderMaterial({
   uniforms: skyUniforms,
   vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
   fragmentShader: `
-    uniform vec3 uLow, uMid, uHigh, uFar, uNear; uniform float uLit, uStars, uTime; uniform sampler2D uTown; varying vec2 vUv;
+    uniform vec3 uLow, uMid, uHigh, uFar, uNear; uniform float uLit, uStars, uTime, uSq; ${SQUEEZE} uniform sampler2D uTown; varying vec2 vUv;
     float hs(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
     void main(){
       float y = clamp((vUv.y - 0.2) / 0.62, 0.0, 1.0); vec3 c = mix(uLow, uMid, smoothstep(0.0, 0.42, y)); c = mix(c, uHigh, smoothstep(0.3, 1.0, y));
       float bands = sin(vUv.x * 9.0 + sin(vUv.y * 40.0) * 0.6) * 0.5 + 0.5; c += uLow * 0.10 * bands * smoothstep(0.5, 0.0, abs(y - 0.33) * 3.0);
       vec2 g = vUv * vec2(150.0, 90.0), id = floor(g); float s = hs(id); if (s > 0.965) { float r = length(fract(g) - 0.5 - (vec2(hs(id + 3.0), hs(id + 7.0)) - 0.5) * 0.6); c += uStars * smoothstep(0.16, 0.0, r) * (0.6 + 0.4 * sin(uTime * 1.3 + s * 900.0)) * smoothstep(0.1, 0.5, y); }
       vec4 t = texture2D(uTown, vUv); c = mix(c, uFar, t.r); c = mix(c, uNear, t.g); c += t.b * uLit * vec3(1.0, 0.62, 0.28) * 1.7;
-      gl_FragColor = vec4(c, 1.0);
+      gl_FragColor = vec4(sq(c), 1.0);
     }`,
 });
 
@@ -99,16 +103,16 @@ export const skyMaterial = () => new THREE.ShaderMaterial({
 // The picture is laid out as seen from the chair (eye: that distance), so the real desktop can take its place without anything moving.
 // Round it is bare dark glass, and the lip of the monitor covers the rest
 export const crtMaterial = (map: THREE.Texture) => new THREE.ShaderMaterial({
-  uniforms: { uMap: { value: map }, uTime: { value: 0 }, uOn: { value: 1 }, uGain: { value: 1 }, uEnv: { value: null }, uCalm: { value: 0 }, uEye: { value: 0.5 } },
+  uniforms: { uMap: { value: map }, uTime: { value: 0 }, uOn: { value: 1 }, uGain: { value: 1 }, uEnv: { value: null }, uCalm: { value: 0 }, uEye: { value: 0.5 }, uSq: squeeze },
   vertexShader: `varying vec3 vL, vW, vN; void main(){ vL = position; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }`,
   fragmentShader: `
-    uniform sampler2D uMap; uniform float uTime, uOn, uGain, uCalm, uEye; varying vec3 vL, vW, vN; uniform samplerCube uEnv;
+    uniform sampler2D uMap; uniform float uTime, uOn, uGain, uCalm, uEye, uSq; ${SQUEEZE} varying vec3 vL, vW, vN; uniform samplerCube uEnv;
     void main(){
       vec2 s = vL.xy * uEye / (uEye - vL.z), hs = vec2(${TUBE.hw}, ${TUBE.hh}), n = s / hs; vec2 uv = n * 0.5 + 0.5, q = uv - 0.5;
       vec2 edge = hs * (1.0 - ${TUBE.bow} * n.yx * n.yx), k = abs(s) - edge + ${TUBE.r}; float d = length(max(k, 0.0)) + min(max(k.x, k.y), 0.0) - ${TUBE.r}, aa = max(fwidth(d), 1e-5), on = 1.0 - smoothstep(-aa, aa * 0.2, d);
       vec3 c = texture2D(uMap, clamp(uv, 0.001, 0.999)).rgb; float line = 0.9 + 0.1 * sin(uv.y * 480.0 * 3.14159) * (1.0 - smoothstep(0.25, 0.6, fwidth(uv.y) * 480.0)); float roll = 1.0 + (1.0 - uCalm) * 0.035 * smoothstep(0.12, 0.0, abs(fract(uv.y + uTime * 0.09) - 0.5));
       c *= line * roll * (1.0 - 0.35 * dot(q, q)) * on; c += vec3(0.03, 0.05, 0.08) * (1.0 - on) * exp(-max(d, 0.0) * 900.0);
       vec3 V = normalize(cameraPosition - vW), N = normalize(vN), r = reflect(-V, N); vec3 sp = textureLod(uEnv, r, 1.2).rgb;
-      gl_FragColor = vec4(c * uOn * uGain * 1.25 + vec3(0.004) + sp * (0.045 + 0.4 * pow(1.0 - max(dot(N, V), 0.0), 5.0)), 1.0);
+      gl_FragColor = vec4(sq(c * uOn * uGain * 1.25 + vec3(0.004) + sp * (0.045 + 0.4 * pow(1.0 - max(dot(N, V), 0.0), 5.0))), 1.0);
     }`,
 });
