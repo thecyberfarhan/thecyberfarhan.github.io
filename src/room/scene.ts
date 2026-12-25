@@ -1,6 +1,6 @@
 // The room itself: every object, built from the geometry kit. Units are metres.
 import { Builder, curve, type P3 } from './geo.ts';
-import { ROOM as R, WIN as W, DESK as D, MON, LIP, SHELF as S, BULB, STRING, BULBS, tex } from './layout.ts';
+import { ROOM as R, WIN as W, DESK as D, MON, LIP, SHELF as S, BULB, STRING, BULBS, PULL, tex, type ArtKey } from './layout.ts';
 
 // the palette: a teenager's room after sunset. Slate blue walls, dark walnut, ochre curtains, silver plastic, a yellow lamp
 const WOOD = '#8f6038', WOOD_D = '#6b4425', PINE = '#a8783f', BEIGE = '#c6cbd1', INK = '#1c2026', RED = '#2f8f8a', PAPER = '#f1f3f4', BRASS = '#aeb6be', LIME = '#e0a01c';
@@ -75,18 +75,33 @@ export function buildRoom(): Builder {
     });
   }));
 
-  // ------------------------------------------------------------------ charpai (woven bed) under the window, bolster, folded blanket
-  b.part('charpai', () => {
-    const x0 = -1.96, x1 = -1.2, z0 = -0.62, z1 = 1.3, y = 0.43;
-    b.set({ color: '#a5784a', mat: 'wood', gloss: 0.45, dens: 110 }, () => {
-      for (const x of [x0, x1]) for (const z of [z0, z1]) b.at([x, 0, z], 0, () => b.lathe([[[0, 0], [0.022, 0]], [[0.022, 0], [0.03, 0.06], [0.02, 0.1], [0.036, 0.17], [0.038, 0.24], [0.022, 0.3], [0.034, 0.34]], [[0.034, 0.34], [0.034, 0.47]], [[0.034, 0.47], [0.026, 0.495], [0, 0.505]]], 16));
-      for (const x of [x0, x1]) b.at([x, y - 0.02, (z0 + z1) / 2], [Math.PI / 2, 0, 0], () => b.at([0, -(z1 - z0) / 2, 0], 0, () => b.cyl(0.024, z1 - z0, 14)));
-      for (const z of [z0, z1]) b.at([(x0 + x1) / 2, y - 0.02, z], [0, 0, Math.PI / 2], () => b.at([0, -(x1 - x0) / 2, 0], 0, () => b.cyl(0.022, x1 - x0, 14)));
+  // ------------------------------------------------------------------ the bed: low, in the desk's walnut, bedding in the colours of the room
+  b.part('bed', () => {
+    const x0 = -1.995, x1 = -1.15, z0 = -0.655, z1 = 1.32, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, w = x1 - x0, l = z1 - z0, top = 0.44;
+    b.set({ color: WOOD_D, mat: 'wood', gloss: 0.45, dens: 150 }, () => {
+      // headboard: two posts, a panel and a rounded rail; footboard: the same, lower
+      for (const [z, h] of [[z0, 0.74], [z1, 0.42]] as const) { for (const x of [x0 + 0.025, x1 - 0.025]) b.at([x, h / 2, z], 0, () => b.box(0.05, h, 0.05, 0.008)); b.at([cx, h - 0.17, z], 0, () => b.box(w - 0.1, h > 0.5 ? 0.3 : 0.16, 0.02, 0.003, 'yzZ')); b.at([cx, h + 0.008, z], 0, () => b.box(w + 0.02, 0.034, 0.066, 0.014, undefined, 3)); }
+      for (const x of [x0 + 0.014, x1 - 0.014]) b.at([x, 0.215, cz], 0, () => b.box(0.028, 0.13, l - 0.05, 0.005, 'xXyY'));
     });
-    b.set({ color: '#cdbf9f', mat: 'art', gloss: 0.1, dens: 130 }, () => b.sheet(10, 16, x1 - x0, z1 - z0, (u, v) => [x0 + (x1 - x0) * u, y + 0.004 - 0.035 * Math.sin(Math.PI * u) * Math.sin(Math.PI * v), z1 + (z0 - z1) * v], { tex: tex('weave') }));
-    b.set({ color: '#c98a2b', mat: 'fabric', gloss: 0.06, dens: 150 }, () => { b.at([-1.6, 0.445, 1.0], 0.05, () => { for (let i = 0; i < 3; i++) b.at([0, 0.02 + i * 0.034, 0], i * 0.02, () => b.box(0.5, 0.036, 0.36, 0.016, 'XxYzZ', 3)); }); });
-    b.set({ color: '#2c6f7a', mat: 'fabric', gloss: 0.1, dens: 170 }, () => b.at([-1.85, 0.56, -0.38], [0, 0, -Math.PI / 2], () => b.lathe([[[0, 0], [0.05, 0.004], [0.1, 0.03], [0.115, 0.07]], [[0.115, 0.07], [0.118, 0.27], [0.115, 0.47]], [[0.115, 0.47], [0.1, 0.51], [0.05, 0.536], [0, 0.54]]], 26)));
+    b.set({ color: '#cfd6de', mat: 'fabric', gloss: 0.06, dens: 120 }, () => b.at([cx, 0.33, cz], 0, () => b.box(w - 0.07, 0.19, l - 0.06, 0.05, 'xXYzZ', 4)));
+    // the quilt: over the mattress, a little proud of it, falling down on both sides in soft folds
+    const quilt = (color: string, za: number, zb: number, lift: number, drop: number, dens: number, seed: number) => b.set({ color, mat: 'fabric', gloss: 0.08, dens }, () => {
+      const nv = Math.max(6, Math.round((zb - za) * 26)), hw = w / 2 - 0.02;
+      b.sheet(44, nv, w + drop * 2, zb - za, (u, v) => {
+        const s = (u - 0.5) * 2 * (hw + drop), a = Math.abs(s), z = zb + (za - zb) * v, fold = Math.sin(z * 21 + seed) * 0.5 + Math.sin(z * 9.3 + seed * 2) * 0.5, puff = 0.008 * Math.sin(s * 14 + seed) * Math.sin(z * 11 + seed) + 0.006 * Math.sin(z * 27 + s * 9);
+        if (a <= hw - 0.05) return [cx + s, top + lift + puff + 0.012 * Math.cos((s / hw) * 1.4), z];
+        const t = a - (hw - 0.05), R = 0.06, q = Math.min(1, t / (R * 1.57)) * Math.PI / 2, down = Math.max(0, t - R * 1.57), sg = Math.sign(s);
+        return [cx + sg * (hw - 0.05 + Math.sin(q) * (R + lift) + down * 0.1 + down * fold * 0.09), top + lift + puff * (1 - q / 1.6) - (1 - Math.cos(q)) * R - down, z + down * fold * 0.02];
+      });
+    });
+    quilt('#3d5880', -0.12, 1.27, 0.012, 0.15, 170, 1.3);
+    quilt('#e3e8ee', -0.235, -0.105, 0.021, 0.12, 170, 1.3);   // the sheet, turned back over its edge
+    quilt('#c07f22', 0.66, 1.05, 0.024, 0.19, 190, 4.1);        // the throw across the foot
+    b.set({ color: '#d79a3c', mat: 'fabric', gloss: 0.05, dens: 90 }, () => { for (let i = 0; i < 20; i++) b.at([x1 + 0.034, 0.212 + 0.004 * Math.sin(i * 2.3), 0.67 + i * 0.0195], [0, 0, 0.12 + 0.1 * Math.sin(i * 1.7)], () => b.box(0.004, 0.045, 0.007, 0, 'xXzZ')); });
+    const pillow = (at: P3, rot: P3, pw: number, ph: number, t: number, color: string) => b.set({ color, mat: 'fabric', gloss: 0.07, dens: 190 }, () => b.at(at, rot, () => { for (const side of [1, -1]) b.sheet(16, 12, pw, ph, (u, v) => { const x = u * 2 - 1, y = v * 2 - 1, e = (1 - x ** 4) * (1 - y ** 4), pin = 1 - 0.05 * (x * x * y * y); return [(x * pw * pin) / 2, side * t * Math.sqrt(Math.max(0, e)) * (0.9 + 0.1 * Math.sin(x * 5 + y * 3)), (y * ph * pin) / 2]; }, { flip: side > 0 }); }));
+    pillow([cx, 0.485, -0.44], [0.16, 0.03, 0], 0.62, 0.36, 0.062, '#dfe4ea');
   });
+  b.part('cushion', () => b.set({ color: '#2f6b58', mat: 'fabric', gloss: 0.1, dens: 200 }, () => b.at([-1.45, 0.6, -0.5], [0.98, -0.3, 0.06], () => { for (const side of [1, -1]) b.sheet(16, 16, 0.32, 0.32, (u, v) => { const x = u * 2 - 1, y = v * 2 - 1, e = (1 - x ** 4) * (1 - y ** 4), pin = 1 - 0.07 * x * x * y * y; return [x * 0.16 * pin, side * 0.06 * Math.sqrt(Math.max(0, e)), y * 0.16 * pin]; }, { flip: side > 0 }); })));
 
   // ------------------------------------------------------------------ desk
   b.part('desk', () => {
@@ -94,15 +109,40 @@ export function buildRoom(): Builder {
     b.set({ color: WOOD, mat: 'wood', gloss: 0.5, dens: 380 }, () => b.at([cx, D.y - 0.018, cz], 0, () => b.box(w, 0.036, d, 0.006, 'Y')));
     b.set({ color: WOOD, mat: 'wood', gloss: 0.5, dens: 150 }, () => b.at([cx, D.y - 0.018, cz], 0, () => b.box(w, 0.036, d, 0.006, 'xXyZ')));
     b.set({ color: WOOD_D, mat: 'wood', gloss: 0.4, dens: 130 }, () => {
-      b.at([cx, D.y - 0.095, D.z1 - 0.05], 0, () => b.box(w - 0.08, 0.118, 0.022, 0.003, 'zZy'));
+      // the front, with two openings for the drawers
+      for (const [a, z] of [[D.x0 + 0.04, -0.94], [-0.5, 0.36], [0.8, D.x1 - 0.04]]) b.at([(a + z) / 2, D.y - 0.095, D.z1 - 0.05], 0, () => b.box(z - a, 0.118, 0.022, 0.002, 'xXzZy')); for (const x of [-0.72, 0.58]) b.at([x, D.y - 0.148, D.z1 - 0.05], 0, () => b.box(0.44, 0.012, 0.022, 0.001, 'YyzZ'));
       for (const x of [D.x0 + 0.05, D.x1 - 0.05]) { b.at([x, (D.y - 0.036) / 2, D.z1 - 0.06], 0, () => b.box(0.058, D.y - 0.036, 0.058, 0.006, 'xXzZ')); b.at([x, (D.y - 0.036) / 2, D.z0 + 0.05], 0, () => b.box(0.058, D.y - 0.036, 0.058, 0.006, 'xXzZ')); b.at([x, D.y - 0.095, cz], 0, () => b.box(0.02, 0.118, d - 0.16, 0.003, 'xXy')); }
       b.at([cx, 0.46, D.z0 + 0.03], 0, () => b.box(w - 0.12, 0.3, 0.016, 0.002, 'Zy'));
     });
-    // two drawer fronts
-    for (const x of [-0.72, 0.58]) { b.set({ color: WOOD, mat: 'wood', gloss: 0.5, dens: 200 }, () => b.at([x, D.y - 0.095, D.z1 - 0.034], 0, () => b.box(0.46, 0.092, 0.018, 0.005, 'xXyYZ'))); b.set({ color: BRASS, metal: 0.9, gloss: 0.65, dens: 300 }, () => b.at([x, D.y - 0.095, D.z1 - 0.025], [Math.PI / 2, 0, 0], () => b.lathe([[[0.006, 0], [0.007, 0.012], [0.015, 0.018], [0.015, 0.026], [0, 0.03]]], 16))); }
     // desk mat
     b.set({ color: '#1c3f49', mat: 'fabric', gloss: 0.15, dens: 330 }, () => b.at([0.02, D.y + 0.002, -0.665], 0, () => b.box(0.82, 0.004, 0.27, 0.002, 'xXYzZ', 1)));
   });
+
+  // the two drawers in the desk. Their insides get the light they have when they are open
+  const cassette = (k: ArtKey) => { b.set({ color: '#2a2d32', gloss: 0.45, dens: 330 }, () => b.at([0, 0.006, 0], 0, () => b.box(0.1, 0.012, 0.064, 0.002, 'xXYzZ', 1))); b.set({ color: '#24272b', gloss: 0.4, dens: 260 }, () => b.at([0, 0.0065, 0.0262], 0, () => b.box(0.066, 0.0145, 0.011, 0.001, 'xXYzZ', 1))); b.set({ color: '#ffffff', mat: 'art', gloss: 0.35, dens: 700 }, () => b.at([0, 0.01215, 0], [-Math.PI / 2, 0, 0], () => b.quad(0.097, 0.061, tex(k)))); };
+  const TRAY = D.y - 0.1345, tray = (x: number) => {
+    b.set({ color: WOOD, mat: 'wood', gloss: 0.5, dens: 200 }, () => b.at([x, D.y - 0.095, D.z1 - 0.034], 0, () => b.box(0.46, 0.092, 0.018, 0.005, 'xXyYZ'))); b.set({ color: BRASS, metal: 0.9, gloss: 0.65, dens: 300 }, () => b.at([x, D.y - 0.095, D.z1 - 0.025], [Math.PI / 2, 0, 0], () => b.lathe([[[0.006, 0], [0.007, 0.012], [0.015, 0.018], [0.015, 0.026], [0, 0.03]]], 16)));
+    b.inside(PULL.desk, () => {
+      b.set({ color: '#b48650', mat: 'wood', gloss: 0.25, dens: 170 }, () => { b.at([x, D.y - 0.1, D.z1 - 0.0435], [0, Math.PI, 0], () => b.quad(0.42, 0.08)); for (const s of [-1, 1]) b.at([x + s * 0.212, D.y - 0.103, D.z1 - 0.228], 0, () => b.box(0.01, 0.066, 0.37, 0.001, 'xXY', 1)); b.at([x, D.y - 0.103, D.z1 - 0.41], 0, () => b.box(0.43, 0.066, 0.01, 0.001, 'zZY', 1)); });
+      b.set({ color: '#39536b', mat: 'fabric', gloss: 0.05, dens: 210 }, () => b.at([x, TRAY, D.z1 - 0.226], [-Math.PI / 2, 0, 0], () => b.quad(0.416, 0.362)));
+    });
+  };
+  const floppy = (k: ArtKey, col: string) => { b.set({ color: col, gloss: 0.35, dens: 260 }, () => b.at([0, 0.0018, 0], 0, () => b.box(0.09, 0.0034, 0.094, 0.001, 'xXYzZ', 1))); b.set({ color: '#c3c9cf', metal: 0.9, gloss: 0.6, dens: 200 }, () => b.at([0.004, 0.0038, -0.033], [-Math.PI / 2, 0, 0], () => b.quad(0.05, 0.026))); b.set({ color: '#ffffff', mat: 'art', gloss: 0.15, dens: 600 }, () => b.at([0, 0.0039, 0.017], [-Math.PI / 2, 0, 0], () => b.quad(0.07, 0.056, tex(k)))); };
+  b.part('ldrawer', () => { const x = -0.72; tray(x); b.inside(PULL.desk, () => {
+    b.at([x - 0.13, TRAY, -0.655], 0.12, () => floppy('floppy0', '#2c4f8c')); b.at([x - 0.1, TRAY + 0.0038, -0.735], -0.22, () => floppy('floppy1', '#30343a'));
+    for (const [px, pz, a, c] of [[0.02, -0.76, 1.42, '#d9a441'], [0.035, -0.79, 1.62, '#3f7d4e'], [0.03, -0.82, 1.5, '#a43a2a']] as const) b.at([x + px, TRAY + 0.004, pz], [0, a, 0], () => { b.set({ color: c, gloss: 0.5, dens: 200 }, () => b.at([0, 0, -0.07], [Math.PI / 2, 0, 0], () => b.cyl(0.0037, 0.14, 6, 0.0005))); b.set({ color: '#e6c79a', gloss: 0.2, dens: 160 }, () => b.at([0, 0, 0.07], [Math.PI / 2, 0, 0], () => b.lathe([[[0.0037, 0], [0.0008, 0.014], [0, 0.0145]]], 6))); });
+    for (const [bx, bz, a] of [[0.15, -0.70, 0.4], [0.165, -0.735, 0.9]]) b.at([x + bx, TRAY + 0.0072, bz], [0, a, 0], () => b.at([0, 0, -0.025], [Math.PI / 2, 0, 0], () => { b.set({ color: '#c98a2b', gloss: 0.6, metal: 0.5, dens: 260 }, () => b.cyl(0.0071, 0.016, 14)); b.set({ color: '#1d2126', gloss: 0.6, dens: 260 }, () => b.at([0, 0.016, 0], 0, () => b.cyl(0.0071, 0.034, 14))); b.set({ color: '#cfd4d9', metal: 0.9, dens: 200 }, () => b.at([0, 0.05, 0], 0, () => b.cyl(0.0028, 0.002, 8))); }));
+  }); });
+  b.part('tape4', () => b.inside(PULL.desk, () => b.at([-0.63, TRAY, -0.648], 0.3, () => cassette('tape4'))));
+  b.part('rdrawer', () => { const x = 0.58; tray(x); b.inside(PULL.desk, () => {
+    const loop = (r: number, t: number, sq = 1) => b.tube(Array.from({ length: 25 }, (_, i) => { const a = (i / 24) * Math.PI * 2; return [Math.sin(a) * r, t, Math.cos(a) * r * sq] as P3; }), t, 6);
+    b.set({ color: '#c8a05a', gloss: 0.3, dens: 160 }, () => { b.at([x - 0.14, TRAY, -0.66], 0.4, () => loop(0.022, 0.0012, 0.8)); b.at([x - 0.128, TRAY + 0.0014, -0.69], 1.2, () => loop(0.026, 0.0012, 0.7)); }); b.set({ color: '#9d3326', gloss: 0.3, dens: 160 }, () => b.at([x - 0.155, TRAY + 0.001, -0.7], 0.1, () => loop(0.019, 0.0013, 0.9)));
+    // a small torch, a key ring, a memory stick
+    b.at([x - 0.03, TRAY + 0.0135, -0.80], [0, 1.35, 0], () => b.at([0, 0, -0.06], [Math.PI / 2, 0, 0], () => { b.set({ color: '#3a4048', metal: 0.8, gloss: 0.5, dens: 230 }, () => b.lathe([[[0, 0], [0.0095, 0]], [[0.0095, 0], [0.0095, 0.078]], [[0.0095, 0.078], [0.0135, 0.09], [0.0135, 0.112]]], 18)); b.set({ color: '#dfe7ee', metal: 0.6, gloss: 0.8, dens: 200 }, () => b.at([0, 0.111, 0], 0, () => b.lathe([[[0.0132, 0], [0, 0.0005]]], 18))); }));
+    b.set({ color: '#b9bfc6', metal: 1, gloss: 0.65, dens: 260 }, () => { b.at([x + 0.15, TRAY, -0.79], 0, () => loop(0.015, 0.0011)); for (const a of [0.5, 1.1]) b.at([x + 0.15, TRAY + 0.002, -0.79], a, () => { b.at([0, 0, 0.026], 0, () => b.cyl(0.0095, 0.002, 12)); b.at([0, 0.001, 0.052], 0, () => b.box(0.005, 0.002, 0.036, 0.0004, 'xXYzZ', 1)); b.at([0.004, 0.001, 0.062], 0, () => b.box(0.006, 0.002, 0.005, 0, 'xXYzZ')); }); });
+    b.at([x + 0.13, TRAY, -0.675], -0.5, () => { b.set({ color: '#2f6fc0', gloss: 0.55, dens: 330 }, () => b.at([0, 0.005, 0], 0, () => b.box(0.018, 0.009, 0.046, 0.002, 'xXYzZ', 1))); b.set({ color: '#cfd4d9', metal: 0.95, gloss: 0.6, dens: 300 }, () => b.at([0, 0.0045, -0.029], 0, () => b.box(0.0125, 0.0046, 0.013, 0.0004, 'xXYzZ', 1))); });
+  }); });
+  b.part('notebook', () => b.inside(PULL.desk, () => b.at([0.57, TRAY, -0.665], 0.1, () => { b.set({ color: '#ece6d4', gloss: 0.05, dens: 260 }, () => b.at([0.001, 0.0075, 0], 0, () => b.box(0.103, 0.011, 0.141, 0, 'xXzZ'))); b.set({ color: '#ffffff', mat: 'art', gloss: 0.25, dens: 650 }, () => b.at([0, 0.0145, 0], [-Math.PI / 2, 0, 0], () => b.quad(0.108, 0.144, tex('notebook')))); b.set({ color: '#1f3d33', gloss: 0.25, dens: 200 }, () => { b.at([0, 0.0135, 0], 0, () => b.box(0.108, 0.0019, 0.144, 0, 'xXzZ')); b.at([-0.0535, 0.0075, 0], 0, () => b.box(0.002, 0.014, 0.144, 0, 'xzZ')); }); })));
 
   // ------------------------------------------------------------------ the computer
   b.part('computer', () => b.at(MON.pos, MON.yaw, () => {
@@ -115,10 +155,10 @@ export function buildRoom(): Builder {
         [{ w: 0.468, h: 0.414, r: 0.03, z: 0.032, y: cy - 0.016 }, { w: 0.478, h: 0.424, r: 0.03, z: 0.042, y: cy - 0.016 }],
         [{ w: 0.478, h: 0.424, r: 0.03, z: 0.042, y: cy - 0.016 }, { w: 0.478, h: 0.424, r: 0.03, z: 0.2, y: cy - 0.016 }],
         [{ w: 0.478, h: 0.424, r: 0.03, z: 0.2, y: cy - 0.016 }, { w: 0.472, h: 0.418, r: 0.028, z: 0.209, y: cy - 0.016 }, { w: 0.46, h: 0.406, r: 0.026, z: 0.213, y: cy - 0.016 }],
-        [{ w: 0.46, h: 0.406, r: 0.026, z: 0.213, y: cy - 0.016 }, { w: sw + 0.036, h: sh + 0.036, r: 0.022, z: 0.213, y: cy }],
-        [{ w: sw + 0.036, h: sh + 0.036, r: 0.022, z: 0.213, y: cy }, { w: sw + 0.028, h: sh + 0.028, r: 0.02, z: 0.209, y: cy }],
-        [{ ...LIP(1), y: cy }, { ...LIP(0), y: cy }],
       ], 5);
+      b.set({ dens: 620 }, () => b.loft([[{ w: 0.46, h: 0.406, r: 0.026, z: 0.213, y: cy - 0.016 }, { w: sw + 0.036, h: sh + 0.036, r: 0.022, z: 0.213, y: cy }]], 5));
+      b.set({ dens: 620, color: '#7d868f' }, () => b.loft([[{ w: sw + 0.036, h: sh + 0.036, r: 0.022, z: 0.213, y: cy }, { ...LIP(1), y: cy }]], 5));
+      b.set({ dens: 620, color: '#4a5158' }, () => b.loft([[{ ...LIP(1), y: cy }, { ...LIP(0.5), y: cy }, { ...LIP(0), y: cy }]], 5));
       b.at([0, 0.056, -0.02], 0, () => b.box(0.13, 0.05, 0.13, 0.01, 'xXzZ')); b.at([0, 0.018, -0.02], 0, () => b.box(0.3, 0.036, 0.27, 0.014, 'xXYzZ', 3));
     });
     // vents, buttons, badge
@@ -175,7 +215,7 @@ export function buildRoom(): Builder {
     b.set({ color: RED, gloss: 0.6, dens: 200 }, () => b.lathe([[[0.0392, 0.056], [0.0402, 0.064]]], 30));
     b.set({ color: '#9a5f33', gloss: 0.7, dens: 300 }, () => b.lathe([[[0.0375, 0.071], [0, 0.071]]], 26));
   }));
-  b.part('duck', () => b.at([0.6, D.y, -0.6], 0.5 - 0.95, () => {
+  b.part('duck', () => b.at([0.655, D.y, -0.775], 0.5 - 0.95, () => {
     b.set({ color: '#e0a92c', gloss: 0.5, dens: 400 }, () => {
       b.at([0, 0.026, 0], 0, () => b.sheet(20, 12, 0.18, 0.09, (u, v) => { const a = u * Math.PI * 2, t = (v - 0.5) * Math.PI, c = Math.cos(t); const z = Math.cos(a) * 0.041 * c; return [Math.sin(a) * 0.03 * c, 0.026 * Math.sin(t) + (z < 0 ? (z * z) * 14 * (0.5 + 0.5 * Math.sin(t)) : 0), z]; }));
       b.at([0, 0.066, 0.018], 0, () => b.ball(0.0235, 18));
@@ -192,6 +232,14 @@ export function buildRoom(): Builder {
       for (const s of [-1, 1]) b.at([s * 0.098, 0.093, -0.03], [0, 0, s * 0.18], () => b.lathe([[[0, 0], [0.024, 0]], [[0.024, 0], [0.027, 0.006], [0.024, 0.017], [0.012, 0.024], [0, 0.026]]], 20));
     });
     b.set({ color: '#ffffff', mat: 'art', gloss: 0.5, dens: 500 }, () => b.at([0, 0.0605, 0.072], [-0.81, 0, 0], () => b.sheet(24, 1, 0.09, 0.05, (u, v) => { const a = u * Math.PI * 2; return [Math.sin(a) * 0.043 * v, Math.cos(a) * 0.043 * v, 0.001]; }, { tex: tex('phone'), disc: true })));
+  }));
+  // four cassettes in front of the radio
+  for (const [k, x, z, a] of [[0, -0.585, -0.958, 0.1], [1, -0.7, -0.955, -0.16], [2, -0.575, -0.884, -0.12], [3, -0.698, -0.876, 0.07]] as const) b.part(`tape${k}`, () => b.at([x, D.y, z], a, () => cassette(`tape${k}`)));
+  // a handheld, the kind with a stylus
+  b.part('pda', () => b.at([0.592, D.y, -0.652], -0.22, () => {
+    b.set({ color: '#aeb7c1', metal: 0.35, gloss: 0.5, dens: 420 }, () => b.at([0, 0.0075, 0], 0, () => b.box(0.077, 0.014, 0.124, 0.006, 'xXYzZ', 3))); b.set({ color: '#1f242b', gloss: 0.6, dens: 300 }, () => b.at([0, 0.01465, -0.0125], [-Math.PI / 2, 0, 0], () => b.quad(0.064, 0.09)));
+    b.set({ color: '#ffffff', mat: 'art', gloss: 0.6, dens: 800 }, () => b.at([0, 0.0149, -0.0125], [-Math.PI / 2, 0, 0], () => b.quad(0.0535, 0.0835, tex('pda')))); b.set({ color: '#5d6874', gloss: 0.45, dens: 300 }, () => { for (const x of [-0.026, -0.0145, 0.0145, 0.026]) b.at([x, 0.0148, 0.0475], 0, () => b.cyl(0.0042, 0.0012, 12)); b.at([0, 0.0148, 0.0475], 0, () => b.cyl(0.0075, 0.0016, 16)); });
+    b.set({ color: '#30363d', gloss: 0.5, dens: 200 }, () => b.at([0.05, 0.0028, -0.045], [Math.PI / 2, 0, 0.14], () => b.cyl(0.0024, 0.096, 8, 0.0005, 0.0016)));
   }));
   b.part('resume', () => b.at([-0.64, D.y + 0.001, -0.665], 0.24, () => { b.set({ color: PAPER, gloss: 0.08, dens: 330 }, () => { for (let i = 0; i < 3; i++) b.at([0.006 * i, 0.001 + i * 0.0012, -0.004 * i], -0.05 + i * 0.035, () => b.box(0.21, 0.001, 0.297, 0, 'xXYzZ')); }); b.set({ color: '#ffffff', mat: 'art', gloss: 0.08, dens: 480 }, () => b.at([0.005, 0.006, -0.003], [-Math.PI / 2, 0, 0.03], () => b.sheet(6, 8, 0.21, 0.297, (u, v) => [(u - 0.5) * 0.21, (v - 0.5) * 0.297, 0.013 * (Math.max(0, u - 0.6) / 0.4) ** 2 * (1 - v)], { tex: tex('resume') }))); }));
   b.part('report', () => b.at([-0.93, D.y + 0.001, -0.635], -0.2, () => {
@@ -242,7 +290,7 @@ export function buildRoom(): Builder {
     b.part('books-block', () => b.set({ color: '#7a7a78', dens: 8 }, () => b.at([(S.bx0 + S.bx1) / 2, y + 0.115, R.z0 + 0.095], 0, () => b.box(S.bx1 - S.bx0, 0.23, 0.16, 0))), { hidden: true });
     b.part(`books-light${i}`, () => b.set({ dens: 150 }, () => b.at([(S.bx0 + S.bx1) / 2, y + 0.14, R.z0 + 0.178], 0, () => b.quad(S.bx1 - S.bx0, 0.28))), { ghost: true });
   }
-  b.part('trophy', () => b.at([1.05, S.y[2], R.z0 + 0.12], -0.25, () => {
+  b.part('trophy', () => b.at([0.92, S.y[2], R.z0 + 0.12], -0.2, () => {
     b.set({ color: '#c79a3e', metal: 1, gloss: 0.72, dens: 300 }, () => {
       b.at([0, 0.05, 0], 0, () => b.lathe([[[0.034, 0], [0.03, 0.006], [0.012, 0.018], [0.009, 0.045], [0.014, 0.055], [0.01, 0.062]], [[0.01, 0.062], [0.034, 0.078], [0.052, 0.11], [0.058, 0.165]], [[0.058, 0.165], [0.056, 0.168], [0.054, 0.165]], [[0.054, 0.165], [0.046, 0.11], [0.02, 0.085], [0, 0.082]]], 32));
       for (const s of [-1, 1]) b.tube(curve([[s * 0.052, 0.198, 0], [s * 0.085, 0.196, 0], [s * 0.088, 0.16, 0], [s * 0.066, 0.138, 0], [s * 0.044, 0.142, 0]], 20), 0.0048, 8);
@@ -250,23 +298,43 @@ export function buildRoom(): Builder {
     b.set({ color: '#24364c', mat: 'wood', gloss: 0.55, dens: 300 }, () => b.at([0, 0.025, 0], 0, () => b.box(0.105, 0.05, 0.09, 0.005, 'xXYzZ')));
     b.set({ color: '#ffffff', mat: 'art', gloss: 0.5, metal: 0.3, dens: 500 }, () => b.at([0, 0.025, 0.0455], 0, () => b.quad(0.084, 0.021, tex('plaque'))));
   }));
+  // a knight's great helm, small enough for a shelf: a ridge down the front, a slit to see through, a brass cross and a red plume
+  b.part('helm', () => b.at([1.2, S.y[2], R.z0 + 0.13], -0.42, () => {
+    const H = 0.196, rad = (y: number, a: number, out = 0): [number, number] => { const t = y / H, k = 1 + 0.09 * Math.max(0, 0.42 - t) - 0.2 * Math.max(0, t - 0.62) / 0.38, ridge = 0.02 * Math.max(0, Math.cos(a)) ** 9 * (1.15 - 0.5 * Math.abs(t - 0.45)); return [Math.sin(a) * (0.066 * k + out), Math.cos(a) * (0.074 * k + out) + ridge]; };
+    const dip = (a: number, y: number) => y - 0.022 * Math.max(0, Math.cos(a)) ** 5 * Math.max(0, 1 - y / 0.07);
+    const band = (y0: number, y1: number, n: number, out = 0, a0 = 0, a1 = Math.PI * 2, m = 48) => b.sheet(m, n, 0.07 * Math.abs(a1 - a0), y1 - y0, (u, v) => { const y = y0 + (y1 - y0) * v, a = a0 + (a1 - a0) * u, [x, z] = rad(y, a, out); return [x, dip(a, y) + 0.022, z]; });
+    b.set({ color: '#d3dae2', metal: 0.5, gloss: 0.62, dens: 420 }, () => { band(0, H, 18); b.sheet(48, 6, 0.42, 0.06, (u, v) => { const a = u * Math.PI * 2, [x, z] = rad(H, a), k = Math.cos((v * Math.PI) / 2); return [x * k, H + 0.022 + 0.026 * Math.sin((v * Math.PI) / 2), z * k]; }); });
+    b.set({ color: '#aeb7c1', metal: 0.6, gloss: 0.55, dens: 330 }, () => { band(0, 0.012, 1, 0.003); band(H - 0.014, H, 1, 0.0026); });
+    b.set({ color: '#050607', gloss: 0.05, dens: 200 }, () => { for (const s of [-1, 1]) { band(0.121, 0.133, 1, 0.0022, s * 0.13, s * 0.86, 12); for (let i = 0; i < 12; i++) { const a = s * (0.3 + (i % 4) * 0.13), y = 0.052 + Math.floor(i / 4) * 0.015; band(y, y + 0.0058, 1, 0.002, a - 0.036, a + 0.036, 2); } } });
+    b.set({ color: '#d9a83f', metal: 0.75, gloss: 0.66, dens: 420 }, () => { band(0.008, H - 0.002, 14, 0.0042, -0.085, 0.085, 6); band(0.135, 0.1455, 1, 0.0036, -1.0, 1.0, 22); band(0.1085, 0.119, 1, 0.0036, -1.0, 1.0, 22); });
+    b.set({ color: '#a8281c', mat: 'fabric', gloss: 0.12, dens: 330 }, () => { for (let k = 0; k < 5; k++) { const o = (k - 2) * 0.006; b.tube(curve([[o * 0.3, H + 0.046, 0.004], [o, H + 0.088, -0.012], [o * 1.8, H + 0.1, -0.05], [o * 2.4, H + 0.06, -0.092], [o * 2.8, H + 0.008, -0.108]], 20), (t) => 0.0105 * Math.sin(Math.PI * Math.min(1, 0.16 + t * 0.84)) ** 0.7 + 0.001, 9); } });
+  }));
   b.part('router', () => b.at([1.72, S.y[2], R.z0 + 0.12], -0.3, () => {
     b.set({ color: '#23262b', gloss: 0.35, dens: 220 }, () => { b.at([0, 0.019, 0], 0, () => b.box(0.23, 0.032, 0.14, 0.008, 'xXYzZ', 3)); for (const [x, a] of [[-0.09, 0.14], [0, 0], [0.09, -0.12]]) b.at([x, 0.03, -0.062], [0, 0, a], () => b.cyl(0.0065, 0.17, 12, 0.003, 0.0048)); });
   }));
-  b.part('cactus', () => b.at([1.4, S.y[2], R.z0 + 0.13], 0, () => {
+  b.part('cactus', () => b.at([1.47, S.y[2], R.z0 + 0.13], 0, () => {
     b.set({ color: '#dfe5e9', gloss: 0.5, dens: 260 }, () => b.lathe([[[0, 0], [0.034, 0]], [[0.034, 0], [0.042, 0.055]], [[0.042, 0.055], [0.04, 0.058], [0.037, 0.052], [0, 0.05]]], 24));
     b.set({ color: '#4d7a4a', gloss: 0.2, dens: 330 }, () => { const rib = (r: number, h: number) => b.sheet(40, 12, r * 6.3, h, (u, v) => { const a = u * Math.PI * 2, t = Math.min(1, v * 1.02), rr = r * Math.sqrt(Math.max(0, 1 - Math.max(0, (t - 0.55) / 0.45) ** 2)) * (1 + 0.09 * Math.cos(a * 9)); return [Math.sin(a) * rr, h * t, Math.cos(a) * rr]; }); b.at([0, 0.045, 0], 0, () => rib(0.026, 0.12)); b.at([0.022, 0.095, 0.004], [0, 0, -0.75], () => rib(0.012, 0.055)); });
   }));
 
   // ------------------------------------------------------------------ filing cabinet, with the AI rig on top
   b.part('cabinet', () => b.at([1.42, 0, -1.04], -0.04, () => {
-    b.set({ color: '#66738c', gloss: 0.42, dens: 200 }, () => { b.at([0, 0.29, 0], 0, () => b.box(0.46, 0.58, 0.52, 0.007, 'xXYz')); b.at([0, 0.29, 0.245], 0, () => b.box(0.445, 0.565, 0.02, 0.002, 'Z', 1)); b.at([0, 0.153, 0.262], 0, () => b.box(0.43, 0.262, 0.018, 0.005, 'xXyYZ')); });
-    b.set({ color: '#ffffff', mat: 'art', dens: 420 }, () => b.at([0, 0.215, 0.2716], 0, () => b.quad(0.09, 0.045, tex('label1'))));
-    b.set({ color: '#b9bcc0', metal: 0.95, gloss: 0.6, dens: 260 }, () => b.at([0, 0.165, 0.272], 0, () => b.tube(curve([[-0.05, 0, 0], [-0.048, 0, 0.02], [0, 0, 0.024], [0.048, 0, 0.02], [0.05, 0, 0]], 16), 0.005, 8)));
+    b.set({ color: '#66738c', gloss: 0.42, dens: 200 }, () => { b.at([0, 0.29, 0], 0, () => b.box(0.46, 0.58, 0.52, 0.007, 'xXYz')); b.at([0, 0.29, 0.245], 0, () => b.box(0.445, 0.565, 0.02, 0.002, 'Z', 1)); });
+  }));
+  // the locked drawer. The padlock on its hasp comes off when somebody picks the one on the desk
+  b.part('lower', () => b.at([1.42, 0, -1.04], -0.04, () => {
+    b.set({ color: '#66738c', gloss: 0.42, dens: 240 }, () => b.at([0, 0.153, 0.262], 0, () => b.box(0.43, 0.262, 0.018, 0.005, 'xXyYZ')));
+    b.set({ color: '#ffffff', mat: 'art', dens: 420 }, () => b.at([0, 0.215, 0.2716], 0, () => b.quad(0.09, 0.045, tex('label1')))); b.set({ color: '#b9bcc0', metal: 0.95, gloss: 0.6, dens: 260 }, () => b.at([0, 0.165, 0.272], 0, () => b.tube(curve([[-0.05, 0, 0], [-0.048, 0, 0.02], [0, 0, 0.024], [0.048, 0, 0.02], [0.05, 0, 0]], 16), 0.005, 8)));
+    b.inside(PULL.cabinet, () => {
+      b.set({ color: '#56627a', gloss: 0.3, dens: 150 }, () => { b.at([0, 0.153, 0.2525], [0, Math.PI, 0], () => b.quad(0.42, 0.24)); b.at([0, 0.06, 0.03], [-Math.PI / 2, 0, 0], () => b.quad(0.4, 0.44)); for (const s of [-1, 1]) b.at([s * 0.2, 0.13, 0.03], 0, () => b.box(0.004, 0.14, 0.44, 0, 'xXY')); });
+      // a folder with drawings, and a pair of paper 3D glasses on it
+      b.set({ color: '#caa866', gloss: 0.06, dens: 260 }, () => b.at([0, 0.085, 0.09], [0.08, 0.06, 0], () => b.box(0.31, 0.02, 0.22, 0.002, 'xXYzZ', 1))); b.set({ color: '#ffffff', mat: 'art', gloss: 0.08, dens: 500 }, () => b.at([-0.07, 0.0995, 0.13], [-Math.PI / 2 + 0.08, 0, 0.06], () => b.quad(0.11, 0.042, tex('prize'))));
+      b.at([0.055, 0.104, 0.075], [0.08, -0.25, 0], () => { b.set({ color: '#f1ece0', gloss: 0.1, dens: 420 }, () => { b.at([0, 0.001, 0], 0, () => b.box(0.145, 0.0014, 0.045, 0, 'xXYzZ')); for (const s of [-1, 1]) b.at([s * 0.078, 0.006, -0.045], [0.06, s * 0.22, 0], () => b.box(0.013, 0.0014, 0.1, 0, 'xXYzZ')); }); for (const [s, c] of [[-1, '#d8402c'], [1, '#2f8fd0']] as const) b.set({ color: c, gloss: 0.85, dens: 330 }, () => b.at([s * 0.036, 0.0021, -0.001], [-Math.PI / 2, 0, 0], () => b.quad(0.052, 0.031))); });
+    });
   }));
   b.part('drawer', () => b.at([1.42, 0, -1.04], -0.04, () => {
-    b.set({ color: '#66738c', gloss: 0.42, dens: 240 }, () => { b.at([0, 0.431, 0.262], 0, () => b.box(0.43, 0.262, 0.018, 0.005, 'xXyYZ')); b.at([0, 0.36, 0.03], 0, () => b.box(0.4, 0.006, 0.44, 0, 'Y')); for (const s of [-1, 1]) b.at([s * 0.2, 0.42, 0.03], 0, () => b.box(0.004, 0.12, 0.44, 0, 'xXY')); });
-    b.set({ color: '#c9a86a', gloss: 0.05, dens: 150 }, () => { for (let i = 0; i < 6; i++) b.at([(i % 2) * 0.01, 0.43, 0.2 - i * 0.055], [-0.1, 0, 0], () => b.box(0.37, 0.15, 0.004, 0, 'YZxX')); });
+    b.set({ color: '#66738c', gloss: 0.42, dens: 240 }, () => { b.at([0, 0.431, 0.262], 0, () => b.box(0.43, 0.262, 0.018, 0.005, 'xXyYZ')); b.inside(PULL.cabinet, () => { b.at([0, 0.43, 0.2525], [0, Math.PI, 0], () => b.quad(0.42, 0.24)); b.at([0, 0.36, 0.03], 0, () => b.box(0.4, 0.006, 0.44, 0, 'Y')); for (const s of [-1, 1]) b.at([s * 0.2, 0.42, 0.03], 0, () => b.box(0.004, 0.12, 0.44, 0, 'xXY')); }); });
+    b.inside(PULL.cabinet, () => { for (let i = 0; i < 6; i++) { const x = (i % 2) * 0.01, z = 0.2 - i * 0.055, t = (i % 3) - 1; b.set({ color: ['#c9a86a', '#b9c3cf', '#c9a86a', '#8fae8b', '#c9a86a', '#d0a08a'][i], gloss: 0.05, dens: 170 }, () => { b.at([x, 0.43, z], [-0.1, 0, 0], () => b.box(0.37, 0.15, 0.004, 0, 'YZxX')); b.at([x + t * 0.12, 0.512, z - 0.0085], [-0.1, 0, 0], () => b.box(0.09, 0.022, 0.003, 0.001, 'YZxX', 1)); }); b.set({ color: '#f1ede2', gloss: 0.04, dens: 120 }, () => b.at([x, 0.433, z - 0.012], [-0.1, 0, 0], () => b.box(0.35, 0.148, 0.01, 0, 'YZ'))); } });
     b.set({ color: '#ffffff', mat: 'art', dens: 420 }, () => b.at([0, 0.493, 0.2716], 0, () => b.quad(0.09, 0.045, tex('label0'))));
     b.set({ color: '#b9bcc0', metal: 0.95, gloss: 0.6, dens: 260 }, () => b.at([0, 0.443, 0.272], 0, () => b.tube(curve([[-0.05, 0, 0], [-0.048, 0, 0.02], [0, 0, 0.024], [0.048, 0, 0.02], [0.05, 0, 0]], 16), 0.005, 8)));
   }));
@@ -309,6 +377,27 @@ export function buildRoom(): Builder {
     b.set({ color: '#8d9092', metal: 0.7, gloss: 0.4, dens: 180 }, () => b.lathe([[[0, 0.004], [0.095, 0.004]], [[0.095, 0], [0.128, 0.29]], [[0.128, 0.29], [0.133, 0.294], [0.128, 0.299], [0.123, 0.294]], [[0.123, 0.294], [0.092, 0.01], [0, 0.01]]], 30));
     b.set({ color: '#eef1f3', gloss: 0.05, dens: 200 }, () => { for (const [x, y, z, r] of [[0.03, 0.24, 0.02, 0.048], [-0.045, 0.25, -0.02, 0.044], [0.0, 0.285, -0.045, 0.04], [0.055, 0.262, -0.05, 0.036]]) b.at([x, y, z], x * 40, () => b.sheet(12, 8, r * 6, r * 3, (u, v) => { const a = u * Math.PI * 2, t = (v - 0.5) * Math.PI, k = r * (1 + 0.16 * Math.sin(a * 5 + t * 4) * Math.cos(t) + 0.1 * Math.sin(a * 3 - t * 7) * Math.cos(t)); return [Math.sin(a) * Math.cos(t) * k, Math.sin(t) * k, Math.cos(a) * Math.cos(t) * k]; })); });
   }));
+  // a football, half under the desk
+  b.part('ball', () => b.at([0.33, 0.108, -0.98], 0.6, () => b.set({ color: '#ffffff', mat: 'art', gloss: 0.38, dens: 330 }, () => b.sheet(32, 20, 0.66, 0.33, (u, v) => { const a = u * Math.PI * 2, t = (v - 0.5) * Math.PI; return [Math.sin(a) * Math.cos(t) * 0.108, Math.sin(t) * 0.108, Math.cos(a) * Math.cos(t) * 0.108]; }, { tex: tex('ball') }))));
+  // a scarf in the colours of the room, pinned under the shelf
+  b.part('scarf', () => b.at([1.36, 1.147, R.z0 + 0.012], 0, () => {
+    const hang = (x: number) => -0.018 * (1 - (x / 0.5) ** 2) + 0.004 * Math.sin(x * 21); b.set({ color: '#ffffff', mat: 'art', gloss: 0.05, dens: 260 }, () => b.sheet(44, 6, 1, 0.115, (u, v) => { const x = (u - 0.5); return [x, (v - 0.5) * 0.115 + hang(x), 0.004 + 0.005 * Math.sin(x * 26 + v * 2) + 0.004 * Math.sin(x * 61)]; }, { tex: tex('scarf') }));
+    b.set({ color: '#e6e0cc', mat: 'fabric', gloss: 0.04, dens: 90 }, () => { for (const s of [-1, 1]) for (let i = 0; i < 13; i++) b.at([s * 0.524, (i - 6) * 0.0088 + hang(0.5), 0.005], [0, 0, (b.rnd() - 0.5) * 0.3], () => b.box(0.05, 0.004, 0.003, 0, 'YyZ')); });
+    b.set({ color: BRASS, metal: 0.9, gloss: 0.7, dens: 200 }, () => { for (const s of [-0.47, 0.47]) b.at([s, 0.04 + hang(s), 0.012], [Math.PI / 2, 0, 0], () => b.lathe([[[0.006, 0], [0.007, 0.003], [0, 0.006]]], 12)); });
+  }));
+  // the whiteboard on the right wall: what is going on now
+  b.part('now', () => b.at([R.x1 - 0.002, 1.56, -0.66], -Math.PI / 2, () => {
+    b.set({ color: '#ffffff', mat: 'art', gloss: 0.5, dens: 330 }, () => b.at([0, 0, 0.012], 0, () => b.quad(0.84, 0.56, tex('now')))); b.set({ color: '#b4bcc5', metal: 0.85, gloss: 0.5, dens: 200 }, () => { for (const s of [-1, 1]) { b.at([0, s * 0.289, 0.01], 0, () => b.box(0.876, 0.018, 0.022, 0.004, 'xXyYZ')); b.at([s * 0.429, 0, 0.01], 0, () => b.box(0.018, 0.56, 0.022, 0.004, 'xXZ')); } b.at([0, -0.302, 0.036], 0, () => b.box(0.4, 0.008, 0.06, 0.002, 'xXyYZ')); });
+    for (const [x, c] of [[-0.12, '#1d3f8a'], [-0.03, '#b3301f'], [0.055, '#1f6e3a']] as const) b.at([x, -0.2915, 0.04], [0, 0.1, Math.PI / 2], () => { b.set({ color: '#eef1f3', gloss: 0.5, dens: 200 }, () => b.at([0, -0.03, 0], 0, () => b.cyl(0.0065, 0.055, 10))); b.set({ color: c, gloss: 0.5, dens: 200 }, () => b.at([0, 0.025, 0], 0, () => b.cyl(0.0068, 0.03, 10))); }); b.set({ color: '#3a4656', mat: 'fabric', dens: 200 }, () => b.at([0.14, -0.285, 0.04], 0, () => b.box(0.075, 0.026, 0.036, 0.004, 'xXYzZ', 1)));
+  }));
+  // a small stand in the corner with an old, loud printer on it
+  b.part('stand', () => b.at([-1.6, 0, -1.07], 0.2, () => { b.set({ color: WOOD_D, mat: 'wood', gloss: 0.4, dens: 150 }, () => { b.at([0, 0.545, 0], 0, () => b.box(0.5, 0.026, 0.4, 0.005)); b.at([0, 0.2, 0], 0, () => b.box(0.44, 0.02, 0.34, 0.003, 'yYzZ')); for (const x of [-0.225, 0.225]) for (const z of [-0.175, 0.175]) b.at([x, 0.266, z], 0, () => b.box(0.034, 0.532, 0.034, 0.004, 'xXzZ')); }); b.set({ color: '#eef0ea', gloss: 0.06, dens: 170 }, () => b.at([0.02, 0.245, 0], 0.08, () => b.box(0.3, 0.07, 0.24, 0.001, 'xXYzZ', 1))); }));
+  b.part('printer', () => b.at([-1.6, 0.558, -1.07], 0.2, () => {
+    b.set({ color: '#cdc7b4', gloss: 0.25, dens: 260 }, () => { b.at([0, 0.055, 0], 0, () => b.box(0.42, 0.098, 0.3, 0.012, 'xXYzZ', 3)); b.at([0, 0.118, -0.09], 0, () => b.box(0.4, 0.034, 0.1, 0.01, 'xXYzZ', 3)); }); b.set({ color: '#2e3339', gloss: 0.7, dens: 200 }, () => { b.at([0, 0.119, 0.03], [0.16, 0, 0], () => b.box(0.39, 0.03, 0.105, 0.006, 'xXYzZ', 2)); b.at([0, 0.004, 0], 0, () => b.box(0.4, 0.008, 0.28, 0, 'xXzZ')); });
+    b.set({ color: '#3a4047', gloss: 0.5, dens: 200 }, () => b.at([0.21, 0.09, -0.03], [0, 0, -Math.PI / 2], () => b.cyl(0.021, 0.022, 16))); b.set({ color: '#ffffff', mat: 'art', gloss: 0.3, dens: 500 }, () => b.at([0.105, 0.0655, 0.1505], 0, () => b.quad(0.176, 0.044, tex('panel'))));
+  }));
+  // the paper in it: comes up out of the slot and leans back; it climbs while the printer works
+  b.part('sheet', () => b.at([-1.6, 0.558, -1.07], 0.2, () => b.set({ color: '#ffffff', mat: 'art', gloss: 0.05, dens: 300 }, () => b.sheet(4, 12, 0.32, 0.2, (u, v) => { const t = v * 1.15; return [(u - 0.5) * 0.32, 0.1 + 0.155 * Math.sin(t * 1.15), -0.034 - 0.09 * (1 - Math.cos(t * 1.25))]; }, { tex: tex('listing') }))));
   b.part('paper', () => b.set({ color: '#eef1f3', gloss: 0.05, dens: 200 }, () => b.at([-0.62, 0.036, 0.0], 0.7, () => b.sheet(12, 8, 0.24, 0.12, (u, v) => { const a = u * Math.PI * 2, t = (v - 0.5) * Math.PI, k = 0.038 * (1 + 0.16 * Math.sin(a * 5 + t * 4) * Math.cos(t) + 0.1 * Math.sin(a * 3 - t * 7) * Math.cos(t)); return [Math.sin(a) * Math.cos(t) * k, Math.sin(t) * k, Math.cos(a) * Math.cos(t) * k]; }))));
   b.part('cables', () => b.set({ color: '#1b1d20', gloss: 0.3, dens: 70 }, () => {
     b.tube(curve([[-0.12, 1.0, -1.2], [-0.16, 0.86, -1.3], [-0.2, 0.7, -1.33], [-0.1, 0.3, -1.3], [0.2, 0.06, -1.24], [0.7, 0.03, -1.2], [1.16, 0.05, -1.22]], 40), 0.0045, 6);
@@ -322,5 +411,7 @@ export function buildRoom(): Builder {
     b.set({ color: '#ffffff', mat: 'glow', glow: 0.6, dens: 40 }, () => { for (const p of BULBS) b.at(p, 0, () => b.ball(0.0105, 9)); });
   });
   b.part('switch', () => b.at([0.62, 1.27, R.z0], 0, () => { b.set({ color: '#f0f3f5', gloss: 0.45, dens: 260 }, () => { b.at([0, 0, 0.004], 0, () => b.box(0.075, 0.115, 0.009, 0.003, 'xXyYZ')); b.at([0, 0, 0.0105], [0.12, 0, 0], () => b.box(0.028, 0.052, 0.008, 0.002, 'xXyYZ')); }); }));
+  // under it, a dimmer for the whole room
+  b.part('dimmer', () => b.at([0.62, 1.135, R.z0], 0, () => { b.set({ color: '#f0f3f5', gloss: 0.45, dens: 260 }, () => b.at([0, 0, 0.004], 0, () => b.box(0.075, 0.085, 0.009, 0.003, 'xXyYZ'))); b.set({ color: '#c3cad1', metal: 0.6, gloss: 0.55, dens: 330 }, () => b.at([0, 0, 0.008], [Math.PI / 2, 0, 0], () => b.lathe([[[0.022, 0], [0.0205, 0.012], [0.019, 0.014]], [[0.019, 0.014], [0, 0.0145]]], 26))); b.set({ color: '#d9472b', gloss: 0.4, dens: 200 }, () => b.at([0, 0.013, 0.0228], 0, () => b.box(0.0025, 0.009, 0.001, 0, 'xXyYZ'))); }));
   return b;
 }

@@ -1,0 +1,17 @@
+// What comes out of the old printer: a certificate for visitors who solved all six labs. It says plainly what it is worth.
+import { h } from './ui';
+import { LAB } from './os/lab/desk';
+const SERIF = 'Georgia, "Times New Roman", serif', SANS = 'Tahoma, "Meadow UI", Verdana, sans-serif';
+export function certificate(name: string) {
+  const W = 1754, H = 1240, c = h('canvas', { width: String(W), height: String(H), role: 'img', 'aria-label': `Lab certificate${name ? ' for ' + name : ''}` }), g = c.getContext('2d')!, mid = W / 2; g.fillStyle = '#fffdf5'; g.fillRect(0, 0, W, H);
+  g.strokeStyle = '#2f7d32'; g.lineWidth = 10; g.strokeRect(46, 46, W - 92, H - 92); g.strokeStyle = '#1f5bd0'; g.lineWidth = 3; g.strokeRect(66, 66, W - 132, H - 132);
+  for (const [x, y] of [[66, 66], [W - 66, 66], [66, H - 66], [W - 66, H - 66]]) { g.fillStyle = '#f0b434'; g.beginPath(); g.arc(x, y, 15, 0, 7); g.fill(); }
+  g.textAlign = 'center'; g.fillStyle = '#5b6270'; g.font = `700 27px ${SANS}`; g.fillText('MEADOW HACKING LABS', mid, 168); g.fillStyle = '#14181f'; g.font = `400 100px ${SERIF}`; g.fillText('Six out of six', mid, 292); g.fillStyle = '#5b6270'; g.font = `400 32px ${SERIF}`; g.fillText('This was printed, loudly, for', mid, 372);
+  g.fillStyle = '#1f5bd0'; let fs = 84; do { g.font = `italic 400 ${fs}px ${SERIF}`; fs -= 4; } while (g.measureText(name || 'somebody persistent').width > W - 420 && fs > 30); g.fillText(name || 'somebody persistent', mid, 482); g.fillStyle = '#c9b98a'; g.fillRect(mid - 430, 512, 860, 2);
+  g.fillStyle = '#14181f'; g.font = `400 34px ${SERIF}`; g.fillText('who solved every practice lab on the old computer in Farhan Hussain\'s room:', mid, 584);
+  LAB.forEach((l, i) => { const x = mid + (i % 2 ? 40 : -560), y = 672 + Math.floor(i / 2) * 78; g.textAlign = 'left'; g.fillStyle = '#2f9a1f'; g.beginPath(); g.arc(x + 16, y - 11, 17, 0, 7); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 4.5; g.beginPath(); g.moveTo(x + 8, y - 11); g.lineTo(x + 14, y - 4); g.lineTo(x + 25, y - 18); g.stroke(); g.fillStyle = '#14181f'; g.font = `700 29px ${SANS}`; g.fillText(l.n, x + 48, y - 6); g.fillStyle = '#5b6270'; g.font = `400 23px ${SANS}`; g.fillText(l.kind, x + 48, y + 24); });
+  g.textAlign = 'center'; g.fillStyle = '#14181f'; g.font = `400 30px ${SERIF}`; g.fillText(new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }), mid, 962); g.fillStyle = '#5b6270'; g.font = `400 25px ${SANS}`; g.fillText('For fun only. This is not a professional qualification, and the computers in the labs were made up.', mid, H - 138); g.fillText('thecyberfarhan.github.io/room', mid, H - 98); return c;
+}
+export const savePng = (c: HTMLCanvasElement, name: string) => c.toBlob((b) => { if (!b) return; const u = URL.createObjectURL(b), a = h('a', { href: u, download: name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); }, 'image/png');
+// really print it: only this sheet goes to the paper (room.css hides the rest)
+export function printSheet(c: HTMLCanvasElement) { document.getElementById('sheet')?.remove(); const i = new Image(); i.alt = ''; i.id = 'sheet'; i.onload = () => { document.body.append(i); document.body.classList.add('printing'); const done = () => { document.body.classList.remove('printing'); i.remove(); removeEventListener('afterprint', done); }; addEventListener('afterprint', done); print(); setTimeout(done, 60000); }; i.src = c.toDataURL('image/png'); }

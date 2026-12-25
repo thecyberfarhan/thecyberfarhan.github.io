@@ -81,3 +81,17 @@ export function ask(os: Os, o: Ask, parent?: Win): Promise<string | null> {
   });
 }
 export const say = (os: Os, title: string, text: Kid, ic: Ask['icon'] = 'info', parent?: Win) => ask(os, { title, text, icon: ic }, parent);
+
+// a list with columns: click a heading to sort, a row to choose it, twice to open it
+export interface Row { c: (string | Node)[]; icon?: string; by?: (string | number)[]; tone?: string }
+export function listview(cols: [string, number][], o: { pick?: (i: number) => void; open?: (i: number) => void; label?: string } = {}) {
+  let rows: Row[] = [], by = -1, dir = 1, sel = -1; const head = h('div.lvh', { role: 'row' }), body = h('div.lvb', { role: 'listbox', 'aria-label': o.label ?? 'List' }), el = h('div.lv', { style: `--lv:${cols.map(([, n]) => `minmax(0,${n}fr)`).join(' ')}` }, head, body);
+  const text = (r: Row, k: number) => r.by?.[k] ?? (typeof r.c[k] === 'string' ? (r.c[k] as string) : (r.c[k] as Node).textContent ?? '');
+  const paint = () => {
+    head.replaceChildren(...cols.map(([t], k) => h('button', { type: 'button', 'aria-label': `Sort by ${t}`, onclick: () => { dir = by === k ? -dir : 1; by = k; paint(); } }, t, by === k ? h('i', null, dir > 0 ? '▲' : '▼') : null)));
+    const order = rows.map((_, i) => i); if (by >= 0) order.sort((a, b) => { const x = text(rows[a], by), y = text(rows[b], by); return (typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), undefined, { numeric: true })) * dir; });
+    body.replaceChildren(...order.map((i) => { const r = rows[i], b = h('button.lvr', { type: 'button', role: 'option', 'aria-selected': String(sel === i) }, r.c.map((c, k) => h('span', { style: r.tone && k === cols.length - 1 ? `color:${r.tone}` : undefined }, k === 0 && r.icon ? icon(r.icon) : null, c))); onOpen(b, () => { if (sel !== i) { sel = i; body.querySelectorAll('[aria-selected="true"]').forEach((x) => x.setAttribute('aria-selected', 'false')); b.setAttribute('aria-selected', 'true'); o.pick?.(i); } }, () => o.open?.(i)); return b; }));
+  };
+  body.addEventListener('keydown', (e) => { const L = [...body.children] as HTMLElement[], i = L.indexOf(document.activeElement as HTMLElement), t = e.key === 'ArrowDown' ? L[i + 1] : e.key === 'ArrowUp' ? L[i - 1] : null; if (t) { e.preventDefault(); t.focus(); if (t.getAttribute('aria-selected') !== 'true') { const n = sel; t.click(); if (n === sel) t.click(); } } });
+  return { el, get sel() { return sel; }, set(R: Row[], keep = false) { rows = R; if (!keep || sel >= R.length) sel = -1; paint(); }, choose(i: number) { sel = i; paint(); if (i >= 0) o.pick?.(i); } };
+}

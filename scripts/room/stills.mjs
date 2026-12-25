@@ -13,8 +13,8 @@ await new Promise((r) => ws.addEventListener('open', r)); let id = 0; const wait
 const send = (method, params = {}) => new Promise((r) => { wait.set(++id, r); ws.send(JSON.stringify({ id, method, params })); }), js = async (e) => (await send('Runtime.evaluate', { expression: e, awaitPromise: true, returnByValue: true })).result?.value;
 await send('Page.enable'); await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
 const shot = async (w, h, pose) => {
-  await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false }); await send('Page.navigate', { url: `${base}/room/?dev` }); for (let i = 0; i < 150 && !(await js('document.documentElement.dataset.ready === "1" && !!window.E')); i++) await sleep(200);
-  await js(`document.head.append(Object.assign(document.createElement('style'), { textContent: 'body > :not(#view), astro-dev-toolbar { display: none !important }' })); ${pose ? `E.snapTo(${JSON.stringify(pose)});` : ''} 0`); await sleep(2500);
+  await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false }); await send('Page.navigate', { url: `${base}/room/?dev&sky=dusk` }); for (let i = 0; i < 150 && !(await js('document.documentElement.dataset.ready === "1" && !!window.E')); i++) await sleep(200);
+  await js(`document.head.append(Object.assign(document.createElement('style'), { textContent: 'body > :not(#view), astro-dev-toolbar { display: none !important }' })); ${pose ? `E.snapTo(${JSON.stringify(pose)});` : ''} E.setRain(false); 0`); await sleep(2500);
   return Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64');
 };
 // the desktop: any program link opens the computer, then its window is closed again

@@ -35,12 +35,12 @@ export function roomMaterial(maps: Record<'sun' | 'sky' | 'strip' | 'crt' | 'doo
     uniforms: {
       mSun: { value: maps.sun }, mSky: { value: maps.sky }, mStrip: { value: maps.strip }, mCrt: { value: maps.crt }, mDoor: { value: maps.door }, mLamp: { value: maps.lamp },
       cSun: { value: lights.sun }, cSky: { value: lights.sky }, cStrip: { value: lights.strip }, cCrt: { value: lights.crt }, cDoor: { value: lights.door }, cLamp: { value: lights.lamp },
-      uDetail: { value: detail }, uArt: { value: art }, uEnv: { value: env }, uEnvOn: { value: env ? 1 : 0 }, uHover: { value: 0 }, uPick: { value: -1 }, uSq: squeeze,
+      uDetail: { value: detail }, uArt: { value: art }, uEnv: { value: env }, uEnvOn: { value: env ? 1 : 0 }, uHover: { value: 0 }, uPick: { value: -1 }, uGone: { value: -1 }, uBoost: { value: 0 }, uMode: { value: 0 }, uSq: squeeze,
     },
     vertexShader: /* glsl */ `
       attribute vec2 lm; attribute vec4 mat; attribute vec3 tint; varying vec2 vUv, vLm; varying vec3 vN, vW, vC; varying vec4 vM; varying float vPick;
       #ifdef BOOKS
-        attribute float book; uniform float uPick;
+        attribute float book; uniform float uPick, uGone;
       #endif
       void main(){
         vec3 p = position; vPick = 0.0;
@@ -49,13 +49,17 @@ export function roomMaterial(maps: Record<'sun' | 'sky' | 'strip' | 'crt' | 'doo
         #endif
         vec4 w = modelMatrix * vec4(p, 1.0); vW = w.xyz; vN = normalize(mat3(modelMatrix) * normal); vUv = uv; vLm = lm; vC = tint; vM = vec4(floor(mat.x * 255.0 + 0.5), mat.yzw);
         gl_Position = projectionMatrix * viewMatrix * w;
+        #ifdef BOOKS
+          if (abs(book - uGone) < 0.5) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+        #endif
       }`,
     fragmentShader: /* glsl */ `
-      uniform sampler2D mSun, mSky, mStrip, mCrt, mDoor, mLamp, uDetail, uArt; uniform samplerCube uEnv; uniform vec3 cSun, cSky, cStrip, cCrt, cDoor, cLamp; uniform float uEnvOn, uHover, uSq; ${SQUEEZE}
+      uniform sampler2D mSun, mSky, mStrip, mCrt, mDoor, mLamp, uDetail, uArt; uniform samplerCube uEnv; uniform vec3 cSun, cSky, cStrip, cCrt, cDoor, cLamp; uniform float uEnvOn, uHover, uSq, uBoost, uMode; ${SQUEEZE}
       varying vec2 vUv, vLm; varying vec3 vN, vW, vC; varying vec4 vM; varying float vPick;
       void main(){
         float a = texture2D(mSun, vLm).r, b = texture2D(mSky, vLm).r, c = texture2D(mStrip, vLm).r, d = texture2D(mCrt, vLm).r, f = texture2D(mDoor, vLm).r; vec3 e = texture2D(mLamp, vLm).rgb;
         vec3 L = a * a * ${S.sun.toFixed(5)} * cSun + b * b * ${S.sky.toFixed(5)} * cSky + c * c * ${S.strip.toFixed(5)} * cStrip + d * d * ${S.crt.toFixed(5)} * cCrt + f * f * ${S.door.toFixed(5)} * cDoor + e * e * ${S.lamp.toFixed(5)} * cLamp;
+        L += uBoost * vec3(0.30, 0.255, 0.20);
         int m = int(vM.x + 0.5); float gloss = vM.y, metal = vM.z; vec3 col = vC; vec3 V = normalize(cameraPosition - vW), N = normalize(vN); if (dot(N, V) < 0.0) N = -N;
         float h = 0.5;
         if (m == 4) { col = texture2D(uArt, vUv, -0.6).rgb; }
@@ -74,6 +78,8 @@ export function roomMaterial(maps: Record<'sun' | 'sky' | 'strip' | 'crt' | 'doo
           outc += sp * F * seen * mix(0.55 + 0.45 * gloss, 1.35, metal);
         }
         if (vM.w > 0.0) { float on = m == 6 ? 1.0 : 0.0; vec3 g = vC * vM.w; outc = vC.g > 0.9 && vM.w > 0.9 ? cLamp * 60.0 + 0.02 : vC.g > 0.9 && vM.w < 0.7 ? cStrip * 0.55 + vec3(0.05, 0.035, 0.02) : vC.g > 0.9 ? cStrip * 0.02 + 0.01 : g * 1.6; }
+        // the 3D glasses: only the light on plain clay, or only the lines the room is built from
+        if (uMode > 0.5) { if (uMode < 1.5) outc = vec3(0.62) * L + (vM.w > 0.0 ? cLamp * 4.0 * step(0.9, vC.g) : vec3(0.0)); else { float k = 0.35 + 0.65 * abs(dot(N, V)); outc = mix(vec3(0.02, 0.16, 0.42), vec3(0.35, 0.95, 1.5), k) * (0.55 + 0.45 * smoothstep(5.0, 0.5, length(cameraPosition - vW))); } }
         float hov = max(uHover, vPick);
         if (hov > 0.0) { float rim = pow(1.0 - max(dot(N, V), 0.0), 2.0); outc += hov * (col * 0.10 + vec3(1.0, 0.72, 0.5) * (0.035 + 0.30 * rim)); }
         gl_FragColor = vec4(sq(outc), 1.0);
@@ -83,18 +89,20 @@ export function roomMaterial(maps: Record<'sun' | 'sky' | 'strip' | 'crt' | 'doo
 }
 
 // ---------------------------------------------------------------- the view outside: sky, rooftops, a minaret, lit windows after dark
-export const skyUniforms = { uLow: { value: new THREE.Color() }, uMid: { value: new THREE.Color() }, uHigh: { value: new THREE.Color() }, uFar: { value: new THREE.Color() }, uNear: { value: new THREE.Color() }, uLit: { value: 0 }, uStars: { value: 0 }, uTown: { value: null as THREE.Texture | null }, uTime: { value: 0 }, uSq: squeeze };
+export const skyUniforms = { uLow: { value: new THREE.Color() }, uMid: { value: new THREE.Color() }, uHigh: { value: new THREE.Color() }, uFar: { value: new THREE.Color() }, uNear: { value: new THREE.Color() }, uLit: { value: 0 }, uStars: { value: 0 }, uTown: { value: null as THREE.Texture | null }, uTime: { value: 0 }, uRain: { value: 0 }, uSq: squeeze };
 export const skyMaterial = () => new THREE.ShaderMaterial({
   uniforms: skyUniforms,
   vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
   fragmentShader: `
-    uniform vec3 uLow, uMid, uHigh, uFar, uNear; uniform float uLit, uStars, uTime, uSq; ${SQUEEZE} uniform sampler2D uTown; varying vec2 vUv;
+    uniform vec3 uLow, uMid, uHigh, uFar, uNear; uniform float uLit, uStars, uTime, uRain, uSq; ${SQUEEZE} uniform sampler2D uTown; varying vec2 vUv;
     float hs(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
     void main(){
       float y = clamp((vUv.y - 0.2) / 0.62, 0.0, 1.0); vec3 c = mix(uLow, uMid, smoothstep(0.0, 0.42, y)); c = mix(c, uHigh, smoothstep(0.3, 1.0, y));
       float bands = sin(vUv.x * 9.0 + sin(vUv.y * 40.0) * 0.6) * 0.5 + 0.5; c += uLow * 0.10 * bands * smoothstep(0.5, 0.0, abs(y - 0.33) * 3.0);
       vec2 g = vUv * vec2(150.0, 90.0), id = floor(g); float s = hs(id); if (s > 0.965) { float r = length(fract(g) - 0.5 - (vec2(hs(id + 3.0), hs(id + 7.0)) - 0.5) * 0.6); c += uStars * smoothstep(0.16, 0.0, r) * (0.6 + 0.4 * sin(uTime * 1.3 + s * 900.0)) * smoothstep(0.1, 0.5, y); }
       vec4 t = texture2D(uTown, vUv); c = mix(c, uFar, t.r); c = mix(c, uNear, t.g); c += t.b * uLit * vec3(1.0, 0.62, 0.28) * 1.7;
+      // rain: a greyer sky, and two sheets of thin falling lines
+      if (uRain > 0.001) { float g = dot(c, vec3(0.3, 0.59, 0.11)); c = mix(c, mix(c * 0.5, vec3(g * 0.42, g * 0.46, g * 0.54), 0.75), uRain); for (int i = 0; i < 2; i++) { float z = i == 0 ? 1.0 : 1.7; vec2 q = vUv * vec2(230.0, 5.0) * z; q.x += vUv.y * 26.0 * z; float col = floor(q.x), r1 = hs(vec2(col, 3.0 + z)); q.y += uTime * (6.5 + 3.0 * r1) * z + r1 * 17.0; float cell = hs(vec2(col, floor(q.y))), f = fract(q.y); c += uRain * step(0.62, cell) * smoothstep(0.0, 0.25, f) * smoothstep(0.62, 0.3, f) * smoothstep(0.5, 0.1, abs(fract(q.x) - 0.5)) * (0.06 + g * 0.5) / z; } }
       gl_FragColor = vec4(sq(c), 1.0);
     }`,
 });

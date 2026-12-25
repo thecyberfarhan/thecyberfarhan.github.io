@@ -5,13 +5,13 @@ import { icon } from '../icons';
 import { btn, check, group, radios, statusbar, tabs } from '../kit';
 import { render } from '../lab/render';
 import type { Os, Win } from '../shell';
-import type { Sky } from '../../engine';
+import type { SkyChoice } from '../../engine';
 
 export function remote(w: Win, os: Os) {
   const r = os.room.get(); if (!r) { w.body.append(h('div.msg', null, icon('info', 32), h('div', null, h('p', null, 'There is no 3D room on this device, so there is nothing to switch. Everything else works as usual.'))), h('div.mrow', null, btn('OK', () => void w.close(), 'def'))); w.center(); return; }
   const COL: [string, string, string][] = [['warm', 'Warm', '#ffb45a'], ['ice', 'Ice', '#7cc8ff'], ['rose', 'Rose', '#ff7fae'], ['lime', 'Lime', '#8fee7c'], ['violet', 'Violet', '#b98cff'], ['party', 'Party', '']];
   const bulbs = h('div.bulbs', { role: 'radiogroup', 'aria-label': 'Colour of the string lights' }, COL.map(([id, t, c]) => h('button', { type: 'button', role: 'radio', 'aria-checked': String(r.tint === id), onclick: (e: Event) => { os.room.tint(id); os.room.strip(true); sfx('lamp'); bulbs.querySelectorAll('button').forEach((b) => b.setAttribute('aria-checked', String(b === e.currentTarget))); } }, h('i', { style: c ? `background:${c};color:${c}` : 'background:conic-gradient(#ffb45a,#7cc8ff,#ff7fae,#8fee7c,#b98cff,#ffb45a);color:#fff' }), t)));
-  w.body.append(h('div.face', null, group('String lights', bulbs), group('Switches', check('String lights', r.strip, (v) => { os.room.strip(v); sfx('lamp'); }), check('Desk lamp', r.lamp, (v) => { os.room.lamp(v); sfx('lamp'); })), group('Outside the window', radios('sky', [['dusk', 'Dusk'], ['night', 'Night'], ['day', 'Day']], os.sky.get(), (v) => os.sky.set(v as Sky)))), h('div.mrow.right', null, btn('Get up and look', () => os.leave(), 'def'), btn('Close', () => void w.close()))); w.center();
+  w.body.append(h('div.face', null, group('String lights', bulbs), group('Switches', check('String lights', r.strip, (v) => { os.room.strip(v); sfx('lamp'); }), check('Desk lamp', r.lamp, (v) => { os.room.lamp(v); sfx('lamp'); })), group('Outside the window', radios('sky', [['auto', 'Real time in Pakistan'], ['day', 'Day'], ['dusk', 'Sunset'], ['night', 'Night']], os.sky.get(), (v) => os.sky.set(v as SkyChoice)))), h('div.mrow.right', null, btn('Get up and look', () => os.leave(), 'def'), btn('Close', () => void w.close()))); w.center();
 }
 
 // the things people paste into comment boxes, sent through the same code the lab sites use

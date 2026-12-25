@@ -2,8 +2,15 @@
 // site's data (passed in as D), so they change when the site does.
 import { ART, ATLAS, type ArtKey } from './layout';
 import type { RoomData } from './types';
+import { CASSETTES } from './tapes';
 
 type G = CanvasRenderingContext2D;
+// what the whiteboard says: straight from the site's data. Something with an end date disappears from it by itself when that day is over
+const day = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+export function nowList(D: RoomData) {
+  const now: [string, string, string?][] = D.now.filter((x) => !x.until || Date.parse(x.until) > Date.now()).map((x) => ['Working as', x.title, x.until ? `until ${day(x.until)}` : undefined]); const w = D.writeups[0], p = D.latest;
+  if (w) now.push(['Last writeup', w.title, `${w.platform}, ${w.level}`]); if (p) now.push(['Last on', p.name, `updated ${day(p.when)}`]); return { now, next: D.next };
+}
 const SERIF = 'Georgia, "Times New Roman", serif', SANS = 'Tahoma, "Meadow UI", Verdana, sans-serif', BOLD = '"Franklin Gothic Medium", "Trebuchet MS", "Meadow UI", sans-serif', MONO = '"Lucida Console", "Meadow Mono", monospace', HAND = 'Caveat, cursive';
 let seed = 3; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
@@ -73,10 +80,29 @@ const draw: Partial<Record<ArtKey, (g: G, w: number, h: number, D: RoomData) => 
     for (const x of [w * 0.14, w * 0.38, w * 0.62, w * 0.86]) for (const y of [150, h - 150]) { dia(x, y, 44, O); dia(x, y, 28, D); dia(x, y, 13, C); }
     for (let y = 0; y < h; y += 3) { g.fillStyle = `rgba(0,0,0,${0.06 + rnd() * 0.1})`; g.fillRect(0, y, w, 1.4); }
   },
-  weave(g, w, h) {
-    g.fillStyle = '#6b5a3c'; g.fillRect(0, 0, w, h); const n = 32, s = w / n;
-    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const over = (x + y) % 4 < 2, red = (Math.abs(x - n / 2) + Math.abs(y - n / 2)) % 10 < 2; const c = red ? [38, 104, 116] : [214, 197, 158], k = 0.82 + rnd() * 0.22; const gr = over ? g.createLinearGradient(0, y * s, 0, y * s + s) : g.createLinearGradient(x * s, 0, x * s + s, 0); const col = (m: number) => `rgb(${c.map((v) => Math.min(255, v * k * m) | 0).join()})`; gr.addColorStop(0, col(0.5)); gr.addColorStop(0.45, col(1.08)); gr.addColorStop(1, col(0.55)); g.fillStyle = gr; if (over) g.fillRect(x * s - 1, y * s + 1, s + 2, s - 2); else g.fillRect(x * s + 1, y * s - 1, s - 2, s + 2); }
+  scarf(g, w, h) { const C = ['#1f4a3d', '#e9e2cb', '#1f4a3d', '#c98a2b']; for (let i = 0; i < 20; i++) { g.fillStyle = C[i % 4]; g.fillRect((i * w) / 20, 0, w / 20 + 1, h); } g.fillStyle = 'rgba(0,0,0,.10)'; for (let x = 0; x < w; x += 4) g.fillRect(x, 0, 1.6, h); g.fillStyle = 'rgba(255,255,255,.08)'; for (let y = 0; y < h; y += 5) for (let x = 0; x < w; x += 8) g.fillRect(x + (y % 2 ? 4 : 0), y, 4, 2); },
+  // the classic ball: twelve black patches, and the seams between the white ones
+  ball(g, w, h) {
+    const p = (1 + Math.sqrt(5)) / 2, V = [[0, 1, p], [0, -1, p], [0, 1, -p], [0, -1, -p], [1, p, 0], [-1, p, 0], [1, -p, 0], [-1, -p, 0], [p, 0, 1], [-p, 0, 1], [p, 0, -1], [-p, 0, -1]].map((v) => { const l = Math.hypot(...v); return v.map((q) => q / l); });
+    const k = 2, W = w * k, H = h * k, im = g.createImageData(W, H), L = (a: number[], b: number[]) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const a = (x / W) * Math.PI * 2, t = (0.5 - y / H) * Math.PI, d = [Math.sin(a) * Math.cos(t), Math.sin(t), Math.cos(a) * Math.cos(t)], s = V.map((v) => L(v, d)).sort((m, n) => n - m); const pent = s[0] > 0.9355, seam = s[0] - s[1] < 0.016 && !pent, rim = Math.abs(s[0] - 0.9355) < 0.004, c = pent ? [26, 29, 34] : seam || rim ? [120, 124, 130] : [236, 238, 236], i = (y * W + x) * 4; im.data[i] = c[0]; im.data[i + 1] = c[1]; im.data[i + 2] = c[2]; im.data[i + 3] = 255; }
+    const c2 = document.createElement('canvas'); c2.width = W; c2.height = H; c2.getContext('2d')!.putImageData(im, 0, 0); g.drawImage(c2, 0, 0, w, h);
   },
+  now(g, w, h, D) {
+    g.fillStyle = '#eef2f3'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(90,120,170,.05)'; for (let i = 0; i < 9; i++) { g.beginPath(); g.ellipse(rnd() * w, rnd() * h, 90 + rnd() * 120, 20 + rnd() * 30, rnd() * 3, 0, 7); g.fill(); }
+    const B = '#1d3f8a', R = '#b3301f', K = '#23282f', G1 = '#1f6e3a', line = (x: number, y: number, l: number, c: string) => { g.strokeStyle = c; g.lineWidth = 3.4; g.lineCap = 'round'; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + l * 0.5, y + 5, x + l, y - 2); g.stroke(); };
+    g.fillStyle = B; g.font = `600 66px ${HAND}`; g.fillText('Now', 40, 66); line(38, 80, 104, B); let y = 124; const L = nowList(D);
+    for (const [k, a, b] of L.now) { g.fillStyle = R; g.font = `600 27px ${HAND}`; g.fillText(k, 44, y); g.fillStyle = K; g.font = `600 39px ${HAND}`; const n = wrap(g, a, 214, y + 2, w - 250, 36, 2); y += n * 36 - 6; if (b) { g.fillStyle = '#5a6470'; g.font = `600 27px ${HAND}`; g.fillText(b, 214, y); y += 27; } y += 14; }
+    y = Math.max(y, h - 150); line(44, y - 14, w - 90, 'rgba(60,70,85,.35)'); y += 30; g.fillStyle = G1; g.font = `600 46px ${HAND}`; g.fillText('Next', 44, y); g.fillStyle = K; g.font = `600 33px ${HAND}`; for (const t of L.next.slice(0, 2)) { g.strokeStyle = K; g.lineWidth = 2.6; g.strokeRect(214, y - 21, 20, 20); y += (wrap(g, t, 248, y, w - 270, 33, 2) - 1) * 33 + 38; }
+  },
+  pda(g, w, h) { g.fillStyle = '#cfe0c4'; g.fillRect(0, 0, w, h); g.fillStyle = '#2f5fb8'; g.fillRect(0, 0, w, 15); g.fillStyle = '#fff'; g.font = `700 9.5px ${SANS}`; g.fillText('Today', 5, 11); g.fillStyle = '#24402a'; g.font = `700 11px ${SANS}`; g.fillText('Farhan Hussain', 6, 34); g.font = `400 8px ${SANS}`; ['Résumé', 'Projects', 'Writeups', 'Labs', 'Contact'].forEach((t, i) => { g.fillStyle = ['#d9662a', '#c79a22', '#2f7fbf', '#3f9a3a', '#b03a5a'][i]; g.fillRect(7, 45 + i * 18, 10, 10); g.fillStyle = '#24402a'; g.fillText(t, 23, 53.500 + i * 18); g.fillStyle = 'rgba(36,64,42,.2)'; g.fillRect(6, 60 + i * 18, w - 12, 0.8); }); g.fillStyle = '#b7cbb0'; g.fillRect(0, h - 15, w, 15); g.fillStyle = '#24402a'; g.fillText('Menu', 5, h - 5); },
+  notebook(g, w, h) { g.fillStyle = '#25493d'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(0,0,0,.22)'; g.fillRect(0, 0, 9, h); g.fillStyle = '#efe8d2'; g.fillRect(16, 28, w - 42, 52); g.fillStyle = '#23262b'; g.textAlign = 'center'; g.font = `600 19px ${HAND}`; g.fillText('things that', w / 2 - 5, 50); g.fillText('worked', w / 2 - 5, 69); g.textAlign = 'left'; g.fillStyle = '#14261f'; g.fillRect(w - 18, 0, 5, h); },
+  floppy0(g, w, h) { g.fillStyle = '#f3efe2'; g.fillRect(0, 0, w, h); g.fillStyle = '#c8482c'; g.fillRect(0, 0, w, 17); g.fillStyle = '#23262b'; g.font = `600 23px ${HAND}`; g.textAlign = 'center'; g.fillText('backup', w / 2, 48); g.fillText('(works?)', w / 2, 74); g.textAlign = 'left'; },
+  floppy1(g, w, h) { g.fillStyle = '#f3efe2'; g.fillRect(0, 0, w, h); g.fillStyle = '#2f6fb8'; g.fillRect(0, 0, w, 17); g.fillStyle = '#23262b'; g.font = `600 22px ${HAND}`; g.textAlign = 'center'; g.fillText('backup of', w / 2, 47); g.fillText('the backup', w / 2, 72); g.textAlign = 'left'; },
+  // striped paper with holes at both sides, as this kind of printer wants it
+  listing(g, w, h) { g.fillStyle = '#f7f7f0'; g.fillRect(0, 0, w, h); g.fillStyle = '#d3e8d6'; for (let y = 6; y < h; y += 24) g.fillRect(18, y, w - 36, 12); g.fillStyle = '#6f7a80'; for (let y = 5; y < h; y += 11) for (const x of [8, w - 8]) { g.beginPath(); g.arc(x, y, 2.6, 0, 7); g.fill(); } g.fillStyle = 'rgba(40,46,60,.6)'; for (let y = 11; y < h; y += 12) for (let x = 26; x < w - 40; x += 4 + rnd() * 5) if (rnd() < 0.72) g.fillRect(x, y, 3, 3.4); },
+  panel(g, w, h) { g.fillStyle = '#3a4047'; g.fillRect(0, 0, w, h); g.font = `700 8px ${SANS}`; ['ON LINE', 'FEED', 'EJECT'].forEach((t, i) => { g.fillStyle = '#59626c'; g.fillRect(48 + i * 48, 10, 40, 16); g.fillStyle = '#dfe5ea'; g.textAlign = 'center'; g.fillText(t, 68 + i * 48, 40); }); g.textAlign = 'left'; g.fillStyle = '#c9d0d6'; g.font = `italic 700 12px ${SANS}`; g.fillText('Rattle', 7, 21); g.font = `400 7px ${SANS}`; g.fillText('24 pins', 8, 33); },
+  prize(g, w, h) { g.fillStyle = '#efe9d8'; g.fillRect(0, 0, w, h); g.fillStyle = '#23262b'; g.font = `600 25px ${HAND}`; g.textAlign = 'center'; g.fillText('how the room', w / 2, 23); g.fillText('was made', w / 2, 44); g.textAlign = 'left'; },
   tower(g, w, h) { g.fillStyle = '#3b4148'; g.fillRect(0, 0, w, h); g.fillStyle = '#15181b'; for (let y = 78; y < h - 20; y += 9) for (let x = 14; x < w - 12; x += 9) { g.beginPath(); g.arc(x + (y % 2 ? 4 : 0), y, 2.8, 0, 7); g.fill(); } g.fillStyle = '#4c535b'; g.fillRect(12, 14, w - 24, 22); g.fillStyle = '#0d0f11'; g.fillRect(16, 24, w - 32, 2); g.fillStyle = '#d8d2c2'; g.font = `500 13px ${MONO}`; g.fillText('RX 6800', 16, 58); },
   cork(g, w, h) { g.fillStyle = '#a87c4f'; g.fillRect(0, 0, w, h); for (let i = 0; i < 9000; i++) { const s = 1 + rnd() * 3.2, k = rnd(); g.fillStyle = k < 0.4 ? 'rgba(92,58,30,.5)' : k < 0.75 ? 'rgba(206,164,112,.5)' : 'rgba(60,36,18,.45)'; g.fillRect(rnd() * w, rnd() * h, s, s * (0.6 + rnd() * 0.6)); } },
 };
@@ -89,6 +115,12 @@ const icons: ((g: G) => void)[] = [
   (g) => { g.strokeRect(-20, -28, 40, 54); g.beginPath(); for (const y of [-14, -3, 8]) { g.moveTo(-11, y); g.lineTo(11, y); } g.stroke(); },
   (g) => { g.beginPath(); g.moveTo(-26, 2); g.lineTo(-8, 20); g.lineTo(28, -20); g.stroke(); },
 ];
+// a cassette, seen from above: the paper label with the title by hand, the window and the two reels
+CASSETTES.forEach((t, i) => { draw[`tape${i}` as ArtKey] = (g, w, h) => {
+  g.fillStyle = '#2a2d32'; g.fillRect(0, 0, w, h); g.fillStyle = t.paper; g.beginPath(); g.roundRect(10, 8, w - 20, 84, 5); g.fill(); g.fillStyle = t.ink; g.globalAlpha = 0.85; g.fillRect(10, 40, w - 20, 3); g.fillRect(10, 86, w - 20, 6); g.globalAlpha = 1;
+  g.font = `600 ${t.label.length > 9 ? 29 : 36}px ${HAND}`; g.textAlign = 'center'; g.fillText(t.label, w / 2, 34); g.fillStyle = '#1b1e22'; g.beginPath(); g.roundRect(44, 47, w - 88, 34, 6); g.fill(); g.fillStyle = '#5b4632'; g.beginPath(); g.arc(66, 64, 15, 0, 7); g.fill();
+  for (const x of [66, w - 66]) { g.fillStyle = '#eef0ee'; g.beginPath(); g.arc(x, 64, 9, 0, 7); g.fill(); g.fillStyle = '#1b1e22'; for (let k = 0; k < 6; k++) { const a = (k / 6) * 6.283; g.fillRect(x + Math.cos(a) * 6 - 1.3, 64 + Math.sin(a) * 6 - 1.3, 2.600, 2.600); } } g.fillStyle = '#16181b'; for (const x of [52, w / 2, w - 52]) { g.beginPath(); g.arc(x, h - 16, 4.500, 0, 7); g.fill(); } g.textAlign = 'left';
+}; });
 for (let i = 0; i < 6; i++) draw[`card${i}` as ArtKey] = (g, w, h, D) => {
   const m = D.method[i]; g.fillStyle = ['#f2ecdc', '#efe7d2', '#f4eee0'][i % 3]; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(60,110,150,.22)'; g.lineWidth = 1; for (let y = 66; y < h; y += 22) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
   g.strokeStyle = '#23262b'; g.lineWidth = 4.5; g.lineCap = 'round'; g.lineJoin = 'round'; g.save(); g.translate(w - 56, h - 62); icons[i](g); g.restore();
@@ -101,6 +133,26 @@ export function paintArt(D: RoomData, size = ATLAS) {
   const c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d')!; g.scale(size / ATLAS, size / ATLAS); g.fillStyle = '#d9d2c2'; g.fillRect(0, 0, ATLAS, ATLAS);
   for (const [k, fn] of Object.entries(draw)) { const [x, y, w, h] = ART[k as ArtKey]; g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.translate(x, y); fn!(g, w, h, D); g.restore(); }
   return c;
+}
+
+// ---------------------------------------------------------------- the books. Difficulty is counted in gold marks, the platform is written at the foot
+const LEVELS: Record<string, number> = { 'Very Easy': 1, Easy: 2, Medium: 3, Hard: 4, Insane: 5, Challenge: 3 }, SHORT: Record<string, string> = { TryHackMe: 'THM', 'Hack The Box': 'HTB', PicoCTF: 'pico', PortSwigger: 'PS' };
+export const marks = (level: string) => LEVELS[level] ?? 2;
+type Book = RoomData['writeups'][number];
+export function paintSpine(g: G, w: Book, x: number, y: number, W: number, H: number, cloth: string, style: number) {
+  const k = H / 512, gold = '#e9cf8e'; g.save(); g.beginPath(); g.rect(x, y, W, H); g.clip(); g.fillStyle = cloth; g.fillRect(x, y, W, H); g.fillStyle = 'rgba(0,0,0,.07)'; for (let i = 0; i < H; i += 3 * k) g.fillRect(x, y + i, W, 1.2 * k);
+  g.fillStyle = gold; g.globalAlpha = 0.9; g.fillRect(x, y + 20 * k, W, 3 * k); g.fillRect(x, y + H - 92 * k, W, 3 * k); if (style === 0) { g.fillRect(x, y + 27 * k, W, 1.5 * k); g.fillRect(x, y + H - 97 * k, W, 1.5 * k); } g.globalAlpha = 1;
+  // the title, along the spine; some books have it on a paper label
+  const long = H - 142 * k; if (style === 2) { g.fillStyle = '#efe6cf'; g.fillRect(x + W * 0.13, y + 36 * k, W * 0.74, long + 4 * k); } g.save(); g.translate(x + W / 2, y + 44 * k); g.rotate(Math.PI / 2); g.fillStyle = style === 2 ? '#2a2620' : '#fbf3dd'; g.textBaseline = 'middle'; const face = style === 1 ? `700 $px ${BOLD}` : style === 2 ? `700 $px ${SERIF}` : `700 $px ${SANS}`; let fs = Math.min(52 * k, W * 0.66); do { g.font = face.replace('$', String(fs)); fs -= k; } while (g.measureText(w.title).width > long - 12 * k && fs > 14 * k); if (style !== 2) { g.shadowColor = 'rgba(0,0,0,.55)'; g.shadowBlur = 3 * k; } g.fillText(w.title, 0, 1.5 * k); g.restore();
+  const n = marks(w.level), r = Math.min(4.6 * k, W * 0.07), gap = r * 2.9; g.fillStyle = gold; for (let i = 0; i < n; i++) { const X = x + W / 2 + (i - (n - 1) / 2) * Math.min(gap, (W * 0.84) / n); g.save(); g.translate(X, y + H - 74 * k); g.rotate(Math.PI / 4); g.fillRect(-r * 0.8, -r * 0.8, r * 1.6, r * 1.6); g.restore(); }
+  g.textAlign = 'center'; g.fillStyle = '#fbf3dd'; g.font = `700 ${Math.min(19 * k, W * 0.33)}px ${SANS}`; g.fillText(SHORT[w.platform] ?? w.platform.slice(0, 4), x + W / 2, y + H - 38 * k); g.textAlign = 'left';
+  const sh = g.createLinearGradient(x, 0, x + W, 0); sh.addColorStop(0, 'rgba(0,0,0,.5)'); sh.addColorStop(0.22, 'rgba(255,255,255,.10)'); sh.addColorStop(0.7, 'rgba(0,0,0,0)'); sh.addColorStop(1, 'rgba(0,0,0,.5)'); g.fillStyle = sh; g.fillRect(x, y, W, H); g.restore();
+}
+export function paintCover(g: G, w: Book, cloth: string) {
+  const W = g.canvas.width, H = g.canvas.height, gold = '#e9cf8e'; g.save(); g.fillStyle = cloth; g.fillRect(0, 0, W, H); for (let i = 0; i < 5200; i++) { g.fillStyle = i % 2 ? 'rgba(0,0,0,.05)' : 'rgba(255,255,255,.035)'; g.fillRect(rnd() * W, rnd() * H, 2 + rnd() * 7, 1.6); } g.fillStyle = 'rgba(0,0,0,.28)'; g.fillRect(0, 0, 26, H); g.fillStyle = 'rgba(255,255,255,.07)'; g.fillRect(26, 0, 5, H);
+  g.strokeStyle = gold; g.lineWidth = 5; g.strokeRect(70, 48, W - 118, H - 96); g.lineWidth = 2; g.strokeRect(82, 60, W - 142, H - 120); const cx = 70 + (W - 118) / 2; g.textAlign = 'center'; g.fillStyle = gold; g.font = `700 34px ${SANS}`; g.fillText(w.platform.toUpperCase(), cx, 140);
+  g.fillStyle = '#fbf3dd'; let fs = 118; const words = w.title.split(' '); const fit = () => { g.font = `700 ${fs}px ${SERIF}`; const L: string[] = []; for (const t of words) { const l = L.at(-1); if (l !== undefined && g.measureText(l + ' ' + t).width < W - 200) L[L.length - 1] = l + ' ' + t; else L.push(t); } return L; }; let L = fit(); while (fs > 46 && (L.length > 3 || L.some((t) => g.measureText(t).width > W - 190))) { fs -= 5; L = fit(); } g.shadowColor = 'rgba(0,0,0,.5)'; g.shadowBlur = 6; L.forEach((t, i) => g.fillText(t, cx, 420 + (i - (L.length - 1) / 2) * fs * 1.08)); g.shadowBlur = 0;
+  const n = marks(w.level); g.fillStyle = gold; for (let i = 0; i < n; i++) { g.save(); g.translate(cx + (i - (n - 1) / 2) * 54, 636); g.rotate(Math.PI / 4); g.fillRect(-13, -13, 26, 26); g.restore(); } g.font = `400 36px ${SERIF}`; g.fillText(w.level, cx, 706); g.fillStyle = '#fbf3dd'; g.font = `italic 400 34px ${SERIF}`; if (w.focus) wrap(g, w.focus, cx, 786, W - 230, 42, 3); g.fillStyle = gold; g.font = `400 28px ${SERIF}`; g.fillText('Farhan Hussain', cx, H - 92); g.restore(); g.textAlign = 'left';
 }
 
 // red: far rooftops, green: near rooftops, blue: windows that light up at night

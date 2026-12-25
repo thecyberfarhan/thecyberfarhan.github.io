@@ -12,7 +12,8 @@ export interface Part {
   hidden?: boolean;   // used by the baker only (it blocks light, it is never drawn)
   ghost?: boolean;    // receives light in the baker but blocks nothing and is not drawn (a place to read light from)
 }
-export interface Chart { w: number; h: number; part: number; i0: number; i1: number }
+// open: the inside of a drawer. It gets the light of the place it slides out to, and blocks none itself (nobody sees it while it is shut)
+export interface Chart { w: number; h: number; part: number; i0: number; i1: number; open?: P3 }
 export type P3 = [number, number, number];
 export interface Look { color?: string; mat?: MatName; gloss?: number; metal?: number; glow?: number; dens?: number }
 
@@ -30,6 +31,7 @@ export class Builder {
   private cur!: Part;
   private look: Required<Look> = { color: '#888888', mat: 'plain', gloss: 0.3, metal: 0, glow: 0, dens: 160 };
   private seed = 7;
+  private open?: P3;
 
   rnd() { this.seed = (this.seed * 1103515245 + 12345) % 2147483648; return this.seed / 2147483648; }
 
@@ -49,6 +51,7 @@ export class Builder {
     const m = new Matrix4().makeRotationY(ry).multiply(new Matrix4().makeRotationX(rx)).multiply(new Matrix4().makeRotationZ(rz)).setPosition(...p);
     this.stack.push(this.stack[this.stack.length - 1].clone().multiply(m)); fn(); this.stack.pop();
   }
+  inside(open: P3, fn: () => void) { const old = this.open; this.open = open; fn(); this.open = old; }
   world(p: P3): P3 { const v = new Vector3(...p).applyMatrix4(this.stack[this.stack.length - 1]); return [v.x, v.y, v.z]; }
 
   // the one primitive: (nu+1) x (nv+1) points. n: a normal per point, or null to work them out from the surface.
@@ -97,7 +100,7 @@ export class Builder {
       if (vote >= 0) p.idx.push(A, B, D, A, D, C); else p.idx.push(A, D, B, A, C, D);
     }
     const mn = o.min ?? 2;
-    this.charts.push({ w: Math.max(mn, Math.min(1400, Math.round(wM * L.dens) + 1)), h: Math.max(mn, Math.min(1400, Math.round(hM * L.dens) + 1)), part: this.parts.indexOf(p), i0, i1: p.idx.length });
+    this.charts.push({ w: Math.max(mn, Math.min(1400, Math.round(wM * L.dens) + 1)), h: Math.max(mn, Math.min(1400, Math.round(hM * L.dens) + 1)), part: this.parts.indexOf(p), i0, i1: p.idx.length, ...(this.open ? { open: this.open } : {}) });
   }
 
   // a flat w x h panel facing +z, centred; tex = art-atlas rectangle

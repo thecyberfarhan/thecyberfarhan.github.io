@@ -18,6 +18,8 @@ export const store = {
 // site keeps its own memory. Nothing is written after this until the page has started again
 const SETTINGS = ['look', 'sky', 'tint', 'lamp', 'strip', 'quiet', 'rain', 'sound', 'vol', 'tape', 'wide', 'crt', 'calm', 'places', 'pins', 'used', 'docs', 'run', 'dbl', 'nowelcome'];
 export function wipe(kind: 'settings' | 'all') { over = true; const mine = (k: string) => k.startsWith(PRE) && (kind === 'all' || SETTINGS.includes(k.slice(PRE.length)) || k.startsWith(PRE + 'set-')); mem.clear(); try { for (const k of Object.keys(localStorage)) if (mine(k)) localStorage.removeItem(k); } catch { /* nothing was stored */ } }
+/** everything the room keeps in this browser */
+export const stored = { all(): [string, string][] { const L = new Map<string, string>(); try { for (const k of Object.keys(localStorage)) if (k.startsWith(PRE)) L.set(k.slice(PRE.length), localStorage.getItem(k) ?? ''); } catch { /* not allowed here */ } mem.forEach((v, k) => L.set(k, v)); return [...L].sort((a, b) => a[0].localeCompare(b[0])); }, drop(k: string) { mem.delete(k); try { localStorage.removeItem(PRE + k); } catch { /* was not there */ } } };
 export const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches || store.get('calm') === '1';
 export const touch = () => !matchMedia('(hover: hover) and (pointer: fine)').matches;
 export async function copy(text: string) { try { await navigator.clipboard.writeText(text); return true; } catch { const t = h('textarea', { style: 'position:fixed;opacity:0' }, text); document.body.append(t); t.select(); let ok = false; try { ok = document.execCommand('copy'); } catch { /* not allowed */ } t.remove(); return ok; } }

@@ -24,7 +24,7 @@ const pos = [], alb = [], flag = [], tex = { i: [], p: [], n: [] };
 for (const p of b.parts) {
   for (let t = 0; t < p.idx.length; t += 3) {
     if (p.ghost) break;
-    const v = [p.idx[t], p.idx[t + 1], p.idx[t + 2]];
+    const v = [p.idx[t], p.idx[t + 1], p.idx[t + 2]]; if (b.charts[p.chart[v[0]]].open) continue;
     for (const k of v) pos.push(p.pos[k * 3], p.pos[k * 3 + 1], p.pos[k * 3 + 2]);
     const m = p.mat[v[0] * 4]; const c = m === MAT.art ? ART_AVG : [0, 1, 2].map((q) => p.col[v[0] * 3 + q]); alb.push(...c); flag.push(m === MAT.glow ? 1 : 0);
   }
@@ -43,7 +43,7 @@ b.charts.forEach((c, ci) => {
       done[y * w + x] = 1; const mix = (A, q) => A[v[0] * 3 + q] * b0 + A[v[1] * 3 + q] * b1 + A[v[2] * 3 + q] * b2;
       const n = [mix(p.nor, 0), mix(p.nor, 1), mix(p.nor, 2)], l = Math.hypot(...n) || 1;
       // a point exactly on an outer wall could look outside, so keep every point just inside the room
-      const X = mix(p.pos, 0), Y = mix(p.pos, 1), Z = mix(p.pos, 2), inWin = Y > WIN.y0 - 0.03 && Y < WIN.y1 + 0.03 && Z > WIN.z0 - 0.03 && Z < WIN.z1 + 0.03;
+      const o = c.open ?? [0, 0, 0], X = mix(p.pos, 0) + o[0], Y = mix(p.pos, 1) + o[1], Z = mix(p.pos, 2) + o[2], inWin = Y > WIN.y0 - 0.03 && Y < WIN.y1 + 0.03 && Z > WIN.z0 - 0.03 && Z < WIN.z1 + 0.03;
       tex.i.push((y0 + y) * size + x0 + x); tex.p.push(Math.min(ROOM.x1 - 0.002, inWin ? X : Math.max(ROOM.x0 + 0.002, X)), Math.max(0.0005, Y), Math.max(ROOM.z0 + 0.002, Z)); tex.n.push(n[0] / l, n[1] / l, n[2] / l);
     }
   }

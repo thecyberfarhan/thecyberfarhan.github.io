@@ -4,18 +4,21 @@ import { buildRoom } from './scene';
 import { MAT, type P3 } from './geo';
 import { ROOM, WIN, DESK, MON, SHELF as S, SUN_DIR, TUBE, LIP } from './layout';
 import { detailTexture, roomMaterial, skyMaterial, skyUniforms, crtMaterial, lights, squeeze, OPEN } from './materials';
-import { loadFonts, paintArt, paintTown } from './art';
+import { loadFonts, paintArt, paintTown, paintSpine, paintCover } from './art';
 import bake from './bake.json';
 import type { RoomData } from './types';
 
 export interface Pose { p: P3; l: P3; fov: number }
 export type Sky = 'dusk' | 'night' | 'day';
+export type SkyChoice = Sky | 'auto';
+// what the sky over Pakistan is doing right now, from the height of the sun over the middle of the country
+export function skyNow(d = new Date()): Sky { const day = (Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - Date.UTC(d.getUTCFullYear(), 0, 0)) / 864e5, tilt = (-23.44 * Math.PI / 180) * Math.cos((2 * Math.PI * (day + 10)) / 365.24), hour = ((d.getUTCHours() + d.getUTCMinutes() / 60 + 69.3 / 15 + 24) % 24 - 12) * 15 * Math.PI / 180, lat = (30.4 * Math.PI) / 180, h = Math.asin(Math.sin(lat) * Math.sin(tilt) + Math.cos(lat) * Math.cos(tilt) * Math.cos(hour)) * 180 / Math.PI; return h > 8 ? 'day' : h > -7 ? 'dusk' : 'night'; }
 export interface Pick { id: string; book: number }
 type Look = { sun: string; sunK: number; sky: string; skyK: number; low: string; mid: string; high: string; far: string; near: string; lit: number; stars: number; expo: number; door: number };
 const SKIES: Record<Sky, Look> = {
-  dusk: { sun: '#ff7a38', sunK: 1.5, sky: '#c08a9c', skyK: 1.6, low: '#ffb066', mid: '#e07f6a', high: '#5a4a86', far: '#5a3550', near: '#1d1424', lit: 0.7, stars: 0.12, expo: 1.35, door: 2.4 },
-  night: { sun: '#8fa8e8', sunK: 0.16, sky: '#5c78c8', skyK: 0.45, low: '#2b3a66', mid: '#18234a', high: '#080d22', far: '#0c1229', near: '#04060d', lit: 1, stars: 1, expo: 1.2, door: 0.25 },
-  day: { sun: '#fff0d6', sunK: 3.2, sky: '#d6e4f8', skyK: 7, low: '#e9f1f4', mid: '#a9cdea', high: '#5c98d4', far: '#a8a79a', near: '#5e5a50', lit: 0, stars: 0, expo: 1.1, door: 4 },
+  dusk: { sun: '#ff7a38', sunK: 1.5, sky: '#c08a9c', skyK: 2.3, low: '#ffb066', mid: '#e07f6a', high: '#5a4a86', far: '#5a3550', near: '#1d1424', lit: 0.7, stars: 0.12, expo: 1.45, door: 7.5 },
+  night: { sun: '#8fa8e8', sunK: 0.16, sky: '#5c78c8', skyK: 1.3, low: '#2b3a66', mid: '#18234a', high: '#080d22', far: '#0c1229', near: '#04060d', lit: 1, stars: 1, expo: 1.45, door: 5 },
+  day: { sun: '#fff0d6', sunK: 3.2, sky: '#d6e4f8', skyK: 7, low: '#e9f1f4', mid: '#a9cdea', high: '#5c98d4', far: '#a8a79a', near: '#5e5a50', lit: 0, stars: 0, expo: 1.1, door: 6 },
 };
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
@@ -59,10 +62,10 @@ export async function createEngine(canvas: HTMLCanvasElement, D: RoomData, o: En
   const cubeCam = new THREE.CubeCamera(0.05, 30, cube); cubeCam.position.set(0.05, 1.28, -0.1); scene.add(cubeCam);
   const mats: THREE.ShaderMaterial[] = [], detail = detailTexture(), maps = { sun, sky, strip, crt, door, lamp };
   const make = () => roomMaterial(maps, detail, artTex, cube.texture), base = make();
-  const share = (m: THREE.ShaderMaterial) => { for (const k of Object.keys(base.uniforms)) if (!['uHover', 'uPick', 'uArt'].includes(k)) m.uniforms[k] = base.uniforms[k]; mats.push(m); return m; };
+  const share = (m: THREE.ShaderMaterial) => { for (const k of Object.keys(base.uniforms)) if (!['uHover', 'uPick', 'uArt', 'uGone', 'uBoost'].includes(k)) m.uniforms[k] = base.uniforms[k]; mats.push(m); return m; };
   const meshes = new Map<string, THREE.Mesh>(), pivots = new Map<string, THREE.Vector3>(), rest = new Map<string, THREE.Vector3>(); const size = bake.size;
   const lmUv = (ci: number, u: number, v: number): [number, number] => { const [x, y, w, h] = rects.subarray(ci * 4, ci * 4 + 4); return [(x + 0.5 + u * (w - 1)) / size, (y + 0.5 + v * (h - 1)) / size]; };
-  const FIXED = new Set(['shell', 'desk', 'window', 'charpai', 'cables', 'shelf', 'curtain']);
+  const FIXED = new Set(['shell', 'desk', 'window', 'bed', 'cables', 'shelf', 'curtain', 'stand']);
   for (const p of b.parts) {
     if (p.hidden || p.ghost) continue;
     const g = new THREE.BufferGeometry(), n = p.pos.length / 3, lm = new Float32Array(n * 2);
@@ -81,8 +84,8 @@ export async function createEngine(canvas: HTMLCanvasElement, D: RoomData, o: En
   const books = buildBooks(); const bookMat = share(roomMaterial(maps, detail, books.tex, cube.texture)); bookMat.defines = { BOOKS: '' }; bookMat.uniforms.uPick = { value: -1 };
   const bookMesh = new THREE.Mesh(books.geo, bookMat); bookMesh.name = 'books'; meshes.set('books', bookMesh); scene.add(bookMesh);
   function buildBooks() {
-    const W = D.writeups, n = W.length, per = Math.ceil(n / 2), room = S.bx1 - S.bx0, cw = Math.floor(2048 / per), chh = 512;
-    const cv = document.createElement('canvas'); cv.width = 2048; cv.height = 1024; const c = cv.getContext('2d')!;
+    const W = D.writeups, n = W.length, per = Math.ceil(n / 2), room = S.bx1 - S.bx0, Q = o.phone ? 1 : 2, cw = Math.floor((2048 * Q) / per), chh = 512 * Q, info: { x: number; y: number; z: number; t: number; h: number; dp: number; color: string }[] = [];
+    const cv = document.createElement('canvas'); cv.width = 2048 * Q; cv.height = 1024 * Q; const c = cv.getContext('2d')!;
     const pos: number[] = [], nor: number[] = [], uv: number[] = [], lm: number[] = [], col: number[] = [], mat: number[] = [], bk: number[] = [], idx: number[] = []; let s = 5; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
     const face = (q: number[][], nn: number[], uvs: number[][], lms: number[][], cc: number[], m: number[], id: number) => { const k = pos.length / 3; q.forEach((p, i) => { pos.push(...p); nor.push(...nn); uv.push(...uvs[i]); lm.push(...lms[i]); col.push(...cc); mat.push(...m); bk.push(id); }); idx.push(k, k + 1, k + 2, k, k + 2, k + 3); };
     const ghost = [0, 1].map((i) => b.charts.findIndex((q) => b.parts[q.part].id === `books-light${i}`));
@@ -91,12 +94,9 @@ export async function createEngine(canvas: HTMLCanvasElement, D: RoomData, o: En
       const y0 = S.y[1 - row], zb = ROOM.z0 + 0.02;
       list.forEach((w, i) => {
         const id = row * per + i, t = (ws[i] / sum) * (used - 0.02), h = 0.205 + rnd() * 0.055, dp = 0.135 + rnd() * 0.02, x0 = x + 0.0006, x1 = x + t - 0.0006, z = zb + dp; x += t;
-        // spine
-        const px = i * cw, py = row * chh, dark = new THREE.Color(w.tone).lerp(new THREE.Color(['#8a8172', '#3b3f45', '#b9a88a'][Math.floor(rnd() * 3)]), rnd() * 0.42).multiplyScalar(0.7 + rnd() * 0.5); c.fillStyle = `#${dark.getHexString()}`; c.fillRect(px, py, cw, chh);
-        const sh = c.createLinearGradient(px, 0, px + cw, 0); sh.addColorStop(0, 'rgba(0,0,0,.45)'); sh.addColorStop(0.25, 'rgba(255,255,255,.10)'); sh.addColorStop(0.75, 'rgba(0,0,0,0)'); sh.addColorStop(1, 'rgba(0,0,0,.45)');
-        c.fillStyle = 'rgba(240,228,200,.75)'; const st = Math.floor(rnd() * 3); if (st !== 1) { c.fillRect(px, py + 30, cw, 4); c.fillRect(px, py + chh - 60, cw, 4); } if (st === 0) c.fillRect(px, py + 40, cw, 2);
-        c.save(); c.translate(px + cw / 2, py + 52); c.rotate(Math.PI / 2); c.fillStyle = '#f2e9d4'; c.textBaseline = 'middle'; let fs = Math.min(38, cw * 0.56); const font = st === 2 ? '600 $px "Inter Variable", sans-serif' : '400 $px "Instrument Serif", serif'; do { c.font = font.replace('$', String(fs)); fs -= 1; } while (c.measureText(w.title).width > chh - 128 && fs > 11); c.fillText(w.title, 0, 2); c.restore(); c.fillStyle = sh; c.fillRect(px, py, cw, chh);
-        const U0 = px / 2048, U1 = (px + cw) / 2048, V1 = 1 - py / 1024, V0 = 1 - (py + chh) / 1024;
+        // spine: cloth in the colour of the difficulty, with the title, where the box is from, and one mark per step of difficulty
+        const px = i * cw, py = row * chh, dark = new THREE.Color(w.tone).lerp(new THREE.Color(['#8a8172', '#3b3f45', '#b9a88a'][Math.floor(rnd() * 3)]), rnd() * 0.3).multiplyScalar(0.62 + rnd() * 0.36); paintSpine(c, w, px, py, cw, chh, `#${dark.getHexString()}`, Math.floor(rnd() * 3)); info[id] = { x: (x0 + x1) / 2, y: y0, z, t: x1 - x0, h, dp, color: `#${dark.getHexString()}` };
+        const TW = 2048 * Q, TH = 1024 * Q, U0 = px / TW, U1 = (px + cw) / TW, V1 = 1 - py / TH, V0 = 1 - (py + chh) / TH;
         const L = (X: number, Y: number) => lmUv(ghost[1 - row], (X - S.bx0) / room, Math.min(1, Math.max(0, (Y - y0) / 0.28))); const art = [MAT.art, 70, 0, 0], pg = [MAT.plain, 20, 0, 0], tone = [dark.r, dark.g, dark.b], y1 = y0 + h;
         face([[x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z]], [0, 0, 1], [[U0, V0], [U1, V0], [U1, V1], [U0, V1]], [L(x0, y0), L(x1, y0), L(x1, y1), L(x0, y1)], tone, art, id);
         const top = L((x0 + x1) / 2, y1 + 0.01); face([[x0, y1, z], [x1, y1, z], [x1, y1, zb], [x0, y1, zb]], [0, 1, 0], [[0, 0], [1, 0], [1, 1], [0, 1]], [top, top, top, top], [0.55, 0.5, 0.4], pg, id);
@@ -105,7 +105,7 @@ export async function createEngine(canvas: HTMLCanvasElement, D: RoomData, o: En
     }
     const g = new THREE.BufferGeometry(); const F = (a: number[], k: number) => new THREE.Float32BufferAttribute(a, k);
     g.setAttribute('position', F(pos, 3)); g.setAttribute('normal', F(nor, 3)); g.setAttribute('uv', F(uv, 2)); g.setAttribute('lm', F(lm, 2)); g.setAttribute('tint', F(col, 3)); g.setAttribute('mat', new THREE.BufferAttribute(new Uint8Array(mat), 4, true)); g.setAttribute('book', F(bk, 1)); g.setIndex(idx); g.computeBoundingSphere();
-    const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 8; return { geo: g, tex: tx, ids: bk };
+    const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 8; return { geo: g, tex: tx, ids: bk, info };
   }
 
   // ---- live things: monitor glass, clock, town outside, dust, steam, small lamps, kite
@@ -165,14 +165,14 @@ export async function createEngine(canvas: HTMLCanvasElement, D: RoomData, o: En
   // slow card that goes first, then the extras (dust, the wide glow, half the frames while nothing happens, two edge samples instead of four). The
   // picture gets a little softer only after all that, and never much below its natural size.
   const TIERS = [{ dust: 1, bloom: 9, idle: 0, aa: 4, k: 1.5 }, { dust: 1, bloom: 9, idle: 0, aa: 4, k: 1 }, { dust: 0, bloom: 3, idle: 30, aa: 4, k: 1 }, { dust: 0, bloom: 3, idle: 30, aa: 2, k: 1 }, { dust: 0, bloom: 3, idle: 30, aa: 2, k: 0.8 }, { dust: 0, bloom: 2, idle: 24, aa: 2, k: 0.66 }] as const;
-  let W = 1, H = 1, dpr = 1, tier = o.phone || devicePixelRatio > 1.4 ? 1 : 0, dust = dustPts as THREE.Points | null; const maxAA = o.phone ? 2 : 4;
+  let W = 1, H = 1, dpr = 1, tier = o.phone || o.calm || devicePixelRatio > 1.4 ? 1 : 0, dust = dustPts as THREE.Points | null; const maxAA = o.phone ? 2 : 4;
   function resize() {
     W = canvas.clientWidth || innerWidth; H = canvas.clientHeight || innerHeight; const cap = o.phone ? 1.5e6 : 3.2e6; const T = TIERS[tier], full = Math.min(devicePixelRatio || 1, 2, Math.sqrt(cap / (W * H))); dpr = T.k > 1 ? Math.max(full, Math.min(full * T.k, Math.sqrt(4.6e6 / (W * H)))) : Math.min(full, Math.max(full * T.k, Math.min(1, full) * (tier > 4 ? 0.85 : 1)));
     const cw = Math.floor(W * full), ch = Math.floor(H * full); if (canvas.width !== cw || canvas.height !== ch) { renderer.setPixelRatio(full); renderer.setSize(W, H, false); } const w = Math.max(2, Math.floor(W * dpr)), h = Math.max(2, Math.floor(H * dpr)); const aa = Math.min(maxAA, T.aa); if (main.samples !== aa) { main.dispose(); main.samples = aa; } main.setSize(w, h); flat.setSize(w, h); edge.uniforms.px.value.set(1 / w, 1 / h); if (dust) dust.visible = !!T.dust; chain.forEach((c, i) => c.setSize(Math.max(2, w >> (i + 1)), Math.max(2, h >> (i + 1)))); dustU.uPx.value = dpr; fin.uniforms.asp.value = W / H; camera.aspect = W / H; crtMat.uniforms.uEye.value = reach(); dirty = 2;
   }
 
   // ---- light switches. Each light glides to its new level; reflections are refreshed when it settles
-  let stripC: [number, number, number] = [1, 0.56, 0.22]; const level = { sky: 'dusk' as Sky, lamp: 1, strip: 1, crt: 1, expo: 1, flicker: 1 }, now = { lamp: 0, strip: 1, crt: 1, t: 1 }; let envAge = 0;
+  let stripC: [number, number, number] = [1, 0.56, 0.22]; const level = { sky: 'dusk' as Sky, lamp: 1, strip: 1, crt: 1, expo: 1, flicker: 1, quiet: 0, rain: 0 }, now = { lamp: 0, strip: 1, crt: 1, t: 1, quiet: 0, rain: 0 }; let envAge = 0;
   const cur: Look = { ...SKIES.dusk }; const cA = new THREE.Color(), cB = new THREE.Color();
   const U = skyUniforms, skyCols = [['low', U.uLow], ['mid', U.uMid], ['high', U.uHigh], ['far', U.uFar], ['near', U.uNear]] as const; for (const [k, u] of skyCols) u.value.set(cur[k]);
   const sunC = new THREE.Color(cur.sun), skyC = new THREE.Color(cur.sky);
@@ -181,9 +181,9 @@ export async function createEngine(canvas: HTMLCanvasElement, D: RoomData, o: En
     const go = (a: number, b: number, q: number) => { const v = Math.abs(a - b) < 0.0015 ? b : lerp(a, b, q); moved += Math.abs(v - a); return v; };
     for (const [key, u] of skyCols) { cA.set(T[key]); u.value.lerp(cA, k); } sunC.lerp(cA.set(T.sun), k); skyC.lerp(cB.set(T.sky), k);
     cur.sunK = go(cur.sunK, T.sunK, k); cur.skyK = go(cur.skyK, T.skyK, k); cur.lit = go(cur.lit, T.lit, k); cur.stars = go(cur.stars, T.stars, k); cur.door = go(cur.door, T.door, k); cur.expo = go(cur.expo, T.expo, k);
-    now.lamp = go(now.lamp, level.lamp, k2); now.strip = go(now.strip, level.strip, k2); now.crt = go(now.crt, level.crt, k2);
-    lights.sun.copy(sunC).multiplyScalar(cur.sunK); lights.sky.copy(skyC).multiplyScalar(cur.skyK); lights.lamp.setRGB(1, 0.66, 0.34).multiplyScalar(now.lamp * 0.3); lights.strip.setRGB(stripC[0], stripC[1], stripC[2]).multiplyScalar(now.strip * 62); lights.door.setRGB(1, 0.74, 0.5).multiplyScalar(cur.door); lights.crt.setRGB(0.42, 0.72, 1).multiplyScalar(now.crt * 6);
-    U.uLit.value = cur.lit; U.uStars.value = cur.stars; dustU.uC.value.copy(lights.sun).multiplyScalar(0.5); fin.uniforms.expo.value = cur.expo * level.expo; crtMat.uniforms.uOn.value = now.crt;
+    now.quiet = go(now.quiet, level.quiet, k); now.rain = go(now.rain, level.rain, k); const hush = 1 - now.quiet, wet = 1 - 0.5 * now.rain; now.lamp = go(now.lamp, level.lamp, k2); now.strip = go(now.strip, level.strip, k2); now.crt = go(now.crt, level.crt, k2);
+    lights.sun.copy(sunC).multiplyScalar(cur.sunK * wet * wet); lights.sky.copy(skyC).multiplyScalar(cur.skyK * (0.4 + 0.6 * wet)); U.uRain.value = now.rain; lights.lamp.setRGB(1, 0.66, 0.34).multiplyScalar(now.lamp * 0.3 * (0.28 + 0.72 * hush)); lights.strip.setRGB(stripC[0], stripC[1], stripC[2]).multiplyScalar(now.strip * 62 * (0.22 + 0.78 * hush)); lights.door.setRGB(1, 0.74, 0.5).multiplyScalar(cur.door * (0.15 + 0.85 * hush)); lights.crt.setRGB(0.42, 0.72, 1).multiplyScalar(now.crt * 6 * (0.45 + 0.55 * hush));
+    U.uLit.value = cur.lit; U.uStars.value = cur.stars; dustU.uC.value.copy(lights.sun).multiplyScalar(0.5); fin.uniforms.expo.value = cur.expo * level.expo * (0.82 + 0.18 * hush); crtMat.uniforms.uOn.value = now.crt * (0.5 + 0.5 * hush);
     if (moved > 1e-4) { dirty = 2; envAge = 0; } else if (envAge === 0) envAge = 1;
   }
   function reflections() {
@@ -224,8 +224,26 @@ export async function createEngine(canvas: HTMLCanvasElement, D: RoomData, o: En
     v2.set((x / W) * 2 - 1, 1 - (y / H) * 2); ray.setFromCamera(v2, camera); const h = ray.intersectObjects(hit, false)[0]; 
     if (!h) return { id: 'window', book: -1 }; const id = h.object.name; return { id, book: id === 'books' && h.face ? books.ids[h.face.a] : -1 };
   }
+  // a drawer that is open gets a little more light than it really would, so there is something to see
+  const boost = new Map<string, number>(), boosted = new Map<string, number>();
   let lit: string[] = []; const glowNow = new Map<string, number>();
   const hover = (ids: string[], book = -1) => { lit = ids; bookMat.uniforms.uPick.value = book; dirty = 2; };
+
+  // ---- one book, taken off the shelf and turned to show its cover
+  const hero = (() => {
+    const cv = document.createElement('canvas'); cv.width = 768; cv.height = 1024; const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 8; const m = share(roomMaterial(maps, detail, tx, cube.texture)); m.uniforms.uBoost.value = 0.45; let mesh: THREE.Mesh | null = null, i = -1, next = -1, k = 0, want = 0; const from = new THREE.Vector3(), to = new THREE.Vector3(1.2, 1.5, -0.62);
+    const build = (n: number) => {
+      const B = books.info[n], w = D.writeups[n]; paintCover(cv.getContext('2d')!, w, B.color); tx.needsUpdate = true; mesh?.geometry.dispose(); if (mesh) scene.remove(mesh); const { t, h: hh, dp } = B, pos: number[] = [], nor: number[] = [], uv: number[] = [], col: number[] = [], mat: number[] = [], idx: number[] = [], lm: number[] = [], C = new THREE.Color(B.color), L = lmUv(b.charts.findIndex((q) => b.parts[q.part].id === 'books-light1'), 0.45, 0.35);
+      const f = (q: number[][], nn: number[], uvs: number[][], cc: number[], mm: number[]) => { const a = pos.length / 3; q.forEach((v, j) => { pos.push(...v); nor.push(...nn); uv.push(...uvs[j]); col.push(...cc); mat.push(...mm); lm.push(...L); }); idx.push(a, a + 1, a + 2, a, a + 2, a + 3); }, art = [MAT.art, 70, 0, 0], cloth = [MAT.fabric, 26, 0, 0], page = [MAT.plain, 12, 0, 0], c1 = [C.r, C.g, C.b], cream = [0.62, 0.56, 0.44], U = [[0, 0], [1, 0], [1, 1], [0, 1]], T = t / 2, e = 0.0035;
+      // stands as it does on the shelf: spine to the front (+z), cover to the right (+x)
+      f([[T, 0, 0], [T, 0, -dp], [T, hh, -dp], [T, hh, 0]], [1, 0, 0], U, c1, art); f([[-T, 0, -dp], [-T, 0, 0], [-T, hh, 0], [-T, hh, -dp]], [-1, 0, 0], U, c1, cloth); f([[-T, 0, 0], [T, 0, 0], [T, hh, 0], [-T, hh, 0]], [0, 0, 1], U, c1, cloth);
+      f([[-T + 0.002, hh - e, 0], [T - 0.002, hh - e, 0], [T - 0.002, hh - e, -dp + e], [-T + 0.002, hh - e, -dp + e]], [0, 1, 0], U, cream, page); f([[T - 0.002, e, -dp + e], [-T + 0.002, e, -dp + e], [-T + 0.002, hh - e, -dp + e], [T - 0.002, hh - e, -dp + e]], [0, 0, -1], U, cream, page); f([[-T, 0, -dp], [T, 0, -dp], [T, 0, 0], [-T, 0, 0]], [0, -1, 0], U, c1, cloth);
+      const g = new THREE.BufferGeometry(), F = (a: number[], n1: number) => new THREE.Float32BufferAttribute(a, n1); g.setAttribute('position', F(pos, 3)); g.setAttribute('normal', F(nor, 3)); g.setAttribute('uv', F(uv, 2)); g.setAttribute('lm', F(lm, 2)); g.setAttribute('tint', F(col, 3)); g.setAttribute('mat', new THREE.BufferAttribute(new Uint8Array(mat), 4, true)); g.setIndex(idx); mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; scene.add(mesh); from.set(B.x, B.y, B.z); i = n; bookMat.uniforms.uGone.value = n;
+    };
+    const place = () => { if (!mesh) return; const e = ease(k), out = Math.min(1, e * 2.4), rest1 = Math.max(0, (e - 0.3) / 0.7), a = ease(rest1); mesh.position.set(lerp(from.x, to.x - books.info[i].dp / 2 + 0.0, a), lerp(from.y, to.y - 0, a), lerp(from.z + 0.17 * out, to.z, a)); mesh.rotation.set(-0.1 * a, -Math.PI / 2 * a + 0.16 * a, 0); };
+    return { show(n: number) { want = 1; if (i < 0) { build(n); k = 0; } else if (i !== n) { next = n; want = 0; } }, hide() { want = 0; next = -1; }, get at() { return i; },
+      step(dt: number) { if (i < 0) return false; if (k === want) { if (!want) { if (next >= 0) { const n = next; next = -1; build(n); want = 1; } else { if (mesh) { scene.remove(mesh); mesh.geometry.dispose(); mesh = null; } i = -1; bookMat.uniforms.uGone.value = -1; return true; } } else return false; } const d = o.calm ? 1 : dt / (want ? 0.95 : next >= 0 ? 0.38 : 0.7); k = want > k ? Math.min(1, k + d) : Math.max(0, k - d); place(); return true; } };
+  })();
 
   // ---- small movements: wiggle, hop, squash, spin, slide
   const moves = new Map<string, { t: number; d: number; f: (m: THREE.Mesh, k: number, r: THREE.Vector3) => void }>();
@@ -260,9 +278,11 @@ export async function createEngine(canvas: HTMLCanvasElement, D: RoomData, o: En
     if (!running) return; requestAnimationFrame(tick); const raw = (ts - last) / 1000; last = ts; const dt = Math.min(0.05, Math.max(0, raw)), t = ts / 1000; govern(ts, raw);
     relight(dt); moveCamera(dt, t, Math.min(0.4, Math.max(0, raw)));
     for (const [id, m] of meshes) { const want = lit.includes(id) ? 1 : 0, g = glowNow.get(id) ?? 0; if (g !== want) { const n = Math.abs(g - want) < 0.02 ? want : lerp(g, want, 1 - Math.exp(-dt * 14)); glowNow.set(id, n); (m.material as THREE.ShaderMaterial).uniforms.uHover.value = id === 'books' ? 0 : n; dirty = 2; } }
+    for (const [id, want] of boost) { const v = boosted.get(id) ?? 0; if (v === want) continue; const n = Math.abs(v - want) < 0.01 || o.calm ? want : lerp(v, want, 1 - Math.exp(-dt * 5)); boosted.set(id, n); (meshes.get(id)!.material as THREE.ShaderMaterial).uniforms.uBoost.value = n; dirty = 2; }
+    if (hero.step(dt)) dirty = 2;
     for (const [id, a] of moves) { a.t = Math.min(1, a.t + dt / a.d); a.f(meshes.get(id)!, a.t, rest.get(id)!); dirty = 2; if (a.t >= 1) moves.delete(id); }
     if (!o.calm) { dirty = 2; skyUniforms.uTime.value = dustU.uTime.value = steamU.uTime.value = crtMat.uniforms.uTime.value = edge.uniforms.time.value = t % 1000; const kt = t * 0.35; kite.position.set(-7.6, 2.55 + Math.sin(kt) * 0.16 + Math.sin(kt * 2.7) * 0.05, -5.7 + Math.sin(kt * 0.7) * 0.5); kite.rotation.z = Math.sin(kt * 2.1) * 0.35; } else kite.position.set(-7.6, 2.55, -5.7);
-    steam.rotation.y = Math.atan2(camera.position.x - steam.position.x, camera.position.z - steam.position.z); kite.visible = level.sky !== 'night';
+    steam.rotation.y = Math.atan2(camera.position.x - steam.position.x, camera.position.z - steam.position.z); kite.visible = level.sky !== 'night' && !level.rain && base.uniforms.uMode.value < 2;
     for (const l of leds) (l.m.material as THREE.MeshBasicMaterial).color.copy(l.c).multiplyScalar(o.calm ? 1.5 : l.f(t)); const lv = level01(); (dial.material as THREE.MeshBasicMaterial).color.setRGB(1, 0.5, 0.2).multiplyScalar(lv > 0 ? 0.35 + lv * 0.8 : 0);
     if (envAge === 1) { reflections(); envAge = 2; dirty = 2; }
     // on a slow card, half the frames are enough while the visitor is only looking
@@ -275,6 +295,10 @@ export async function createEngine(canvas: HTMLCanvasElement, D: RoomData, o: En
   const api = {
     begin() { last = performance.now(); calmSpell(2500); requestAnimationFrame(tick); return fly(home(), 2.6); },
     get tier() { return tier; }, get size() { return `${main.width}x${main.height}`; }, get fx() { return { edge, squeeze, fin, resize, main, set(n: number) { tier = n; resize(); } }; }, get calm() { return o.calm; }, fly, home, parked, screenRect, portrait, pick, hover, act, resize, meshes, stats, screenDirty() { scrTex.needsUpdate = true; dirty = 2; }, clockDirty() { lcdTex.needsUpdate = true; dirty = 2; },
+    showBook: hero.show, hideBook: hero.hide, get bookShown() { return hero.at; }, light(ids: string[], v: number) { for (const id of ids) if (meshes.has(id)) boost.set(id, v); dirty = 2; },
+    setRain(on: boolean) { level.rain = on ? 1 : 0; envAge = 0; }, get rain() { return level.rain > 0; }, setQuiet(on: boolean) { level.quiet = on ? 1 : 0; envAge = 0; }, get quiet() { return level.quiet > 0; },
+    // the 3D glasses: 0 the room, 1 only its light, 2 only its lines
+    see(m: 0 | 1 | 2) { base.uniforms.uMode.value = m; for (const x of mats) x.wireframe = m === 2; base.wireframe = m === 2; outside.visible = kite.visible = m !== 2; envAge = 0; dirty = 2; }, get seeing() { return base.uniforms.uMode.value as number; },
     setSky(s: Sky) { level.sky = s; envAge = 0; }, get sky() { return level.sky; }, setLamp(on: boolean) { level.lamp = on ? 1 : 0; envAge = 0; }, get lamp() { return level.lamp > 0; }, setStrip(on: boolean) { level.strip = on ? 1 : 0; envAge = 0; }, get strip() { return level.strip > 0; }, stripTint(c: [number, number, number]) { stripC = c; relight(0); envAge = 0; dirty = 2; }, setCrt(k: number) { level.crt = k; },
     point(x: number, y: number) { drift.tx = x; drift.ty = y; }, pan(dx: number) { drift.tpan = Math.max(-0.95, Math.min(1.1, drift.tpan + dx)); }, get panX() { return drift.tpan; }, unpan() { drift.tpan = 0; }, still(on: boolean) { still = on; dirty = 2; },
     pause() { running = false; }, resume() { if (running) return; running = true; last = performance.now(); dirty = 2; calmSpell(800); requestAnimationFrame(tick); }, set level01(f: () => number) { level01 = f; }, onresize: null as null | (() => void), snapTo(q: Pose) { tween = null; set(q); dirty = 2; },
