@@ -28,7 +28,7 @@ const loud = () => { el.volume = Math.min(1, vol.get() * mix.v.tape); };
 function start(goOn = false) {
   const s = tape.now; if (!s) return; tape.note = ''; tape.on = true; if (!sound.on) sound.set(true);
   if (!s.file) { el.pause(); ownTape(true, tape.n % TAPES.length); tape.on = true; told(); return; }
-  if (deck.on) ownTape(false); tape.on = true; if (from !== s.file) { from = s.file; el.src = s.file; } else if (!goOn) el.currentTime = 0;
+  if (deck.on) ownTape(false); tape.on = true; if (from !== s.file) { from = s.file; el.src = s.start ? `${s.file}#t=${s.start}` : s.file; } else if (!goOn) el.currentTime = s.start ?? 0;
   loud(); el.play().catch((e: Error) => { if (e.name === 'AbortError') return; tape.on = false; tape.note = 'This song does not load right now.'; told(); }); told();
 }
 el.addEventListener('ended', () => tape.go(1));
