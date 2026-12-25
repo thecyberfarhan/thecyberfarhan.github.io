@@ -147,7 +147,7 @@ setInterval(drawClock, 5000);
 // ---------------------------------------------------------------- start
 const want = params.get('open'), OLD: Record<string, AppId> = { about: 'welcome', desktop: 'welcome', terminal: 'cmd', tape: 'media', honey: 'mines', trash: 'bin', settings: 'control', notes: 'notepad', method: 'help', ai: 'help' };
 // ?open=resume, ?open=labs/parcel, ?open=writeups/some-slug. Names from the first version of this page still work
-const deep = (): [AppId, string?] | null => { if (!want) return null; const m = want.match(/^(writeups|projects|labs)[:/]([\w.-]+)$/); if (m) return m[1] === 'labs' ? ['labs', m[2]] : ['reader', `${m[1]}/${m[2]}`]; if (want in OLD) return [OLD[want], want === 'method' || want === 'ai' ? want : undefined]; return want in APPS && !HIDDEN.includes(want as AppId) ? [want as AppId] : null; };
+const deep = (): [AppId, string?] | null => { if (!want) return null; const m = want.match(/^(writeups|projects|labs)[:/]([\w.-]+)$/); if (m) return m[1] === 'labs' ? ['labs', m[2]] : m[1] === 'projects' ? ['project', m[2]] : ['reader', `${m[1]}/${m[2]}`]; if (want in OLD) return [OLD[want], want === 'method' || want === 'ai' ? want : undefined]; return want in APPS && !HIDDEN.includes(want as AppId) ? [want as AppId] : null; };
 wall.onload = () => { drawScreen(); E?.screenDirty(); }; document.documentElement.dataset.sky = store.get('sky') ?? 'dusk'; wall.src = '/room/screen.webp'; paintFound(); document.body.dataset.mode = 'load'; if (still) document.body.classList.add('still');
 // no WebGL (or it failed): the desktop is plain HTML and does not need it
 function flat(why: unknown) {
