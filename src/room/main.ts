@@ -1,9 +1,9 @@
 // The page: loads the room, connects every object to something it does, and hands over to the computer when the
 // visitor walks up to the monitor. Without WebGL the desktop still works on its own.
 import { h, link, copy, store, calm, touch, wipe } from './ui';
-import { sfx, sound, play, deck, level, onDeck, rain } from './audio';
+import { sfx, sound, play, deck, level, onDeck, rain, TAPES } from './audio';
 import { tape } from './player';
-import { CASSETTES } from './tapes';
+import { CASSETTES, songUrl } from './tapes';
 import { createOs, type Hooks, type Os } from './os/shell';
 import { createPocket } from './os/pocket';
 import { APPS, HIDDEN, warm, type AppId } from './os/registry';
@@ -30,7 +30,7 @@ function drawClock() { lg.fillStyle = '#0a0b0d'; lg.fillRect(0, 0, 256, 96); lg.
 let tt = 0; const toast = (m: string) => { toastEl.textContent = m; toastEl.classList.add('on'); clearTimeout(tt); tt = window.setTimeout(() => toastEl.classList.remove('on'), Math.max(2600, m.length * 62)); };
 let focusBack: HTMLElement | null = null, after: (() => void) | null = null;
 function openCard(title: string, kids: (Node | string | null)[], pose?: Pose) {
-  focusBack = document.activeElement as HTMLElement; mode = 'look'; document.body.dataset.mode = 'look'; card.replaceChildren(h('button.x', { type: 'button', 'aria-label': 'Close', onclick: closeCard }, '×'), h('h2', null, title), ...kids.filter(Boolean) as Node[]); card.hidden = false; requestAnimationFrame(() => card.classList.add('on')); card.scrollTop = 0; toastEl.classList.remove('on'); hideTip(); if (E) E.unpan(); if (pose && E) void E.fly(aside(pose), 1.1); card.focus({ preventScroll: true }); sfx('paper');
+  focusBack = document.activeElement as HTMLElement; mode = 'look'; document.body.dataset.mode = 'look'; card.replaceChildren(h('header.tbar', null, h('h2', null, title), h('div.bs', null, h('button.cls', { type: 'button', title: 'Close', 'aria-label': 'Close', onclick: closeCard }))), h('div.cb', null, ...kids.filter(Boolean) as Node[])); card.hidden = false; requestAnimationFrame(() => card.classList.add('on')); toastEl.classList.remove('on'); hideTip(); if (E) E.unpan(); if (pose && E) void E.fly(aside(pose), 1.1); card.focus({ preventScroll: true }); sfx('paper');
 }
 let shutters: (() => void)[] = []; // put back when the card closes: a book, the 3D glasses
 // a little more light on what is being looked at, until the card closes
@@ -119,26 +119,29 @@ function showBook(i: number) {
     row(btn('Read the whole writeup', () => void enter('reader', 'writeups/' + w.slug), 'cta'), btn('Back', () => things.books.run())), h('p.turn', null, btn('‹ Previous', () => showBook((i - 1 + n) % n)), h('span', null, `Book ${i + 1} of ${n}`), btn('Next ›', () => showBook((i + 1) % n)))], { p: [1.2, 1.63, 0.2], l: [1.2, 1.615, -0.62], fov: 40 });
 }
 const putBack = () => E?.hideBook();
-// ---------------------------------------------------------------- the cassette window by the radio, with Spotify's small card in it
+// ---------------------------------------------------------------- the cassette window by the radio
 // putting the window away only makes it small: the song goes on, in the room, at the computer and on the handheld
-const deckEl = h('section', { id: 'deck', class: 'off', 'aria-label': 'Cassette player' }), slot = h('div.pic'), dT = h('b'), dS = h('span'), dN = h('p.dim', { role: 'status' }), dL = h('div.cas'), mT = h('span'); document.body.append(deckEl); tape.home(slot);
-type DeckLook = 'off' | 'full' | 'mini'; let deckIs: DeckLook = 'off'; const setDeck = (k: DeckLook) => { deckIs = k; for (const c of ['off', 'full', 'mini']) deckEl.classList.toggle(c, c === k); document.body.classList.toggle('tape', k === 'full'); };
-const deckPlays = () => (deck.on && tape.n < 0) || tape.on, playPause = () => { if (deck.on && tape.n < 0) play(false); else tape.toggle(); }, dP = h('button', { type: 'button', onclick: playPause }), mP = h('button', { type: 'button', onclick: playPause });
-const step = (d: number) => (deck.on && tape.n < 0 ? play(true, deck.tape + d) : tape.go(d));
-deckEl.append(h('div.fullw', null, h('header', null, h('b', null, 'Cassette player'), h('button.x', { type: 'button', 'aria-label': 'Put away, the music goes on', title: 'Put away, the music goes on', onclick: () => { setDeck('mini'); mT.parentElement!.focus({ preventScroll: true }); } }, '–')), slot, h('div.info', null, h('div', null, dT, dS), h('div.ctl', null, h('button', { type: 'button', 'aria-label': 'Previous song', onclick: () => step(-1) }, '⏮'), dP, h('button', { type: 'button', 'aria-label': 'Next song', onclick: () => step(1) }, '⏭'), h('button', { type: 'button', 'aria-label': 'Stop and close', title: 'Stop', onclick: () => closeDeck() }, '⏹'))), dN, dL),
-  h('div.miniw', null, h('button.what', { type: 'button', title: 'Open the cassette player', onclick: () => setDeck('full') }, h('i.reel'), mT), mP, h('button', { type: 'button', 'aria-label': 'Next song', onclick: () => step(1) }, '⏭'), h('button', { type: 'button', 'aria-label': 'Stop the music', onclick: () => closeDeck() }, '×')));
-const paintDeck = () => { const s = tape.now, own = deck.on && tape.n < 0, on = deckPlays(); if (tape.n >= 0 && deckIs === 'off') setDeck((mode === 'room' || mode === 'look') && innerWidth > 700 ? 'full' : 'mini'); if (tape.note.startsWith('Your browser waits')) setDeck('full');
-  slot.hidden = own; dT.textContent = own ? 'Made by your browser' : s?.title ?? ''; mT.textContent = dT.textContent; dS.textContent = own ? 'No recording: it writes the music while it plays' : s ? `${s.by} · ${tape.song + 1} of ${tape.cassette.songs.length}` : ''; for (const p of [dP, mP]) { p.textContent = on ? '⏸' : '▶'; p.setAttribute('aria-label', on ? 'Pause' : 'Play'); } deckEl.classList.toggle('on', on); dN.textContent = tape.note; dN.hidden = !tape.note; if (!own && !s && deckIs !== 'off') { closeDeck(); return; }
-  dL.replaceChildren(...tape.list.map((c) => { const i = CASSETTES.indexOf(c); return h('button', { type: 'button', style: `--p:${c.paper};--i:${c.ink}`, 'aria-pressed': String(i === tape.n), onclick: () => putTape(i) }, c.label); })); };
+const deckEl = h('section', { id: 'deck', class: 'off', 'aria-label': 'Cassette player' }), dT = h('b'), dS = h('span'), dN = h('p.dim', { role: 'status' }), dK = h('div.k7', null, h('b'), h('span', null, h('i'), h('i'))), mT = h('span'); document.body.append(deckEl);
+type Look = 'off' | 'full' | 'small'; let deckIs: Look = 'off'; const setDeck = (k: Look) => { deckIs = k; for (const c of ['off', 'full', 'small']) deckEl.classList.toggle(c, c === k); if (k !== 'full') deckEl.style.cssText = ''; document.body.classList.toggle('tape', k === 'full'); };
+const deckPlays = () => (tape.n < 0 ? deck.on : tape.on), playPause = () => { if (tape.n < 0) play(!deck.on); else tape.toggle(); }, step = (d: number) => (tape.n < 0 ? play(true, deck.tape + d) : tape.go(d));
+const key = (label: string, d: string, run: () => void) => h('button', { type: 'button', title: label, 'aria-label': label, onclick: run, html: `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="${d}"/></svg>` }), PLAY = 'M4 2.5v11L13.5 8z', PAUSE = 'M3.5 2.5h3v11h-3zM9.5 2.5h3v11h-3z', dP = key('Pause', PAUSE, playPause);
+const strip = h('header.tbar', null, h('i.reel'), h('h2', null, 'Cassette player'), h('div.bs', null, h('button.min', { type: 'button', title: 'Minimise, the music goes on', 'aria-label': 'Minimise, the music goes on', onclick: () => { setDeck('small'); task.focus({ preventScroll: true }); } }), h('button.cls', { type: 'button', title: 'Close and stop', 'aria-label': 'Close and stop the music', onclick: () => closeDeck() })));
+const task = h('button.task1', { type: 'button', title: 'Open the cassette player', onclick: () => setDeck('full') }, h('i.reel'), mT);
+deckEl.append(h('div.fullw', null, strip, h('div.pl1', null, dK, h('div', null, dT, dS, h('div.ctl', null, key('Previous', 'M3 2.5h2v11H3zM13.5 2.5v11L5.5 8z', () => step(-1)), dP, key('Next', 'M11 2.5h2v11h-2zM2.5 2.5v11l8-5.5z', () => step(1)), key('Stop', 'M3 3h10v10H3z', () => closeDeck())))), dN), task);
+// it can be moved out of the way by its title bar
+strip.addEventListener('pointerdown', (e) => { if ((e.target as Element).closest('button')) return; const b = deckEl.getBoundingClientRect(), dx = e.clientX - b.left, dy = e.clientY - b.top; strip.setPointerCapture(e.pointerId); const lim = (v: number, max: number) => `${Math.max(4, Math.min(max - 4, v))}px`, go = (m: PointerEvent) => { deckEl.style.cssText = `left:${lim(m.clientX - dx, innerWidth - b.width)};top:${lim(m.clientY - dy, innerHeight - b.height)};right:auto;bottom:auto`; }, end = () => { strip.removeEventListener('pointermove', go); }; strip.addEventListener('pointermove', go); strip.addEventListener('pointerup', end, { once: true }); strip.addEventListener('pointercancel', end, { once: true }); });
+addEventListener('resize', () => { deckEl.style.cssText = ''; });
+const paintDeck = () => { const c = tape.cassette, on = deckPlays(); if (tape.n >= 0 && deckIs === 'off') setDeck((mode === 'room' || mode === 'look') && innerWidth > 700 ? 'full' : 'small');
+  dT.textContent = tape.real ? tape.now!.title : c ? c.name : TAPES[deck.tape].name; mT.textContent = dT.textContent; dS.textContent = tape.real ? tape.now!.by : 'Room music, written while it plays'; dK.style.cssText = c ? `--p:${c.paper};--i:${c.ink}` : '--p:#f2ead2;--i:#23262b'; dK.querySelector('b')!.textContent = c ? c.label : 'mix'; dK.classList.toggle('on', on);
+  dP.querySelector('path')!.setAttribute('d', on ? PAUSE : PLAY); dP.title = on ? 'Pause' : 'Play'; dP.setAttribute('aria-label', dP.title); deckEl.classList.toggle('on', on); dN.textContent = tape.note; dN.hidden = !tape.note; if (tape.n < 0 && !deck.on && deckIs !== 'off') setDeck('off'); };
 tape.watch(paintDeck); onDeck(paintDeck);
-function putTape(i: number, song = 0) { if (away()) return; const id = `tape${i}`; sfx('deck'); E?.act(id, 0.5, (m, k, r) => { m.position.y = r.y + Math.sin(k * Math.PI) * 0.05; }); wig('radio', 0.015); found('radio'); if (i === 4) found(id); tape.open(i, song); }
-function closeDeck() { setDeck('off'); if (deck.on) play(false); if (tape.n >= 0) tape.stop(); }
-// the songs wait ready, so the first one starts at once. On a phone only when somebody looks at the tapes
-const readyTape = () => { if (!phone) tape.warm(); };
+function putTape(i: number, song?: number) { if (away()) return; const id = `tape${i}`; sfx('deck'); E?.act(id, 0.5, (m, k, r) => { m.position.y = r.y + Math.sin(k * Math.PI) * 0.05; }); wig('radio', 0.015); found('radio'); if (i === 4) found(id); tape.open(i, song); }
+function closeDeck() { setDeck('off'); if (tape.n >= 0) tape.stop(); else if (deck.on) play(false); }
 // the box by the radio: pick a tape the way you pick up the résumé
 function openBox() {
-  tape.warm(); sfx('drawer'); const list = h('div.tapes'), paint = () => list.replaceChildren(...tape.list.map((c) => { const i = CASSETTES.indexOf(c), now = tape.n === i; return h('div.tp', null, h('button.k7', { type: 'button', class: 'k7' + (now && tape.on ? ' on' : ''), style: `--p:${c.paper};--i:${c.ink}`, 'aria-label': now && tape.on ? `Pause ${c.name}` : `Play ${c.name}`, onclick: () => { if (now) tape.toggle(); else putTape(i); } }, h('b', null, c.label), h('span', null, h('i'), h('i'))), h('ol', null, c.songs.map((x, k) => h('li', null, h('button', { type: 'button', class: now && tape.song === k ? 'on' : '', onclick: () => putTape(i, k) }, x.title))))); }));
-  paint(); shutters.push(tape.watch(paint)); openCard('Box of tapes', [P('What I listen to. Press a tape, or one song on it.'), list], { p: [-0.58, 1.12, -0.36], l: [-0.66, 0.815, -0.915], fov: 38 });
+  sfx('drawer'); let at = tape.n >= 0 && !tape.cassette.hidden ? tape.n : 0; const list = h('div.tapes'), paint = () => { if (tape.n >= 0 && !tape.cassette.hidden) at = tape.n; const c = CASSETTES[at]; list.replaceChildren(h('div.k7s', null, tape.list.map((x) => { const i = CASSETTES.indexOf(x), now = tape.n === i; return h('button.k7', { type: 'button', class: `k7${now && tape.on ? ' on' : ''}${i === at ? ' at' : ''}`, style: `--p:${x.paper};--i:${x.ink}`, 'aria-label': now && tape.on ? `Pause ${x.name}` : `Play ${x.name}`, onclick: () => { if (now) tape.toggle(); else putTape(i); } }, h('b', null, x.label), h('span', null, h('i'), h('i'))); })),
+    h('div.tracks', null, h('div.trackh', { 'aria-hidden': 'true' }, h('span', null, 'Song'), h('span', null, 'Artist')), h('ol', { 'aria-label': `Songs on ${c.name}` }, c.songs.map((x, k) => h('li', null, x.file ? h('button', { type: 'button', class: tape.n === at && tape.song === k ? 'on' : '', onclick: () => putTape(at, k) }, h('b', null, x.title), h('span', null, x.by)) : h('a', { href: songUrl(x), target: '_blank', rel: 'noopener', title: `Hear ${x.title} on Spotify` }, h('b', null, x.title), h('span', null, x.by))))))); };
+  paint(); shutters.push(tape.watch(paint)); openCard('Box of tapes', [P('What I listen to. Press a tape to play it.'), list], { p: [-0.58, 1.12, -0.36], l: [-0.66, 0.815, -0.915], fov: 38 });
 }
 // ---------------------------------------------------------------- the printer
 let busyPrint = false; const labsDone = () => { try { return Object.keys(JSON.parse(store.get('labs') ?? '{}') as object).length; } catch { return 0; } }, AT: Pose = { p: [-1.18, 1.22, 0.02], l: [-1.58, 0.72, -1.05], fov: 40 };
@@ -216,7 +219,7 @@ function placeScreen() {
 wideBtn.addEventListener('click', () => { setWide(!wideOn); });
 let early = null as [AppId?, string?] | null; // asked for before the room was ready: done as soon as it is
 async function enter(app?: AppId, arg?: string, pc = false) {
-  if (mode === 'hand' || (phone && !pc)) { void pickUp(app, arg); return; } if (mode === 'desk' || mode === 'fly') { if (app) os.open(app, arg); return; } if (mode === 'load') { early = [app, arg]; return; } const fromCard = mode === 'look'; mode = 'fly'; document.body.dataset.mode = 'fly'; hideTip(); toastEl.classList.remove('on'); card.classList.remove('on'); card.hidden = true; found('computer'); E?.hover([]); hot = null; shutters.forEach((f) => f()); shutters = []; if (deckIs === 'full') setDeck('mini');
+  if (mode === 'hand' || (phone && !pc)) { void pickUp(app, arg); return; } if (mode === 'desk' || mode === 'fly') { if (app) os.open(app, arg); return; } if (mode === 'load') { early = [app, arg]; return; } const fromCard = mode === 'look'; mode = 'fly'; document.body.dataset.mode = 'fly'; hideTip(); toastEl.classList.remove('on'); card.classList.remove('on'); card.hidden = true; found('computer'); E?.hover([]); hot = null; shutters.forEach((f) => f()); shutters = []; if (deckIs === 'full') setDeck('small');
   if (E) { E.still(true); E.unpan(); sfx('click'); await E.fly(E.parked(), fromCard ? 1.3 : 1.7); }
   desk(!!app, app, arg);
 }
@@ -230,7 +233,7 @@ const handEl = h('section', { id: 'screen-hand', 'aria-label': 'The handheld', h
 // both are dressed by the same style sheet, which knows them as #screen: the one in use carries that name
 const trade = (to: HTMLElement, from: HTMLElement, spare: string) => { from.id = spare; to.id = 'screen'; };
 async function pickUp(app?: AppId, arg?: string) {
-  if (mode === 'hand') { if (app) hand!.open(app, arg); return; } if (mode === 'fly' || mode === 'desk') return; const loading = mode === 'load'; mode = 'hand'; document.body.dataset.mode = 'hand'; hideTip(); toastEl.classList.remove('on'); card.classList.remove('on'); card.hidden = true; found('pda'); E?.hover([]); hot = null; shutters.forEach((f) => f()); shutters = []; if (deckIs === 'full') setDeck('mini');
+  if (mode === 'hand') { if (app) hand!.open(app, arg); return; } if (mode === 'fly' || mode === 'desk') return; const loading = mode === 'load'; mode = 'hand'; document.body.dataset.mode = 'hand'; hideTip(); toastEl.classList.remove('on'); card.classList.remove('on'); card.hidden = true; found('pda'); E?.hover([]); hot = null; shutters.forEach((f) => f()); shutters = []; if (deckIs === 'full') setDeck('small');
   hand ??= createPocket(handEl, D, { ...hooks, leave: () => void putDown(), off: () => void putDown(), computer: () => void putDown().then(() => enter(undefined, undefined, true)) }); if (params.has('dev')) Object.assign(window, { os: hand }); if (!E && !loading) hand.noRoom();
   trade(handEl, screenEl, 'screen-pc'); handEl.hidden = false; const m = E?.meshes.get('pda'); if (m) m.visible = false; if (E) { E.still(true); E.unpan(); void E.fly(phone ? { p: [0.6, 1.2, -0.12], l: [0.56, 0.78, -0.66], fov: 46 } : E.home(), 0.9); }
   void handEl.offsetWidth; handEl.classList.add('on'); sfx('paper'); await hand.start(true, app, arg); handEl.querySelector<HTMLElement>('.win.on')?.focus({ preventScroll: true }); setTimeout(() => { if (mode === 'hand') E?.pause(); }, 1100);
@@ -276,11 +279,10 @@ try {
   const d = deep(); if ((mode as string) === 'hand') { void E.begin(); E.snapTo(E.home()); E.still(true); const m = E.meshes.get('pda'); if (m) m.visible = false; doneLoading(); setTimeout(() => { if (mode === 'hand') E?.pause(); }, 1500); }
   else if ((d && phone) || want === 'handheld') { void E.begin(); E.snapTo(E.home()); doneLoading(); mode = 'room'; void pickUp(d?.[0], d?.[1]); }
   else if (d) { E.snapTo(E.parked()); void E.begin(); E.snapTo(E.parked()); E.still(true); doneLoading(); desk(true, d[0], d[1]); }
-  else { const go = E.begin(); view.classList.add('on'); doneLoading(); mode = 'room'; document.body.dataset.mode = 'room'; setTimeout(readyTape, 500); { const q = early as [AppId?, string?] | null; if (q) void enter(...q); } await go; if (params.has('at') && params.get('at')! in things) use(params.get('at')!); }
+  else { const go = E.begin(); view.classList.add('on'); doneLoading(); mode = 'room'; document.body.dataset.mode = 'room'; { const q = early as [AppId?, string?] | null; if (q) void enter(...q); } await go; if (params.has('at') && params.get('at')! in things) use(params.get('at')!); }
   view.classList.add('on');
 } catch (err) { doneLoading(); flat(err); }
 view.addEventListener('webglcontextlost', (e) => { e.preventDefault(); const lost = E; lost?.pause(); view.classList.remove('on'); flat('the graphics context was lost'); });
 document.documentElement.dataset.ready = '1';
 // the visitor is still looking around the room: a good moment to fetch the computer's programs
-setTimeout(readyTape, 1500);
 setTimeout(() => void warm().then(() => fill([...D.projects.filter((p) => p.slug).map((p) => 'projects/' + p.slug), ...D.writeups.slice(0, 16).map((x) => 'writeups/' + x.slug)])), 400);

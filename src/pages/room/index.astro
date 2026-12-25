@@ -7,8 +7,8 @@ import '../../room/os/pocket.css';
 import { roomData } from '../../room/data';
 import { SITE, STATS } from '../../data/site';
 
-// the cassettes play in Spotify's own player, and Compass shows pages of this site, so this one page may use those two in a frame (nothing plays before somebody presses play)
-Astro.csp?.insertDirective("frame-src 'self' https://open.spotify.com");
+// Compass shows pages of this site in a frame
+Astro.csp?.insertDirective("frame-src 'self'");
 const D = roomData();
 const title = 'The room | Farhan Hussain';
 const description = `Walk into Farhan Hussain's room: a 3D desk at dusk with a working old computer on it. Six hacking labs to solve in the browser, games, ${STATS.writeups} writeups, projects and résumé.`;

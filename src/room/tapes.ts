@@ -1,6 +1,8 @@
 // The music in the room: Farhan's own cassettes, picked from his Spotify playlists. To change a tape, change this list and nothing else.
-// The songs are played by Spotify's own player; id is the end of the song's address there (open.spotify.com/track/...).
-export interface Song { id: string; title: string; by: string }
+// id is the end of the song's address on Spotify, for the link. file is an MP3 on this site (/room/tapes/...): only for songs whose owner said
+// yes to that, in writing. A song without a file is a link, and a tape without files plays the room's own music.
+export interface Song { id: string; title: string; by: string; file?: string }
+export const songUrl = (s: Song) => `https://open.spotify.com/track/${s.id}`;
 export interface Cassette { label: string; name: string; hidden?: boolean; ink: string; paper: string; songs: Song[] }
 const nfak = 'Nusrat Fateh Ali Khan', arijit = 'Arijit Singh';
 export const CASSETTES: Cassette[] = [
