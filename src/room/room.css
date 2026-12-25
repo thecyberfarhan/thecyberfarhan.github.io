@@ -59,3 +59,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 @media (max-width: 700px) { #deck { left: 8px; right: 8px; bottom: auto; top: calc(56px + env(safe-area-inset-top)); width: auto; } .tape #card { max-height: 42dvh; } .tape #toast { left: 50%; right: auto; translate: -50% 10px; } .tape #toast.on { translate: -50% 0; } }
 /* printing the certificate: only the sheet */
 #sheet { display: none; } @media print { body.printing > :not(#sheet) { display: none !important; } body.printing { background: #fff; overflow: visible; } body.printing #sheet { display: block; width: 100%; } @page { size: landscape; margin: 8mm; } }
+
+/* the handheld in use: the room's own buttons step back */
+[data-mode='hand'] :is(#hud, #hint, #spots) { visibility: hidden; } #b-early { pointer-events: auto; margin-top: 10px; }
+@media (min-width: 600px) and (min-height: 521px) { [data-mode='hand'] #hud { visibility: visible; } }

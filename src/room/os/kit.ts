@@ -11,7 +11,7 @@ type Kid = Parameters<typeof h>[2];
 let openMenus: { el: HTMLElement; close(): void }[] = [];
 export function closeMenus(from = 0) { for (const m of openMenus.splice(from)) m.close(); }
 export const menuOpen = () => openMenus.length > 0;
-export function popup(root: HTMLElement, items: MenuItem[], x: number, y: number, o: { level?: number; onclose?: () => void; cls?: string; edge?: number; back?: HTMLElement | null } = {}) {
+export function popup(root: HTMLElement, items: MenuItem[], x: number, y: number, o: { level?: number; onclose?: () => void; cls?: string; edge?: number; back?: HTMLElement | null; lift?: number } = {}) {
   const level = o.level ?? 0; closeMenus(level); const back = o.back ?? (document.activeElement as HTMLElement | null); let timer = 0;
   const el = h('div.pop', { role: 'menu', tabindex: '-1', class: 'pop ' + (o.cls ?? '') }), btns: HTMLButtonElement[] = [];
   const openSub = (it: Exclude<MenuItem, '-'>, b: HTMLElement, focus: boolean) => { const r = b.getBoundingClientRect(), R = root.getBoundingClientRect(); const s = popup(root, typeof it.sub === 'function' ? it.sub() : it.sub!, r.right - R.left - 3, r.top - R.top - 3, { level: level + 1, cls: o.cls, edge: r.left - R.left + 3, back: b }); if (focus) s.querySelector<HTMLElement>('button:not([disabled])')?.focus({ preventScroll: true }); };
@@ -29,7 +29,7 @@ export function popup(root: HTMLElement, items: MenuItem[], x: number, y: number
     else if ((e.key === 'ArrowLeft' && level) || e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); e.stopPropagation(); closeMenus(level); back?.focus?.({ preventScroll: true }); }
   });
   el.addEventListener('contextmenu', (e) => { e.preventDefault(); e.stopPropagation(); });
-  root.append(el); const W = root.clientWidth, H = root.clientHeight, w = el.offsetWidth, hh = el.offsetHeight; let X = x, Y = y; if (X + w > W - 2) X = o.edge !== undefined ? Math.max(2, o.edge - w) : Math.max(2, W - w - 2); if (Y + hh > H - 2) Y = level || y - hh < 2 ? Math.max(2, H - hh - 2) : y - hh; el.style.left = X + 'px'; el.style.top = Y + 'px';
+  root.append(el); const W = root.clientWidth, H = root.clientHeight, w = el.offsetWidth, hh = el.offsetHeight; let X = x, Y = y; if (X + w > W - 2) X = o.edge !== undefined ? Math.max(2, o.edge - w) : Math.max(2, W - w - 2); if (Y + hh > H - 2) Y = level || y - hh < 2 ? Math.max(2, H - hh - 2) : y - hh - (o.lift ?? 0); el.style.left = X + 'px'; el.style.top = Y + 'px';
   openMenus.push({ el, close: () => { clearTimeout(timer); el.remove(); o.onclose?.(); } }); if (!level) { sfx('menu'); el.focus({ preventScroll: true }); } return el;
 }
 export const inMenu = (t: Element) => !!t.closest('.pop, .mb');
@@ -37,7 +37,7 @@ export const inMenu = (t: Element) => !!t.closest('.pop, .mb');
 // a window's menu bar; the menus are built each time they open, so ticks and greyed items are always right
 export function menubar(w: Win, menus: Record<string, () => MenuItem[]>) {
   const names = Object.keys(menus), bar = h('div.mb', { role: 'menubar' }); let cur = -1;
-  const show = (i: number) => { const b = bar.children[i] as HTMLElement, r = b.getBoundingClientRect(), R = w.os.root.getBoundingClientRect(); [...bar.children].forEach((x) => x.classList.remove('on')); b.classList.add('on'); cur = i; const el = popup(w.os.root, menus[names[i]](), r.left - R.left, r.bottom - R.top, { back: b, onclose: () => { b.classList.remove('on'); if (cur === i) cur = -1; } }); cur = i; el.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); show((i + (e.key === 'ArrowRight' ? 1 : -1) + names.length) % names.length); } }); };
+  const show = (i: number) => { const b = bar.children[i] as HTMLElement, r = b.getBoundingClientRect(), R = w.os.root.getBoundingClientRect(); [...bar.children].forEach((x) => x.classList.remove('on')); b.classList.add('on'); cur = i; const el = popup(w.os.root, menus[names[i]](), r.left - R.left, r.bottom - R.top, { back: b, lift: r.height, onclose: () => { b.classList.remove('on'); if (cur === i) cur = -1; } }); cur = i; el.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); show((i + (e.key === 'ArrowRight' ? 1 : -1) + names.length) % names.length); } }); };
   names.forEach((n, i) => { const b = h('button', { type: 'button', role: 'menuitem', 'aria-haspopup': 'menu' }, n); b.addEventListener('pointerdown', (e) => { e.preventDefault(); if (cur === i) { closeMenus(); cur = -1; } else show(i); }); b.addEventListener('click', (e) => { if (e.detail === 0) show(i); }); b.addEventListener('pointerenter', () => { if (cur >= 0 && cur !== i) show(i); }); bar.append(b); });
   return bar;
 }
@@ -46,6 +46,9 @@ export function menubar(w: Win, menus: Record<string, () => MenuItem[]>) {
 // half a second, the usual limit, is too short for a trackpad or a tired hand, and a click that only selects looks like a slow computer
 export const TWICE = 900;
 export function onOpen(el: HTMLElement, pick: () => void, run: () => void) { let t = 0; el.addEventListener('click', (e) => { const now = performance.now(), go = e.detail === 0 || (e as PointerEvent).pointerType === 'touch' || now - t < TWICE; t = go ? 0 : now; pick(); if (go) run(); }); }
+
+// phone keyboards swap plain quotes and dashes for typographic ones, which no query or script understands: put the plain ones back while typing code
+export function plainKeys(root: HTMLElement) { root.addEventListener('input', (e) => { const t = e.target; if (!(t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement) || !t.closest('.app-web, .app-token, .app-request, .app-codec, .app-hash, .app-scan, .app-cmd, .dlg') || !/[‘’“”–—]/.test(t.value)) return; const at = t.selectionStart ?? t.value.length, fix = (s: string) => s.replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[–—]/g, '--'), head = fix(t.value.slice(0, at)); t.value = head + fix(t.value.slice(at)); t.setSelectionRange(head.length, head.length); }, true); }
 
 // ------------------------------------------------------------------ toolbars, bars
 export const tool = (ic: string, label: string, run: () => void, o: { text?: boolean; big?: boolean; title?: string } = {}) => h('button.tbtn', { type: 'button', title: o.title ?? label, 'aria-label': label, onclick: run }, icon(ic, o.big === false ? 16 : 24), o.text === false ? null : h('span', null, label));

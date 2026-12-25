@@ -2,6 +2,7 @@
 import { notice, resetSite } from './sites';
 import { progress, whichFlag, type LabId } from './net';
 import './render';
+import { watchLabs } from './trace';
 import { sfx } from '../../audio';
 import { ask } from '../kit';
 import type { AppId } from '../registry';
@@ -35,7 +36,7 @@ export const LAB: Lab[] = [
     bug: 'A development server was left running and listed a backup with a password hash in it. On its own that is not a login. But the hash was fast, old MD5, and the password was one ordinary word, so it took a moment to find. Each mistake is small. Together they are the front door.', fix: 'Do not expose development servers or backups. Hash passwords with something slow and salted, and refuse common words.', bad: 'python -m http.server 8080   # in the project folder\nhash = md5(password)', good: '# nothing but 443 is reachable from outside\nhash = argon2id(password)   # slow, with a salt\n# plus: rate limit and second factor on /admin' },
 ];
 export const lab = (id?: string) => LAB.find((l) => l.id === id);
-let on = false; export function attach(os: Os) { if (on) return; on = true; notice.add((t, b, url) => os.notify(t, b, () => void os.open('web', url))); }
+let on = false; export function attach(os: Os) { if (on) return; on = true; watchLabs(); notice.add((t, b, url) => os.notify(t, b, () => void os.open('web', url))); }
 // a flag was handed in, from a page, the terminal or the box in the lab window
 export function handIn(os: Os, t: string): LabId | null { const l = whichFlag(t); if (!l) return null; const fresh = progress.solve(l); sfx('win'); if (fresh) { const n = Object.keys(progress.all()).length; os.notify('Lab solved', `${lab(l)!.n}. ${n} of ${LAB.length} done.`, () => void os.open('labs', l)); } os.open('labs', l); return l; }
 export function setUp(os: Os, l: Lab) {
