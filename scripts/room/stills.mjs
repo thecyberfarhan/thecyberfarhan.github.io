@@ -1,6 +1,7 @@
 // Takes the picture of the desktop that the monitor shows, then the still pictures of the room used by the home page,
 // the loading screen and link previews.
 // Run it with the site already served (npm run dev or npm run preview): npm run room:stills -- http://localhost:4321
+// Add "desk" to take only the desktop, "room" for only the room.
 import { spawn } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -21,7 +22,14 @@ const shot = async (w, h, pose) => {
 if (only !== 'room') {
   await send('Emulation.setDeviceMetricsOverride', { width: 1024, height: 900, deviceScaleFactor: 1, mobile: false }); await send('Page.navigate', { url: `${base}/room/?dev&flat&open=calc` }); for (let i = 0; i < 150 && !(await js('document.body?.dataset.mode === "desk" && !!window.os?.wins.length')); i++) await sleep(200);
   await js(`document.head.append(Object.assign(document.createElement('style'), { textContent: 'astro-dev-toolbar, #hud, #b-back { display: none !important } #screen { position: fixed !important; inset: 0 auto auto 0 !important; width: 1024px !important; height: 768px !important }' })); os.wins.slice().forEach((w) => w.close()); dispatchEvent(new Event('resize')); 0`); await sleep(1500);
-  await sharp(Buffer.from((await send('Page.captureScreenshot', { format: 'png', clip: { x: 0, y: 0, width: 1024, height: 768, scale: 1 } })).data, 'base64')).webp({ quality: 82 }).toFile(join(out, 'screen.webp'));
+  const take = async (name, quality = 82, box) => { let s = sharp(Buffer.from((await send('Page.captureScreenshot', { format: 'png', clip: { x: 0, y: 0, width: 1024, height: 768, scale: 1 } })).data, 'base64')); if (box) s = s.extract(box); await s.webp({ quality, alphaQuality: 90 }).toFile(join(out, name)); };
+  await take('screen.webp');
+  // the parts the page puts together when a visitor picked another background, colour or user
+  const BAR = { left: 0, top: 738, width: 1024, height: 30 }; for (const s of ['olive', 'silver']) { await js(`os.look.set({ scheme: '${s}' }); 0`); await sleep(300); await take(`screen-bar-${s}.webp`, 82, BAR); }
+  await js(`os.user = 'Administrator'; document.querySelector('#screen [data-app="admin"].adm').hidden = false; dispatchEvent(new Event('resize')); os.look.set({ scheme: 'blue', wall: 'night' }); 0`); await sleep(1800); await take('screen-night.webp');
+  await send('Emulation.setDefaultBackgroundColorOverride', { color: { r: 0, g: 0, b: 0, a: 0 } }); await js(`os.look.set({ wall: 'plain' }); document.head.append(Object.assign(document.createElement('style'), { id: 'bare', textContent: 'html, body, #screen { background: none !important } body > :not(#screen), #screen .wall { display: none !important } #screen .adm[data-app="admin"] { visibility: hidden }' })); 0`); await sleep(900); await take('screen-icons.webp', 78);
+  await js(`document.getElementById('bare').textContent = 'html, body, #screen { background: none !important } body > :not(#screen), #screen .wall, #screen .bar, #screen .crt { display: none !important } #screen .things > * { visibility: hidden !important } #screen .adm[data-app="admin"] { visibility: visible !important }'; 0`); await sleep(400); await take('screen-admin.webp');
+  await js(`localStorage.clear(); 0`); await send('Emulation.setDefaultBackgroundColorOverride', {}); if (only === 'desk') { ws.close(); chrome.kill(); await sleep(300); rmSync(dir, { recursive: true, force: true }); console.log('desktop pictures written'); process.exit(0); }
 }
 const wide = await shot(1600, 747, { p: [0.2, 1.42, 1.75], l: [-0.62, 0.86, -0.9], fov: 39 }); for (const w of [700, 1200]) await sharp(wide).resize(w).webp({ quality: 80 }).toFile(join(out, `still-${w}.webp`));
 await sharp(await shot(1600, 900)).webp({ quality: 74 }).toFile(join(out, 'still.webp'));

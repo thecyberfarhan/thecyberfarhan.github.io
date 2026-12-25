@@ -5,6 +5,7 @@ import { icon } from '../icons';
 import { APPS, pIcon, SHAPES, type App, type AppId } from '../registry';
 import { ask, btn, check, radios } from '../kit';
 import { doc, early } from '../docs';
+import { eachBlock } from '../cv';
 import { files } from '../files';
 import { LAB } from '../lab/desk';
 import { progress } from '../lab/net';
@@ -41,7 +42,7 @@ export function today(w: Win, os: PocketOs) {
 const PROGS: [string, [string, string, (os: PocketOs) => void][]][] = [
   ['Farhan', [['user', 'About', (o) => o.show('about')], ['resume', 'Résumé', (o) => o.show('cv')], ['projects', 'Projects', (o) => o.show('works')], ['writeups', 'Writeups', (o) => o.show('boxes')], ['certs', 'Certificates', (o) => o.show('papers')], ['contact', 'Contact', (o) => o.open('contact')]]],
   ['Labs and tools', (['labs', 'web', 'token', 'scan', 'hash', 'codec', 'request', 'cmd', 'flaw'] as AppId[]).map((a) => [APPS[a].icon, (APPS[a] as App).short ?? APPS[a].title, (o: PocketOs) => void o.open(a)])],
-  ['For the train', [['paint', 'Ink', (o) => o.show('ink')], ...(['messenger', 'media', 'mines', 'cards', 'lock', 'worm', 'calc'] as AppId[]).map((a): [string, string, (os: PocketOs) => void] => [APPS[a].icon, (APPS[a] as App).short ?? APPS[a].title, (o) => void o.open(a)]), ['control', 'Settings', (o) => o.show('setup')]]],
+  ['For the train', [['paint', 'Ink', (o) => o.show('ink')], ...(['messenger', 'media', 'mines', 'cards', 'reversi', 'lock', 'worm', 'calc'] as AppId[]).map((a): [string, string, (os: PocketOs) => void] => [APPS[a].icon, (APPS[a] as App).short ?? APPS[a].title, (o) => void o.open(a)]), ['control', 'Settings', (o) => o.show('setup')]]],
 ];
 export function programs(w: Win, os: PocketOs) { page(w, PROGS.map(([t, L]) => [h('h2.pk-h', null, t), h('div.pk-grid', null, L.map(([ic, n, run]) => h('button', { type: 'button', onclick: () => run(os) }, icon(ic, 40), h('span', null, n))))])); }
 
@@ -53,12 +54,9 @@ export function about(w: Win, os: PocketOs) {
 }
 
 export function cv(w: Win, os: PocketOs) {
-  const D = os.D, job = (t: RoomLine) => h('div.pk-job', null, h('b', null, t.title), h('small', null, t.kicker || t.when), h('p', null, t.body)), of = (l: string) => D.timeline.filter((t) => t.lane === l && !t.now), now = D.timeline.filter((t) => t.now);
-  page(w, h('div.pk-lead', null, h('h1', null, D.name), h('p', null, `${D.role}, ${D.focus}`)), h('div.pk-acts', null, h('a.btn.def', { href: D.resume, download: '' }, 'Download PDF'), btn('Write to him', () => void os.open('contact'))), h('p.pk-say', null, `${D.statement} Top ${D.thmRank}% on TryHackMe with ${D.rooms}+ rooms, and ${D.writeups.length} published writeups.`),
-    now.length ? [h('h2.pk-h', null, 'Now'), now.map(job)] : null, h('h2.pk-h', null, 'Certification and results'), of('ach').map(job), h('h2.pk-h', null, 'Skills'), D.skills.map((s) => h('div.pk-job', null, h('b', null, s.phase), h('p', null, s.tools.join(', ')))), h('div.pk-job', null, h('b', null, 'Techniques'), h('p', null, D.techniques.join(', '))),
-    h('h2.pk-h', null, 'Education'), of('edu').map(job), h('h2.pk-h', null, 'Practical'), h('dl.pk-facts', null, D.facts.map(([k, v]) => [h('dt', null, k), h('dd', null, v)])));
+  const D = os.D; page(w, h('div.pk-acts', null, h('a.btn.def', { href: D.resume, download: '' }, 'Download PDF'), btn('Write to him', () => void os.open('contact'))),
+    h('article.pk-cv', null, eachBlock((k, a, b) => (k === 'name' ? h('h1', null, a) : k === 'mid' ? h('p.mid', null, a) : k === 'h' ? h('h2.pk-h', null, a) : k === 'job' ? h('p.job', null, h('b', null, a), h('small', null, b)) : k === 'sub' ? h('p.under', null, a) : k === 'list' ? h('ul', null, a) : h('p', null, a)))));
 }
-type RoomLine = PocketOs['D']['timeline'][number];
 
 // ---- the writeups: search, filter by difficulty, tap to read
 export function boxes(w: Win, os: PocketOs) {

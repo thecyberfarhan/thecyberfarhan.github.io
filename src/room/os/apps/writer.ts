@@ -6,6 +6,7 @@ import { icon } from '../icons';
 import { ask, btn, closeMenus, menubar, popup, say, statusbar, type MenuItem } from '../kit';
 import { clean, files } from '../files';
 import { doc, early } from '../docs';
+import { eachBlock } from '../cv';
 import type { Os, Win } from '../shell';
 
 const FONTS = ['Arial', 'Comic Sans MS', 'Courier New', 'Georgia', 'Tahoma', 'Times New Roman', 'Trebuchet MS', 'Verdana'], SIZES = [8, 10, 12, 14, 18, 24, 36];
@@ -80,12 +81,9 @@ export function blank(w: Win, os: Os, arg?: string) {
 
 // ------------------------------------------------------------------ the résumé, set like one typed in a word processor
 export function resume(w: Win, os: Os) {
-  const D = os.D, now = D.timeline.filter((t) => t.now), wins = D.timeline.filter((t) => t.lane === 'ach'), edu = D.timeline.filter((t) => t.lane === 'edu'), pdf = h('a', { href: D.resume, download: '', class: 'fb1 wide', title: 'Download the résumé as a PDF' }, icon('pdf'), 'Download PDF');
-  const W = writer(w, os, { name: 'Résumé', icon: 'resume', print: D.resume, extra: [pdf], note: 'This document is built from the same data as the site. The PDF has the full detail.', status: 'The PDF has the full detail', file: () => [{ t: 'Download PDF', icon: 'pdf', run: () => pdf.click() }, { t: 'Send a message', icon: 'contact', run: () => void os.open('contact') }] });
-  const head = (t: string) => h('h2.rule', null, t), row = (a: string, b: string, c: string) => [h('p.job', null, h('b', null, a), h('span', null, b)), h('p', null, c)], pair = (a: string, b: string) => h('p', null, h('b', null, a + ': '), b), all = document.createDocumentFragment();
-  all.append(h('h1', { align: 'center' }, D.name), h('p', { align: 'center' }, `${D.role}, ${D.focus}`), h('p', { align: 'center' }, link(D.email, `mailto:${D.email}`), ' | ', link('LinkedIn', D.linkedin), ' | ', link('GitHub', D.github), ' | ', link('TryHackMe', D.tryhackme)),
-    head('Summary'), h('p', null, `${D.statement} Top ${D.thmRank}% on TryHackMe with ${D.rooms}+ rooms, and ${D.writeups.length} published writeups.`), ...(now.length ? [head('Now'), ...now.flatMap((j) => row(j.title, j.kicker, j.body))] : []), head('Certification and Results'), ...wins.flatMap((j) => row(j.title, j.kicker, j.body)),
-    head('Skills'), ...D.skills.map((s) => pair(s.phase, s.tools.join(', '))), pair('Techniques', D.techniques.join(', ')), pair('Languages and systems', D.stack.join(', ')), head('Selected Projects'), ...D.projects.filter((p) => p.slug && D.top.includes(p.slug)).flatMap((p) => row(p.name, p.language, p.tagline)), head('Education'), ...edu.flatMap((j) => row(j.title, j.when + (j.planned ? ', planned' : ''), j.body)), head('Practical'), ...D.facts.map(([k, v]) => pair(k, v))); W.set(all); W.page.classList.add('cv');
+  const D = os.D, pdf = h('a', { href: D.resume, download: '', class: 'fb1 wide', title: 'Download the résumé as a PDF' }, icon('pdf'), 'Download PDF');
+  const W = writer(w, os, { name: 'Résumé', icon: 'resume', print: D.resume, extra: [pdf], note: 'The whole résumé, word for word the same as the PDF. You may type in it; nothing you change here is saved on the site.', status: 'The same text as the PDF', file: () => [{ t: 'Download PDF', icon: 'pdf', run: () => pdf.click() }, { t: 'Send a message', icon: 'contact', run: () => void os.open('contact') }] });
+  W.set(eachBlock((k, a, b) => (k === 'name' ? h('h1', { align: 'center' }, a) : k === 'mid' ? h('p', { align: 'center' }, a) : k === 'h' ? h('h2.rule', null, a) : k === 'job' ? h('p.job', null, h('b', null, a), h('span', null, b)) : k === 'sub' ? h('p.under', null, h('i', null, a)) : k === 'list' ? h('ul', null, a) : h('p', null, a)))); W.page.classList.add('cv');
 }
 
 // ------------------------------------------------------------------ a page of this site as a document. Fetched once, kept in memory

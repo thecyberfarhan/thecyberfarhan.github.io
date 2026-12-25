@@ -28,7 +28,14 @@ export const LIP = (t: number) => ({ w: MON.scr[0] - 0.002 + 0.03 * t, h: MON.sc
 export const SHELF = { x0: 0.72, x1: 1.98, y: [1.27, 1.61, 1.95], depth: 0.23, bx0: 0.8, bx1: 1.9 };
 // how far each drawer slides out, and which way
 export const PULL = { desk: [0, 0, 0.25] as P3, cabinet: [-0.0108, 0, 0.27] as P3 };
-export const BULB: P3 = [-0.475, 1.222, -0.845];
+// the lamp's shade: where its top sits and how it leans (towards whoever sits at the desk). The bulb hangs on its axis, well inside the metal,
+// so all the light leaves through the opening
+export const SHADE = { p: [-0.51, 1.307, -0.89] as P3, r: [-0.24, 0.5, 0] as P3, bulb: 0.054 };
+const along = (d: number): P3 => { const [rx, ry] = SHADE.r, y = -Math.cos(rx) * d, z = -Math.sin(rx) * d; return [SHADE.p[0] + z * Math.sin(ry), SHADE.p[1] + y, SHADE.p[2] + z * Math.cos(ry)]; };
+export const BULB: P3 = along(SHADE.bulb);
+export const NECK: P3 = along(-0.04);
+// the chair stands to the side, so the filing cabinet can be reached
+export const CHAIR = { p: [1.62, 0, 0.3] as P3, yaw: -2.15 };
 export const SUN_DIR: P3 = [0.905, -0.2, -0.375];   // the way the light travels
 export const DOOR = { x0: 0.25, x1: 1.2, h: 2.05 };   // behind the visitor: the light from the hall
 // the string of small bulbs along the back wall: hooks, and a slack stretch between each pair

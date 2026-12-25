@@ -120,4 +120,6 @@ Pages that also exist on the main site point search engines there with a canonic
 ## Sample report PDFs and Scout's answers
 
 - `node scripts/report/build.mjs [folder]` prints the two sample PDFs from `scripts/report/report.html` and `appendix.html` (default folder: `public/assets`). When the number of pages changes, change "Page 1 of 5" in `src/components/About.astro` too.
-- `npm run room:test` tries real questions on Scout in the room's Messenger. Patterns are in `src/room/os/scout.ts`, answers in `src/room/os/apps/messenger.ts`.
+- `npm run room:test` tries real questions on Scout in the room's Messenger, and checks that nothing in the room passes through anything else. Patterns are in `src/room/os/scout.ts`, answers in `src/room/os/apps/messenger.ts`.
+- `npm run room:resume -- path/to/resume.html` turns the résumé file (the HTML the PDF is printed from) into the document the word processor and the handheld show. Run it whenever the PDF changes. It stops if any word would be left out.
+- What lies in the desk drawers is in `src/room/drawers.ts`. After any change to it, `scene.ts` or `layout.ts`: `npm run room:bake`, then `npm run room:stills`.

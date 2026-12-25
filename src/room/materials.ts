@@ -35,7 +35,7 @@ export function roomMaterial(maps: Record<'sun' | 'sky' | 'strip' | 'crt' | 'doo
     uniforms: {
       mSun: { value: maps.sun }, mSky: { value: maps.sky }, mStrip: { value: maps.strip }, mCrt: { value: maps.crt }, mDoor: { value: maps.door }, mLamp: { value: maps.lamp },
       cSun: { value: lights.sun }, cSky: { value: lights.sky }, cStrip: { value: lights.strip }, cCrt: { value: lights.crt }, cDoor: { value: lights.door }, cLamp: { value: lights.lamp },
-      uDetail: { value: detail }, uArt: { value: art }, uEnv: { value: env }, uEnvOn: { value: env ? 1 : 0 }, uHover: { value: 0 }, uPick: { value: -1 }, uGone: { value: -1 }, uBoost: { value: 0 }, uMode: { value: 0 }, uSq: squeeze,
+      uDetail: { value: detail }, uArt: { value: art }, uEnv: { value: env }, uEnvOn: { value: env ? 1 : 0 }, uHover: { value: 0 }, uPick: { value: -1 }, uGone: { value: -1 }, uBoost: { value: 0 }, uMode: { value: 0 }, uTk: { value: 0 }, uTp: { value: new THREE.Vector3() }, uTd: { value: new THREE.Vector3(0, 0, -1) }, uSq: squeeze,
     },
     vertexShader: /* glsl */ `
       attribute vec2 lm; attribute vec4 mat; attribute vec3 tint; varying vec2 vUv, vLm; varying vec3 vN, vW, vC; varying vec4 vM; varying float vPick;
@@ -54,7 +54,7 @@ export function roomMaterial(maps: Record<'sun' | 'sky' | 'strip' | 'crt' | 'doo
         #endif
       }`,
     fragmentShader: /* glsl */ `
-      uniform sampler2D mSun, mSky, mStrip, mCrt, mDoor, mLamp, uDetail, uArt; uniform samplerCube uEnv; uniform vec3 cSun, cSky, cStrip, cCrt, cDoor, cLamp; uniform float uEnvOn, uHover, uSq, uBoost, uMode; ${SQUEEZE}
+      uniform sampler2D mSun, mSky, mStrip, mCrt, mDoor, mLamp, uDetail, uArt; uniform samplerCube uEnv; uniform vec3 cSun, cSky, cStrip, cCrt, cDoor, cLamp; uniform float uEnvOn, uHover, uSq, uBoost, uMode, uTk; uniform vec3 uTp, uTd; ${SQUEEZE}
       varying vec2 vUv, vLm; varying vec3 vN, vW, vC; varying vec4 vM; varying float vPick;
       void main(){
         float a = texture2D(mSun, vLm).r, b = texture2D(mSky, vLm).r, c = texture2D(mStrip, vLm).r, d = texture2D(mCrt, vLm).r, f = texture2D(mDoor, vLm).r; vec3 e = texture2D(mLamp, vLm).rgb;
@@ -69,6 +69,8 @@ export function roomMaterial(maps: Record<'sun' | 'sky' | 'strip' | 'crt' | 'doo
         else { vec4 t = texture2D(uDetail, vUv * 1.7); h = t.g; col *= 0.985 + 0.03 * t.g; }
         // tiny bumps bend the reflections (not the baked light)
         vec3 Nb = normalize(N + 0.35 * (dFdx(h) * dFdx(vW) + dFdy(h) * dFdy(vW)) * -60.0 * (1.0 - metal * 0.7));
+        // the torch from the drawer: a bright middle, a soft edge, the ring that cheap reflectors throw
+        if (uTk > 0.001) { vec3 q = vW - uTp; float d2 = dot(q, q); q /= sqrt(d2); float c = dot(q, uTd), beam = smoothstep(0.905, 0.985, c) * 0.42 + smoothstep(0.978, 0.996, c) + 0.22 * smoothstep(0.012, 0.0, abs(c - 0.957)); L += vec3(1.0, 0.9, 0.72) * uTk * beam * (0.12 + 0.88 * max(dot(N, -q), 0.0)) / (0.25 + d2); }
         vec3 outc = col * L * (1.0 - 0.85 * metal);
         if (uEnvOn > 0.5) {
           vec3 r = reflect(-V, Nb); float rough = 1.0 - gloss, nv = max(dot(Nb, V), 0.0);

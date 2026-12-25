@@ -77,5 +77,5 @@ for (const [k, name] of names.entries()) {
 }
 writeFileSync(join(out, 'charts.bin'), Buffer.from(rects.buffer, rects.byteOffset, rects.byteLength));
 writeFileSync(new URL('../../src/room/bake.json', import.meta.url), JSON.stringify({ ...meta, charts: b.charts.length }) + '\n');
-rmSync(dir, { recursive: true });
+rmSync(dir, { recursive: true }); // only now: everything above is on disk
 console.log(meta);

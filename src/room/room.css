@@ -72,3 +72,6 @@ body[data-mode='desk'] #deck { left: auto; right: 14px; bottom: 40px; place-item
 /* the handheld in use: the room's own buttons step back */
 [data-mode='hand'] :is(#hud, #hint, #spots) { visibility: hidden; } #b-early { pointer-events: auto; margin-top: 10px; }
 @media (min-width: 600px) and (min-height: 521px) { [data-mode='hand'] #hud { visibility: visible; } }
+
+/* the torch in the hand */
+#b-torch { position: fixed; z-index: 21; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom)); transform: translateX(-50%); } #b-torch[hidden] { display: none; } body:has(#b-torch:not([hidden])) #hint { visibility: hidden; }
