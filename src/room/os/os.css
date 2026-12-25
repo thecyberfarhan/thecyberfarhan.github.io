@@ -95,3 +95,6 @@
 .still #screen *, .still #screen { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 .still #screen :is(.bob, .shade, .lcloud, .lflies i) { animation-duration: var(--t, 5s) !important; animation-play-state: paused !important; }
 @media (prefers-reduced-motion: reduce) { #screen :is(.bob, .shade, .lcloud, .lflies i) { animation-duration: var(--t, 5s) !important; animation-play-state: paused !important; } }
+/* Chromium takes the scrolled-away part of a long list for something that covers the moving grass below the window, and leaves
+   a hole there. A window that is not fully opaque is flattened first, and then it does not happen */
+#screen:is([data-wall='meadow'], [data-wall='night']) :is(.win, .pop, .sm) { opacity: 0.999; }
