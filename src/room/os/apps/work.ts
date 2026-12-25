@@ -11,7 +11,7 @@ const copyBtn = (label: string, text: string) => { const b = btn(label, async ()
 export function welcome(w: Win, os: Os) {
   const D = os.D, c = D.certs[0]; const go = (id: Parameters<Os['open']>[0], t: string, sub: string, ic: string, arg?: string) => h('button.go', { type: 'button', onclick: () => { void w.close(); os.open(id, arg); } }, icon(ic, 32), h('span', null, h('b', null, t), h('small', null, sub)));
   w.body.append(h('div.wel-b', null, h('div.wel-h', null, icon('user', 48), h('div', null, h('h2', null, `Hi, I'm ${D.name}.`), h('p', null, `${c ? c.title + '-certified ' : ''}${D.role.toLowerCase()}, ${D.focus}. This is an old computer with too much on it. Have a look around.`))),
-    go('labs', 'Break into something', 'Six small hacking labs. The first takes about two minutes.', 'labs', 'parcel'), go('farhan', 'See my work', `Résumé, ${D.projects.length} projects and ${D.writeups.length} writeups.`, 'projects'), go('games', 'Just play', `Mines, Solitaire, Pinball and ${GROUPS.find(([t]) => t === 'Games')![2].length - 3} more.`, 'pinball')),
+    go('labs', 'Break into something', 'Six small hacking labs. The first takes about two minutes.', 'labs', /\d/.test(store.get('labs') ?? '') ? undefined : 'parcel'), go('farhan', 'See my work', `Résumé, ${D.projects.length} projects and ${D.writeups.length} writeups.`, 'projects'), go('games', 'Just play', `Mines, Solitaire, Pinball and ${GROUPS.find(([t]) => t === 'Games')![2].length - 3} more.`, 'pinball')),
   h('div.wel-f', null, check('Show this at startup', store.get('nowelcome') !== '1', (v) => store.set('nowelcome', v ? '0' : '1')), h('span', { style: 'flex:1' }), btn('Open résumé', () => { void w.close(); os.open('resume'); }, 'def'), btn('Close', () => void w.close()))); w.center();
 }
 

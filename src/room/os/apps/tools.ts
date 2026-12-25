@@ -73,7 +73,7 @@ export function token(w: Win, os: Os, arg?: string) {
 }
 
 // ------------------------------------------------------------------ Port Scanner
-const COMMON = [21, 22, 23, 25, 53, 80, 110, 143, 443, 445, 993, 1433, 3000, 3306, 3389, 5432, 5900, 6379, 8000, 8080, 8443, 9200];
+const COMMON = [21, 22, 23, 25, 53, 80, 110, 143, 443, 445, 993, 1433, 3000, 3306, 3389, 5432, 5900, 6379, 8000, 8080, 8443, 9100, 9200];
 export function scan(w: Win, os: Os, arg?: string) {
   attach(os); const t = h('input.inp', { type: 'text', 'aria-label': 'Target', value: arg ?? 'studio.lab', list: 'lab-hosts', spellcheck: 'false', autocapitalize: 'off', 'data-focus': '' }), how = h('select.inp', { 'aria-label': 'Ports' }, h('option', { value: 'c' }, 'Common ports'), h('option', { value: 'a' }, 'All, 1 to 65535')), grid = h('div.pg', { 'aria-hidden': 'true' }), out = h('div.pr'), bar = h('i', { style: 'width:0' }), st = h('span', { role: 'status' }, 'Ready'); let job = 0;
   const go = async () => { const x = byName(t.value.trim().replace(/^https?:\/\//, '').replace(/[:/].*$/, '')); out.replaceChildren(); grid.replaceChildren(); bar.style.width = '0'; if (!x) { sfx('warn'); out.append(h('div.pno', null, icon('stop', 32), h('div', null, h('b', null, 'Outside the lab network'), h('p', null, `${t.value.trim() || 'That'} is not a lab machine, so nothing was scanned. Scanning real machines needs permission from whoever owns them.`), h('p', null, 'Machines you may scan: ', [...hosts.keys()].join(', '), '.')))); st.textContent = 'Nothing was sent'; return; }

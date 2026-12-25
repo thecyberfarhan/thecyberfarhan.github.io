@@ -174,3 +174,4 @@
 /* the résumé */
 #screen .cv .under { margin-bottom: 0.25em; } #screen .cv ul { margin: 0.15em 0 0.6em; padding-left: 1.5em; } #screen .cv code { font-family: 'Courier New', monospace; font-size: 0.94em; } #screen .cv h1 { letter-spacing: 0.02em; } #screen .cv > p.job { margin-top: 0.55em; }
 @container os (max-width: 640px) { #screen .srn { display: flex; } }
+/* the ways into a lab */ #screen .ways { list-style: none; margin: 0 0 4px; padding: 0; } #screen .ways li { display: flex; gap: 8px; align-items: flex-start; padding: 6px 0; border-top: 1px solid #d5dff8; } #screen .ways li:first-child { border-top: 0; } #screen .ways img { flex: none; margin-top: 1px; } #screen .ways b { display: block; } #screen .ways p { margin: 0; overflow-wrap: anywhere; }
