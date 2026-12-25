@@ -7,7 +7,7 @@ const short = (s: string, max = 150) => {
 };
 // the real difficulty mix of the published writeups, easiest first
 const mix = DIFFICULTY_ORDER.map((d) => ({ d, n: writeups.filter((w) => w.difficulty === d).length })).filter((m) => m.n > 0);
-// a right-skewed curve of everyone on the platform, with the top 3% tail cut out
+// a right-skewed curve of everyone on the platform, with the top few percent cut out
 const W = 300, H = 120, cut = W * (1 - STATS.thmRank / 100);
 const curveY = (x: number) => { const t = x / W; return H - 8 - (H - 22) * Math.pow(t / 0.22, 1.6) * Math.exp(1.6 * (1 - t / 0.22)) * 0.98; };
 const pts = Array.from({ length: 61 }, (_, i) => { const x = (i / 60) * W; return [x, curveY(x)]; });

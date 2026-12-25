@@ -22,7 +22,7 @@ export const SITE = {
 };
 
 export const STATS = {
-  thmRank: 3,
+  thmRank: 2,
   rooms: 100,
   writeups: writeups.length,
 };

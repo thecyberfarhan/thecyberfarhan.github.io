@@ -147,7 +147,7 @@ const BANK = {
   at_name: ["That's Farhan. The italic part is on purpose.", 'Big serif name. Very confident. He gets that from me.', 'Two words, thirteen letters, zero SQL injections.'],
   at_photo: ['He is thinking. It is rare. Savour it.', 'The hand-on-chin pose. Peak pentester energy.', 'Do not stare. He can see your requests.'],
   at_cpent: ['CPENT. Twenty-four hours of exam. He still brings it up.', 'That is a real certification. Click verify, I dare you.', 'EC-Council certified. I am certified too. Certified adorable.'],
-  at_rank: ['Top 3% on TryHackMe. The other 97% are fine. Probably.', 'Top three percent. He will mention it again. He already did, twice.'],
+  at_rank: ['Top 2% on TryHackMe. The other 98% are fine. Probably.', 'Top two percent. He will mention it again. He already did, twice.'],
   at_rooms: ["100+ rooms. That is a lot of 'it worked on my machine'.", 'Over a hundred labs. I watched every single one. From a corner.'],
   at_steps: ['Six steps. He follows all of them. Even the boring one called Scope.', 'Scope first. Always scope first. Ask me how I know.'],
   at_report: ['Sample report. Written for managers, so it has words instead of hex.', 'The report is the product. The hacking is just the research.'],
