@@ -47,6 +47,19 @@ async function keepFace() {
   for (const w of open) { if (!(w.w > 8 && w.h > 8)) continue; g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(w.x + 3, w.y + 4, w.w, w.h); g.fillStyle = l.scheme === 'olive' ? '#8b9d5a' : l.scheme === 'silver' ? '#b5b5c9' : '#0a55e0'; g.beginPath(); g.roundRect(w.x, w.y, w.w, w.h, [7, 7, 0, 0]); g.fill(); g.fillStyle = /, 0\)$/.test(w.b) ? '#ece9d8' : w.b; g.fillRect(w.x + 4, w.y + 29, w.w - 8, w.h - 33); g.fillStyle = '#fff'; g.font = '700 13px Tahoma, "Meadow UI", sans-serif'; g.textBaseline = 'middle'; g.fillText(w.t, w.x + 26, w.y + 15, Math.max(10, w.w - 100)); g.fillStyle = '#e4573a'; g.fillRect(w.x + w.w - 26, w.y + 5, 20, 20); }
   if (me !== faces) return; face = cv; drawScreen(); E?.screenDirty();
 }
+// better than both: the desktop's own picture, and in front of it the clouds, the grass and the objects alive, on the same clock as the real ones (monitor.ts).
+// Where a browser cannot do that, the pictures above stay
+let alive: 'no' | 'yes' | 'never' = 'no', taking = false, minute = ''; const hhmm = () => new Date().toTimeString().slice(0, 5);
+async function livePicture(): Promise<boolean> {
+  if (!E || alive === 'never' || taking || !power || screenEl.id !== 'screen' || !os.ready?.()) return false; taking = true;
+  try {
+    const away1 = screenEl.hidden, R = screenEl.getBoundingClientRect(), r = E.screenRect(), roomy = !E.portrait() && innerWidth >= 700 && innerHeight >= 480; let w = Math.round(R.width), hh = Math.round(R.height); const css = screenEl.style.cssText, cls = screenEl.className;
+    if (away1) { [w, hh] = roomy ? [Math.round(r.x + r.w) - Math.round(r.x), Math.round(r.y + r.h) - Math.round(r.y)] : [800, 600]; screenEl.classList.add('glass'); screenEl.classList.remove('filled'); screenEl.style.cssText = `left:0;top:0;width:${w}px;height:${hh}px;visibility:hidden`; screenEl.hidden = false; os.layout(); }
+    const { snap } = await snapper, k = Math.min(2, devicePixelRatio || 1); let p, job; try { p = os.picture?.(); if (p) job = snap(screenEl, w, hh, k, true); } finally { if (away1) { screenEl.hidden = true; screenEl.style.cssText = css; screenEl.className = cls; } }
+    if (!p || !job) return false; const s = await job; await E.monitor.set(p, s.front, s.back); alive = 'yes'; minute = hhmm(); return true;
+  } catch (e) { console.info('the monitor keeps its still picture', e); alive = 'never'; E?.monitor.off(); return false; } finally { taking = false; }
+}
+const snapper = import('./os/snap'), idly = (f: () => void) => ('requestIdleCallback' in window ? requestIdleCallback(f, { timeout: 2000 }) : setTimeout(f, 200));
 const lcd = h('canvas', { width: '256', height: '96' }), lg = lcd.getContext('2d')!;
 const pkt = () => new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Karachi' }).format(new Date());
 // a real segment display: every digit is seven bars, and the bars that are off still show a little, as they do behind dark glass
@@ -350,18 +363,18 @@ function fit(r: ReturnType<Engine['screenRect']>) {
 // on the monitor's glass when there is room for it; otherwise, or when asked, under a thin bar across the whole window
 function placeScreen() {
   const small = innerWidth < 700 || innerHeight < 480, r = E?.screenRect(), glass = !!r && !!E && !E.portrait() && !small && !wideOn; screenEl.classList.toggle('glass', glass); screenEl.classList.toggle('filled', !glass); document.body.classList.toggle('wide-os', !glass);
-  screenEl.style.cssText = glass ? fit(r!) : ''; tube.hidden = !glass; wideBtn.hidden = mode !== 'desk' || small || !E || E.portrait(); wideBtn.querySelector('span')!.textContent = glass ? 'Bigger screen' : 'Back to the monitor'; os.layout();
+  screenEl.style.cssText = glass ? fit(r!) : ''; tube.hidden = !glass; wideBtn.hidden = mode !== 'desk' || small || !E || E.portrait(); wideBtn.querySelector('span')!.textContent = glass ? 'Bigger screen' : 'Back to the monitor'; os.layout(); if (!screenEl.hidden) os.wake?.();
 }
 wideBtn.addEventListener('click', () => { setWide(!wideOn); });
 let early = null as [AppId?, string?] | null; // asked for before the room was ready: done as soon as it is
 async function enter(app?: AppId, arg?: string, pc = false) {
   if (mode === 'hand' || (phone && !pc)) { void pickUp(app, arg); return; } if (mode === 'desk' || mode === 'fly') { if (app) os.open(app, arg); return; } if (mode === 'load') { early = [app, arg]; return; } const fromCard = mode === 'look'; torch(false); mode = 'fly'; document.body.dataset.mode = 'fly'; hideTip(); toastEl.classList.remove('on'); card.classList.remove('on'); card.hidden = true; found('computer'); E?.hover([]); hot = null; shutters.forEach((f) => f()); shutters = []; if (deckIs === 'full') setDeck('small');
-  if (E) { E.still(true); turnAway(); sfx('click'); await E.fly(E.parked(), fromCard ? 1.3 : 1.7); }
+  if (E) { os.warm?.(); if (alive === 'yes' && minute !== hhmm()) void livePicture(); E.still(true); turnAway(); sfx('click'); await E.fly(E.parked(), fromCard ? 1.3 : 1.7); }
   desk(!!app, app, arg);
 }
 function desk(quickBoot: boolean, app?: AppId, arg?: string) { mode = 'desk'; if (!power) { power = true; $('b-enter').textContent = sitText(); E?.setCrt(1); drawScreen(); E?.screenDirty(); } document.body.dataset.mode = 'desk'; wideOn = store.get('wide') === '1'; screenEl.hidden = false; placeScreen(); back.hidden = false; requestAnimationFrame(() => screenEl.classList.add('on')); void os.start(quickBoot, app, arg); setTimeout(() => { if (mode === 'desk') E?.pause(); }, 900); }
 async function leave() {
-  if (mode !== 'desk') return; if (!E) { location.href = '/'; return; } mode = 'fly'; document.body.dataset.mode = 'fly'; if (power) await keepFace(); E.resume(); if (!still) await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); screenEl.classList.remove('on'); back.hidden = true; wideBtn.hidden = true; document.body.classList.remove('wide-os'); sfx('close'); await new Promise((r) => setTimeout(r, still ? 0 : 180)); screenEl.hidden = tube.hidden = true; await comeBack(1.6); E.still(false); mode = 'room'; document.body.dataset.mode = 'room'; $('b-enter').focus({ preventScroll: true });
+  if (mode !== 'desk') return; if (!E) { location.href = '/'; return; } mode = 'fly'; document.body.dataset.mode = 'fly'; if (power && !(await Promise.race([livePicture(), new Promise<boolean>((r) => setTimeout(() => r(alive === 'yes'), 1200))]))) await keepFace(); E.resume(); if (!still) await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); screenEl.classList.remove('on'); back.hidden = true; wideBtn.hidden = true; document.body.classList.remove('wide-os'); sfx('close'); await new Promise((r) => setTimeout(r, still ? 0 : 180)); screenEl.hidden = tube.hidden = true; await comeBack(1.6); E.still(false); mode = 'room'; document.body.dataset.mode = 'room'; $('b-enter').focus({ preventScroll: true });
 }
 
 // ---------------------------------------------------------------- the handheld: what a phone opens instead of the computer, and what lies on the desk for everybody
@@ -391,7 +404,7 @@ $('reset').querySelector('button')!.addEventListener('click', () => {
 addEventListener('keydown', (e) => { if (e.key !== 'Escape' || quick.open) return; if (E?.torchOn && mode === 'room') { torch(false); return; } if (mode === 'look') closeCard(); else if (mode === 'desk' && !os.escape()) void leave(); else if (mode === 'hand' && !hand!.escape()) hand!.put(); });
 // plus and minus do what the wheel does: towards the thing chosen with the keyboard, else the pointer, else the middle
 addEventListener('keydown', (e) => { const k = '+='.includes(e.key) ? 1 : '-_'.includes(e.key) ? -1 : 0; if (!k || e.ctrlKey || e.metaKey || e.altKey || mode !== 'room' || !E || quick.open || (e.target as Element).closest?.('input, textarea, select, #deck')) return; const id = (document.activeElement as HTMLElement | null)?.dataset.id, at = (id && E.where(id)) || (px || py ? [px, py] : [innerWidth / 2, innerHeight / 2]); E.closer(at[0], at[1], k * 0.3); });
-setInterval(() => drawClock(), 5000);
+setInterval(() => { drawClock(); if (E && !document.hidden && (mode === 'room' || mode === 'look') && (alive === 'no' || (alive === 'yes' && minute !== hhmm()))) idly(() => { if (mode === 'room' || mode === 'look') void livePicture(); }); }, 5000);
 
 // ---------------------------------------------------------------- start
 const want = params.get('open'), OLD: Record<string, AppId> = { about: 'welcome', desktop: 'welcome', terminal: 'cmd', tape: 'media', honey: 'mines', trash: 'bin', settings: 'control', notes: 'notepad', method: 'help', ai: 'bench' };
@@ -420,7 +433,7 @@ try {
   else if ((d && phone) || want === 'handheld') { void E.begin(); E.snapTo(E.stand()); doneLoading(); mode = 'room'; void pickUp(d?.[0], d?.[1]); }
   else if (d) { E.snapTo(E.parked()); void E.begin(); E.snapTo(E.parked()); E.still(true); doneLoading(); desk(true, d[0], d[1]); }
   else { const go = E.begin(); view.classList.add('on'); doneLoading(); mode = 'room'; document.body.dataset.mode = 'room'; { const q = early as [AppId?, string?] | null; if (q) void enter(...q); } await go; if (params.has('at') && params.get('at')! in things) use(params.get('at')!); }
-  view.classList.add('on'); setTimeout(() => { if (E) document.body.classList.add('lit'); }, 1200); os.soon?.();
+  view.classList.add('on'); setTimeout(() => { if (E) document.body.classList.add('lit'); }, 1200); os.soon?.(); { let n = 0; const go = () => { if (alive !== 'no' || n++ > 40) return; if ((mode === 'room' || mode === 'look') && os.ready?.()) idly(() => { if (mode === 'room' || mode === 'look') void livePicture(); }); setTimeout(go, 700); }; setTimeout(go, 1500); } { let t = 0; addEventListener('resize', () => { clearTimeout(t); t = window.setTimeout(() => { if (alive === 'yes' && (mode === 'room' || mode === 'look')) void livePicture(); }, 500); }); }
 } catch (err) { doneLoading(); flat(err); }
 view.addEventListener('webglcontextlost', (e) => { e.preventDefault(); const lost = E; lost?.pause(); view.classList.remove('on'); flat('the graphics context was lost'); });
 document.documentElement.dataset.ready = '1';

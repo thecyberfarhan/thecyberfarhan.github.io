@@ -126,19 +126,19 @@ export const skyMaterial = () => new THREE.ShaderMaterial({
 // The picture is laid out as seen from the chair (eye: that distance), so the real desktop can take its place without anything moving.
 // Round it is bare dark glass, and the lip of the monitor covers the rest
 export const crtMaterial = (map: THREE.Texture) => new THREE.ShaderMaterial({
-  uniforms: { uMap: { value: map }, uTime: { value: 0 }, uOn: { value: 1 }, uGain: { value: 1 }, uEnv: { value: null }, uCalm: { value: 0 }, uEye: { value: 0.5 }, uSq: squeeze, uNear: { value: 0 }, uExpo: { value: 1 }, uRes: { value: new THREE.Vector2(1, 1) } },
+  uniforms: { uMap: { value: map }, uRaw: { value: 0 }, uLow: { value: 0 }, uTime: { value: 0 }, uOn: { value: 1 }, uGain: { value: 1 }, uEnv: { value: null }, uCalm: { value: 0 }, uEye: { value: 0.5 }, uSq: squeeze, uNear: { value: 0 }, uExpo: { value: 1 }, uRes: { value: new THREE.Vector2(1, 1) } },
   vertexShader: `varying vec3 vL, vW, vN; void main(){ vL = position; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }`,
   fragmentShader: `
-    uniform sampler2D uMap; uniform float uTime, uOn, uGain, uCalm, uEye, uSq, uNear, uExpo; uniform vec2 uRes; ${SQUEEZE} varying vec3 vL, vW, vN; uniform samplerCube uEnv;
+    uniform sampler2D uMap; uniform float uRaw, uLow, uTime, uOn, uGain, uCalm, uEye, uSq, uNear, uExpo; uniform vec2 uRes; ${SQUEEZE} varying vec3 vL, vW, vN; uniform samplerCube uEnv;
     // Close up, the picture has to be exactly the desktop that is about to take its place. So this works out which light comes out of the
     // camera's last step (exposure, dark corners, film curve, colour: see fin in engine.ts) as the colour that is wanted, by doing it backwards
     const mat3 IN = mat3(0.59719, 0.07600, 0.02840, 0.35458, 0.90834, 0.13383, 0.04823, 0.01566, 0.83777), OUT = mat3(1.60475, -0.10208, -0.00327, -0.53108, 1.10813, -0.07276, -0.07367, -0.00605, 1.07602);
     vec3 before(vec3 c){ float l = dot(c, vec3(0.3, 0.59, 0.11)); c = max(l + (c - l) / 1.06, 0.0); vec3 y = clamp(inverse(OUT) * c, 0.0, 0.985), A = 1.0 - y * 0.983729, B = 0.0245786 - y * 0.4329510, C = 0.000090537 + y * 0.238081; vec3 x = (-B + sqrt(max(B * B + 4.0 * A * C, 0.0))) / (2.0 * A);
       vec2 u = gl_FragCoord.xy / uRes, q = (u - 0.5) * vec2(min(uRes.x / uRes.y, 1.6) * 0.75, 1.0); return max(inverse(IN) * x * 0.6, 0.0) / (uExpo * (1.0 - 0.62 * smoothstep(0.12, 0.95, dot(q, q) * 1.7))); }
     void main(){
-      vec2 s = vL.xy * uEye / (uEye - vL.z), hs = vec2(${TUBE.hw}, ${TUBE.hh}), n = s / hs; vec2 uv = n * 0.5 + 0.5, q = uv - 0.5;
+      vec2 E = vec2(0.0, uLow), s = E + (vL.xy - E) * uEye / (uEye - vL.z), hs = vec2(${TUBE.hw}, ${TUBE.hh}), n = s / hs; vec2 uv = n * 0.5 + 0.5, q = uv - 0.5;
       vec2 edge = hs * (1.0 - ${TUBE.bow} * n.yx * n.yx), k = abs(s) - edge + ${TUBE.r}; float d = length(max(k, 0.0)) + min(max(k.x, k.y), 0.0) - ${TUBE.r}, aa = max(fwidth(d), 1e-5), on = 1.0 - smoothstep(-aa, aa * 0.2, d);
-      vec3 c = texture2D(uMap, clamp(uv, 0.001, 0.999)).rgb, same = before(c) * on; float line = 0.9 + 0.1 * sin(uv.y * 480.0 * 3.14159) * (1.0 - smoothstep(0.25, 0.6, fwidth(uv.y) * 480.0)); float roll = 1.0 + (1.0 - uCalm) * 0.035 * smoothstep(0.12, 0.0, abs(fract(uv.y + uTime * 0.09) - 0.5));
+      vec3 c = texture2D(uMap, clamp(uv, 0.001, 0.999)).rgb; if (uRaw > 0.5) c = mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); vec3 same = before(c) * on; float line = 0.9 + 0.1 * sin(uv.y * 480.0 * 3.14159) * (1.0 - smoothstep(0.25, 0.6, fwidth(uv.y) * 480.0)); float roll = 1.0 + (1.0 - uCalm) * 0.035 * smoothstep(0.12, 0.0, abs(fract(uv.y + uTime * 0.09) - 0.5));
       c *= line * roll * (1.0 - 0.35 * dot(q, q)) * on; c += vec3(0.03, 0.05, 0.08) * (1.0 - on) * exp(-max(d, 0.0) * 900.0);
       vec3 V = normalize(cameraPosition - vW), N = normalize(vN), r = reflect(-V, N); vec3 sp = textureLod(uEnv, r, 1.2).rgb;
       vec3 lit = c * uGain * 1.25 + vec3(0.004) / max(uOn, 0.02) + sp * (0.045 + 0.4 * pow(1.0 - max(dot(N, V), 0.0), 5.0)) / max(uOn, 0.02); gl_FragColor = vec4(sq(mix(lit, mix(lit, same, on), uNear) * uOn), 1.0);

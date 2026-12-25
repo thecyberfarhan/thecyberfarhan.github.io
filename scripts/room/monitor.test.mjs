@@ -1,0 +1,5 @@
+// The monitor in the room and the desktop move by the same sums: what CSS does with the objects, worked out by hand in monitor.ts
+import test from 'node:test'; import assert from 'node:assert/strict'; const { ease, swing } = await import('../../src/room/monitor.ts');
+const bezier = (x) => { let lo = 0, hi = 1; const B = (t, a, c) => 3 * (1 - t) ** 2 * t * a + 3 * (1 - t) * t * t * c + t ** 3; for (let i = 0; i < 60; i++) { const m = (lo + hi) / 2; if (B(m, 0.42, 0.58) < x) lo = m; else hi = m; } return B(lo, 0, 1); };
+test('ease-in-out is the one of CSS', () => { for (let x = 0; x <= 1; x += 0.01) assert.ok(Math.abs(ease(x) - bezier(x)) < 1e-6, `at ${x}: ${ease(x)} and ${bezier(x)}`); });
+test('there and back without a jump', () => { let was = swing(0, 4.3); assert.equal(was, 0); for (let s = 0; s < 60; s += 0.01) { const v = swing(s, 4.3); assert.ok(v >= 0 && v <= 1 && Math.abs(v - was) < 0.004); was = v; } assert.ok(Math.abs(swing(4.3, 4.3) - 1) < 1e-9 && swing(8.6, 4.3) < 1e-9); });

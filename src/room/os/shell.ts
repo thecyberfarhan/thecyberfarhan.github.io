@@ -9,14 +9,14 @@ import { files } from './files';
 import { watchChores } from './chores';
 import { note } from './log';
 import scene from './scene.json';
-import { live } from './live';
+import { live, type Picture } from './live';
 import type { RoomData } from '../types';
 import type { Sky, SkyChoice } from '../engine';
 
 export interface WinOpts { app: AppId | 'dialog'; title: string; icon: string | null; size: [number, number]; min?: [number, number]; resizable?: boolean; task?: boolean; modal?: Win; id?: string; at?: [number, number] }
 export interface Win { id: string; app: AppId | 'dialog'; os: Os; el: HTMLElement; body: HTMLElement; full: boolean; name: string; born: number; title(t: string): void; icon(id: string): void; close(): Promise<void>; focus(): void; minimise(): void; maximise(on: boolean): void; center(): void; place(x: number, y: number, w: number, h: number): void; mayClose: (() => Promise<boolean> | boolean) | null; onclose: (() => void)[]; onresize: (() => void)[]; goto?: (arg: string) => void; back?: () => boolean }
 export interface Os {
-  D: RoomData; root: HTMLElement; area: HTMLElement; wins: Win[]; open(app: AppId, arg?: string): Win | null; window(o: WinOpts): Win; notify(t: string, b: string, run?: () => void): void; phone(): boolean; leave(): void; wide: { get(): boolean; set(on: boolean): void }; wallNow?(g: CanvasRenderingContext2D, W: number, H: number): boolean; /** the room is up: fetch the wallpaper ahead of time */ soon?(): void;
+  D: RoomData; root: HTMLElement; area: HTMLElement; wins: Win[]; open(app: AppId, arg?: string): Win | null; window(o: WinOpts): Win; notify(t: string, b: string, run?: () => void): void; phone(): boolean; leave(): void; wide: { get(): boolean; set(on: boolean): void }; wallNow?(g: CanvasRenderingContext2D, W: number, H: number): boolean; /** the room is up: fetch the wallpaper ahead of time */ soon?(): void; /** it is on screen again: everything goes to the moment it should be at */ wake?(): void; warm?(): void; ready?(): boolean; picture?(): Picture | null;
   room: Hooks['room']; sky: { get(): SkyChoice; now(): Sky; set(s: SkyChoice): void }; air: { rain(): 'some' | 'on' | 'off'; setRain(r: 'some' | 'on' | 'off'): void; quiet(): boolean; setQuiet(on: boolean): void }; found: { list: [string, string, boolean][]; reset(): void }; crt(on: boolean): void; look: { get(): Look; set(p: Partial<Look>): void }; active(): Win | null; power(): void; crash(why?: string): void; idle(run: (() => void) | null): void; user: string; changed: Set<() => void>;
 }
 export interface Look { scheme: 'blue' | 'olive' | 'silver'; wall: string; saver: string; wait: number; big: boolean }
@@ -39,9 +39,11 @@ export function createOs(root: HTMLElement, D: RoomData, hooks: Hooks) {
   const lookOf = (who: string): Look => { const g = JSON.parse(store.get('look') ?? '{}') as Partial<Look>, l: Look = { scheme: 'blue', wall: 'meadow', saver: 'stars', wait: 4, big: false, ...g }; if (who === 'Administrator') return { ...l, wall: 'night', ...JSON.parse(store.get('set-look-admin') ?? '{}') }; if (l.wall === 'night') l.wall = 'meadow'; return l; };
   const look: Look = lookOf('Guest');
   const paintLook = () => { const own = look.wall.startsWith('file:') ? files.get(look.wall.slice(5)) : null; root.dataset.scheme = look.scheme; root.dataset.wall = own ? 'own' : look.wall.startsWith('file:') ? 'meadow' : look.wall; wall.style.backgroundImage = own ? `url("${own.data}")` : ''; root.classList.toggle('big', look.big); }; paintLook(); hooks.looked?.(look, false);
-  const sceneNow = live(wall, () => root.hidden || store.get('set-windless') === '1' || wins.some((w) => w.full && !w.el.hidden) || !!root.querySelector('.boot, .logon, .saver, .bsod, .offbox'));
+  const sceneNow = live(wall, () => root.hidden || wins.some((w) => w.full && !w.el.hidden) || !!root.querySelector('.boot, .logon, .saver, .bsod, .offbox'), () => store.get('set-windless') === '1');
+  const num = (el: HTMLElement, k: 'left' | 'top' | 'width' | 'height') => parseFloat(el.style[k]) || 0;
   const os: Os = {
-    wallNow: (g, W, H) => sceneNow.paint(g, W, H), soon: () => sceneNow.soon(),
+    wallNow: (g, W, H) => sceneNow.paint(g, W, H), soon: () => sceneNow.soon(), wake: () => sceneNow.wake(), warm: () => sceneNow.warm(), ready: () => sceneNow.ready && icons.every((i) => i.img.complete),
+    picture: () => sceneNow.picture(icons.map(({ el, img }, n) => ({ img, x: num(el, 'left'), y: num(el, 'top'), w: num(el, 'width'), h: num(el, 'height'), ix: num(img, 'left'), iy: num(img, 'top'), iw: num(img, 'width'), ih: num(img, 'height'), up: parseFloat(el.style.getPropertyValue('--up')) || 0, n, sel: sel.has(el) })).filter((i) => i.img.naturalWidth && i.w)),
     D, root, area, wins, phone, open, window: make, notify, leave: hooks.leave, wide: hooks.wide, active: () => active, user: 'Guest', changed: new Set(),
     crt(on) { crtLayer.hidden = !on; store.set('crt', on ? '1' : '0'); }, look: { get: () => ({ ...look }), set(p) { Object.assign(look, p); store.set(os.user === 'Administrator' ? 'set-look-admin' : 'look', JSON.stringify(look)); paintLook(); sceneNow.look(); hooks.looked?.(look, os.user === 'Administrator'); } },
     room: hooks.room, sky: hooks.sky, air: hooks.air, found: { get list() { return hooks.found(); }, reset: hooks.resetFound }, power: () => turnOff(), crash, idle(run) { idleRun = run; },
