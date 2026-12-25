@@ -2324,9 +2324,9 @@
    "difficulty": "Easy",
    "date": "2026-06-11",
    "github": "https://github.com/thecyberfarhan/CTF-Writeups/blob/main/TryHackme/source_writeup.md",
-   "summary": "Nmap fingerprinned Webmin 1.890 on port 10000. That version contains a supply-chain backdoor (CVE-2019-15107) introduced into the official download.…",
+   "summary": "Nmap fingerprinted Webmin 1.890 on port 10000. That version contains a supply-chain backdoor (CVE-2019-15107) introduced into the official download.…",
    "takeaway": "Supply-chain attacks are particularly insidious because they subvert trust at the source: downloading software from the official website is no longer sufficient if the build pipeline itself has been compromised. Verifying checksums, monitoring for unexpected version behaviour, and subscribing to vendor security advisories are non-negotiable hygiene for any software running with elevated privileges.",
-   "tldrHtml": "Nmap fingerprinned Webmin 1.890 on port 10000. That version contains a supply-chain backdoor (CVE-2019-15107) introduced into the official download. Metasploit's <code>webmin_backdoor</code> module landed a root shell in one run, no credentials, no pivoting, no escalation needed. ",
+   "tldrHtml": "Nmap fingerprinted Webmin 1.890 on port 10000. That version contains a supply-chain backdoor (CVE-2019-15107) introduced into the official download. Metasploit's <code>webmin_backdoor</code> module landed a root shell in one run, no credentials, no pivoting, no escalation needed. ",
    "tools": [
     "RustScan + Nmap",
     "Metasploit (exploit/linux/http/webmin_backdoor)"
