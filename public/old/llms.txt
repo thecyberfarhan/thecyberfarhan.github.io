@@ -28,4 +28,4 @@
 - Contact section: https://thecyberfarhan.github.io/#contact
 
 ## Optional
-- [Sitemap](https://thecyberfarhan.github.io/sitemap.xml)
+- [Sitemap](https://thecyberfarhan.github.io/all-sitemaps.xml)

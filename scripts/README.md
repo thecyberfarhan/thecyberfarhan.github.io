@@ -118,7 +118,7 @@ Everything in the room was made for this site: no copied models, textures, icons
 | How writeup and README HTML is shown | `src/minimal/prose.ts` |
 | The tab icon and the link preview picture | `python3 scripts/minimal/look.py` (needs Pillow, fonttools and brotli), which writes `public/minimal/`. Give the icon files new names when the icon changes, browsers keep old ones for a long time |
 
-The home page and `/minimal/achievements/` are pages of their own for search engines: the canonical link is their own address, both are in the sitemap (`astro.config.mjs`), and their titles and descriptions must stay different from the main home page. All other pages repeat one of the main site, point to it with a canonical link and stay out of the sitemap. Writeup and project pages use the same preview cards as the main site (`/og/`), the others use `public/minimal/preview.jpg`. The fonts (Departure Mono, IBM Plex Sans, IBM Plex Mono) are under the SIL Open Font License; the licences sit next to them in `src/minimal/fonts/`.
+The home page and `/minimal/achievements/` are pages of their own for search engines: the canonical link is their own address, both are in the sitemaps (`scripts/sitemaps.mjs`), and their titles and descriptions must stay different from the main home page. All other pages repeat one of the main site, point to it with a canonical link and stay out of the sitemap. Writeup and project pages use the same preview cards as the main site (`/og/`), the others use `public/minimal/preview.jpg`. The fonts (Departure Mono, IBM Plex Sans, IBM Plex Mono) are under the SIL Open Font License; the licences sit next to them in `src/minimal/fonts/`.
 
 ## Sample report PDFs and Scout's answers
 
@@ -126,3 +126,9 @@ The home page and `/minimal/achievements/` are pages of their own for search eng
 - `npm run room:test` tries real questions on Scout in the room's Messenger, and checks that nothing in the room passes through anything else. Patterns are in `src/room/os/scout.ts`, answers in `src/room/os/apps/messenger.ts`.
 - `npm run room:resume -- path/to/resume.html` turns the résumé file (the HTML the PDF is printed from) into the document the word processor and the handheld show. Run it whenever the PDF changes. It stops if any word would be left out.
 - What lies in the desk drawers is in `src/room/drawers.ts`. After any change to it, `scene.ts` or `layout.ts`: `npm run room:bake`, then `npm run room:stills`.
+
+## Sitemaps
+
+`scripts/sitemaps.mjs` writes four files at the end of every build: `pages-sitemap.xml`, `writeups-sitemap.xml`, `projects-sitemap.xml`, and `all-sitemaps.xml`, which points at the other three. It reads the finished pages, so there is no list to keep: a page is in when its canonical link is its own address and it is not `noindex`. The build stops when a writeup or project is missing.
+
+A new section on this site needs nothing. A new site or address needs its own sitemap, the `Sitemap:` line in its robots.txt, and submitting once in Search Console.

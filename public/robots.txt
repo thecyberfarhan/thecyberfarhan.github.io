@@ -27,6 +27,7 @@ Allow: /
 User-agent: Google-Extended
 Allow: /
 
-Sitemap: https://thecyberfarhan.github.io/sitemap.xml
-Sitemap: https://thecyberfarhan.github.io/sitemap-index.xml
-Sitemap: https://thecyberfarhan.github.io/sitemap.txt
+Sitemap: https://thecyberfarhan.github.io/all-sitemaps.xml
+Sitemap: https://thecyberfarhan.github.io/pages-sitemap.xml
+Sitemap: https://thecyberfarhan.github.io/writeups-sitemap.xml
+Sitemap: https://thecyberfarhan.github.io/projects-sitemap.xml
