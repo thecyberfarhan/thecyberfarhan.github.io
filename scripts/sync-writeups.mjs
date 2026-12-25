@@ -127,13 +127,17 @@ function safeHref(url) {
   return /^(https?:|mailto:|#|\/|\.\/)/i.test(url) ? url : '#';
 }
 function inline(s) {
+  // code spans are set aside first, so a * inside one is never read as bold or italic
+  const code = [];
   return esc(s)
+    .replace(/`([^`]+)`/g, (_, c) => `\u0000${code.push(c) - 1}\u0000`)
     .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
-    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/(?<![\w*\\/])\*(?=[^\s*])([^*\n]*[^\s*])\*(?![\w*])/g, '<em>$1</em>')
     .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, t, u) => {
       const href = safeHref(u);
       return /^https?:/i.test(href) ? `<a href="${href}" rel="noopener noreferrer nofollow">${t}</a>` : `<a href="${href}">${t}</a>`;
-    });
+    })
+    .replace(/\u0000(\d+)\u0000/g, (_, i) => `<code>${code[i]}</code>`);
 }
 
 function mdToHtml(md) {
