@@ -184,7 +184,7 @@ export function createOs(root: HTMLElement, D: RoomData, hooks: Hooks) {
     async start(quick: boolean, app?: AppId, arg?: string) {
       layout(); const first = !booted; if (first) { booted = true; if (!quick && !calm()) { const b = await boot(); const l = logon(true); b.remove(); await l; } }
       if (app) open(app, arg); else if (first && !wins.length) { if (store.get('nowelcome') !== '1') open('welcome'); else notify('Welcome back', 'Hacking Labs is a good place to start.', () => open('labs')); }
-      if (first && !app && !touch()) setTimeout(() => { if (!root.hidden && !quick) notify('Welcome to Meadow', 'New here? Open Hacking Labs. The first one takes about two minutes.', () => open('labs')); }, 2200);
+      if (first && !app && !touch()) setTimeout(() => { if (!root.hidden && !quick && !wins.some((w) => w.app !== 'welcome')) notify('Welcome to Meadow', 'New here? Open Hacking Labs. The first one takes about two minutes.', () => open('labs')); }, 2200);
     },
     // Esc closes menus, then a message box; with nothing like that open, pressing it twice gets up from the desk
     escape() {
