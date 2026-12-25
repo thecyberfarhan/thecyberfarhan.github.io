@@ -6,10 +6,12 @@
 #screen:not(.pocket) :is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='button'], [type='submit'], [type='color']), textarea, [contenteditable='true']) { cursor: var(--c-text); }
 #screen:not(.pocket) :is(button, input, select):disabled { cursor: var(--c-arrow); } #screen:not(.pocket) a[href] { cursor: var(--c-hand); }
 #screen:not(.pocket).dragging:not(.sizing), #screen:not(.pocket).dragging:not(.sizing) * { cursor: var(--c-move) !important; }
-/* something is opening: the arrow with a small hourglass. The machine is starting: only the hourglass */
-#screen:not(.pocket).busy, #screen:not(.pocket).busy :not(.rz) { animation-name: x-busy; animation-duration: 1.35s; animation-timing-function: step-end; animation-iteration-count: infinite; cursor: url('/room/cursors/busy0.png') 2 2, progress; }
-#screen:not(.pocket) :is(.boot, .boot *) { animation: x-wait 1.35s step-end infinite; cursor: url('/room/cursors/wait0.png') 16 16, wait; }
+/* something is opening: the arrow with a small hourglass. The machine is starting: only the hourglass.
+   Only the screen itself turns it and everything inside takes the pointer from there. An animation on the things inside would push out their own:
+   when it ended, windows would fade in a second time and the clouds would start over */
+#screen:not(.pocket).busy { animation: x-busy 1.35s step-end infinite; cursor: url('/room/cursors/busy0.png') 2 2, progress; } #screen:not(.pocket).busy :not(.rz) { cursor: inherit !important; }
+#screen:not(.pocket) .boot { animation: x-wait 1.35s step-end infinite; cursor: url('/room/cursors/wait0.png') 16 16, wait; } #screen:not(.pocket) .boot * { cursor: inherit; }
 }
 @keyframes x-busy { 0.0% { cursor: url('/room/cursors/busy0.png') 2 2, progress; } 11.11% { cursor: url('/room/cursors/busy1.png') 2 2, progress; } 22.22% { cursor: url('/room/cursors/busy2.png') 2 2, progress; } 33.33% { cursor: url('/room/cursors/busy3.png') 2 2, progress; } 44.44% { cursor: url('/room/cursors/busy4.png') 2 2, progress; } 55.56% { cursor: url('/room/cursors/busy5.png') 2 2, progress; } 66.67% { cursor: url('/room/cursors/busy6.png') 2 2, progress; } 77.78% { cursor: url('/room/cursors/busy7.png') 2 2, progress; } 88.89% { cursor: url('/room/cursors/busy8.png') 2 2, progress; } }
 @keyframes x-wait { 0.0% { cursor: url('/room/cursors/wait0.png') 16 16, wait; } 11.11% { cursor: url('/room/cursors/wait1.png') 16 16, wait; } 22.22% { cursor: url('/room/cursors/wait2.png') 16 16, wait; } 33.33% { cursor: url('/room/cursors/wait3.png') 16 16, wait; } 44.44% { cursor: url('/room/cursors/wait4.png') 16 16, wait; } 55.56% { cursor: url('/room/cursors/wait5.png') 16 16, wait; } 66.67% { cursor: url('/room/cursors/wait6.png') 16 16, wait; } 77.78% { cursor: url('/room/cursors/wait7.png') 16 16, wait; } 88.89% { cursor: url('/room/cursors/wait8.png') 16 16, wait; } }
-@media (prefers-reduced-motion: reduce) { #screen.busy, #screen.busy *, #screen .boot, #screen .boot * { animation-name: none; } }
+@media (prefers-reduced-motion: reduce) { #screen.busy, #screen .boot { animation-name: none; } }
