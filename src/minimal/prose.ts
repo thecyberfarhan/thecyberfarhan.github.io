@@ -34,15 +34,18 @@ export async function prose(html: string) {
     .replace(/<p>&lt;\/details&gt;<\/p>/g, '');
 }
 
-// "(~10 mins)" under a heading moves up beside it
-export function splitTime(html: string) {
-  const m = /^\s*<p class="aside">\(([^<()]{1,40})\)<\/p>/.exec(html);
-  return m ? { time: m[1].replace(/^~\s*/, 'about ').replace(/\bmins?\b/, 'min').replace(/^about 0 min\b.*$/, 'at the start'), html: html.slice(m[0].length) } : { time: '', html };
-}
+// "(~10 mins)" under a heading is left out here, the page says how long it takes to read
+export const dropTime = (html: string) => html.replace(/^\s*<p class="aside">\([^<()]{1,40}\)<\/p>/, '');
 
-export function roman(n: number) {
-  const parts: [number, string][] = [[10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']];
-  let s = '';
-  for (const [v, r] of parts) while (n >= v) { s += r; n -= v; }
-  return s;
+// One long block of text becomes a few short paragraphs, split between sentences and never inside a tag or bracket.
+export function paragraphs(html: string, size = 260) {
+  const parts: string[] = [];
+  let part = '';
+  for (const sentence of html.trim().split(/(?<=[.!?](?:<\/\w+>)?)\s+(?=(?:<\w+>)?[A-Z"'(])/)) {
+    const whole = (['code', 'strong', 'em', 'a'] as const).every((t) => (part.match(new RegExp(`<${t}[ >]`, 'g'))?.length ?? 0) === (part.match(new RegExp(`</${t}>`, 'g'))?.length ?? 0));
+    if (part && whole && part.replace(/<[^>]+>/g, '').length > size * 0.6 && (part + sentence).replace(/<[^>]+>/g, '').length > size) { parts.push(part); part = ''; }
+    part += (part ? ' ' : '') + sentence;
+  }
+  if (part) parts.push(part);
+  return parts.map((t) => `<p>${t}</p>`).join('');
 }

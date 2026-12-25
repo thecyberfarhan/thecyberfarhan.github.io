@@ -1,10 +1,10 @@
 ---
-interface Props { items: { id: string; label: string; n: string }[] }
+interface Props { items: { id: string; label: string }[] }
 const { items } = Astro.props;
 ---
 {items.length > 1 && (
   <nav class="contents" aria-label="On this page">
-    <p>On this page</p>
-    <ol>{items.map((t) => <li><a href={`#${t.id}`}><span aria-hidden="true">{t.n}</span>{t.label}</a></li>)}</ol>
+    <b>On this page</b>
+    <ol>{items.map((t) => <li><a href={`#${t.id}`}>{t.label}</a></li>)}</ol>
   </nav>
 )}

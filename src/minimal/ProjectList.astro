@@ -1,0 +1,12 @@
+---
+import { projectLine } from './short';
+interface Props { items: { name: string; tagline: string; slug?: string; status?: string }[] }
+const { items } = Astro.props;
+---
+<ul class="pairs">
+  {items.map((p) => (
+    <li>{p.slug
+      ? <a href={`/minimal/projects/${p.slug}.html`}><b>{p.name}</b><span>{projectLine(p)}</span></a>
+      : <div><b>{p.name}</b><span>{projectLine(p)} {p.status}.</span></div>}</li>
+  ))}
+</ul>

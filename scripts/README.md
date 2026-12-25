@@ -103,19 +103,18 @@ Everything in the room was made for this site: no copied models, textures, icons
 
 # The minimal site
 
-`/minimal/` is a second version of the site on plain pages: no animation, almost no JavaScript, dark ("iron and gold") and light ("old manuscript"). It reads the same files in `src/data/` as the main site, so new writeups, projects, certificates and journey stops appear there by themselves.
+`/minimal/` is a second version of the site: few words, plain pages, and the Mask on the front, a hooded figure drawn in the letters of resumap's source code. Black is the default and there is a switch to white. It reads the same files in `src/data/` as the main site, so new writeups, projects and certificates appear there by themselves.
 
 | To change | Edit |
 | --- | --- |
-| Colours, spacing, type | `src/minimal/minimal.css` (all of it is nested under `.mn`, so nothing reaches the main site) |
+| Colours, spacing, type | `src/minimal/minimal.css` (all of it is nested under `.mn`, so nothing reaches the main site). Titles only use multiples of 11 pixels, the grid Departure Mono is drawn on |
 | Header, footer, theme switch, copy buttons | `src/layouts/Minimal.astro` |
-| Icons and difficulty shields | the grids in `src/minimal/icons.ts`, one character per pixel |
-| The castle | `src/minimal/art.ts`; `«` and `»` mark the gold parts |
+| The one line beside a writeup or project | `src/minimal/short.ts`. Add one for each new writeup or project, about 56 characters at most; until then its own first sentence is shown |
 | How writeup and README HTML is shown | `src/minimal/prose.ts` |
-| The one-line descriptions in the lists | `src/minimal/gist.ts` |
-| Wax seal and tab icon | `python3 scripts/minimal/seal.py`, which writes `public/minimal/` |
+| The Mask and the tab icon | `python3 scripts/minimal/mask.py ../resumap` (needs numpy and Pillow), which writes `src/minimal/mask.html` and `public/minimal/` |
+| The changing letters | the script in `src/pages/minimal/index.astro`. It stops with reduced motion, in a hidden tab and when the Mask is scrolled away |
 
-Pages that also exist on the main site point search engines there with a canonical link; the others are `noindex`. None of them are in the sitemap. The fonts (Pirata One, Courier Prime, Courier Prime Code) are under the SIL Open Font License; the licences sit next to them in `src/minimal/fonts/`.
+Every page points search engines to the same page on the main site with a canonical link, and none are in the sitemap. The fonts (Departure Mono, IBM Plex Sans, IBM Plex Mono) are under the SIL Open Font License; the licences sit next to them in `src/minimal/fonts/`.
 
 ## Sample report PDFs and Scout's answers
 

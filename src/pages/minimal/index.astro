@@ -1,105 +1,97 @@
 ---
 import Minimal from '../../layouts/Minimal.astro';
-import Leaf from '../../minimal/Leaf.astro';
 import WriteupRow from '../../minimal/WriteupRow.astro';
-import { CASTLE_WIDE, CASTLE_NARROW } from '../../minimal/art';
-import { SITE, STATS, ABOUT, METHOD, CERTS, CONTACT_FACTS, JOURNEY, TOOL_PHASES, TECHNIQUES, FEATURED_PROJECT, writeups, syncedProjects, manualProjects } from '../../data/site';
-import { DRIVERS, MODELS } from '../../data/ai';
+import ProjectList from '../../minimal/ProjectList.astro';
+import mask from '../../minimal/mask.html?raw';
+import { SITE, CERTS, JOURNEY, writeups, syncedProjects, manualProjects } from '../../data/site';
 
-const draw = (rows: string[]) => rows.map((r) => r.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/«/g, '<b>').replace(/»/g, '</b>')).join('\n');
-const fact = (k: string) => CONTACT_FACTS.find(([name]) => name === k)?.[1];
 const cards = JOURNEY.flatMap((r) => r.cards);
-const now = cards.find((c) => c.now);
-const open = cards.find((c) => c.title === 'Open to work');
-const cpent = CERTS[0];
-const win = CERTS.find((c) => c.result === '1st place');
-// the featured tool first, then the newest
-const featured = [...syncedProjects.filter((p) => p.kind !== 'Personal')]
-  .sort((a, b) => Number(b.slug === FEATURED_PROJECT) - Number(a.slug === FEATURED_PROJECT) || (b.pushedAt ?? '').localeCompare(a.pushedAt ?? ''))
-  .slice(0, 4);
-const projectCount = syncedProjects.length + manualProjects.length;
+const [role, place] = cards.find((c) => c.now)?.title.split(', ') ?? [];
+const looking = cards.some((c) => c.title === 'Open to work');
+const now = [place && `${role.replace('Intern', 'intern')} at ${place}.`, looking && 'Looking for a junior pentest role.'].filter(Boolean).join(' ');
+const SHOWN = ['isitatrap', 'resumap', 'apicheck', 'idorproof'];
+const shown = SHOWN.map((slug) => syncedProjects.find((p) => p.slug === slug)).filter((p) => !!p);
 ---
-<Minimal
-  title="Farhan Hussain, penetration tester | Minimal"
-  description={`Farhan Hussain, CPENT-certified web and API penetration tester. ${STATS.writeups} writeups, ${projectCount} projects, certificates and contact, on plain pages.`}
-  section="home" full="/" mirror
->
-  <div class="cover">
-    <pre class="castle wide" aria-hidden="true" set:html={draw(CASTLE_WIDE)} />
-    <pre class="castle narrow" aria-hidden="true" set:html={draw(CASTLE_NARROW)} />
-    <h1>{SITE.name}</h1>
-    <p class="what">Web and API penetration tester, CPENT certified</p>
-    <p class="say">{ABOUT.statement}</p>
-    <div class="btns">
-      <a class="btn" href={`mailto:${SITE.email}`}>Email me</a>
-      <a class="btn" href={SITE.resume}>Résumé (PDF)</a>
+<Minimal title="Farhan Hussain, penetration tester | Minimal" description="Farhan Hussain breaks into web apps and APIs, with permission, and writes down how to fix them. Writeups, projects and certificates." section="home" full="/">
+  <div class="lead">
+    <pre class="mask" id="mask" role="img" aria-label="A hooded figure in a cracked mask, drawn in the letters of resumap's source code" set:html={mask} />
+    <div>
+      <h1>{SITE.name}</h1>
+      <p>I break into web apps and APIs, with permission, and write down how to fix them.</p>
+      <p>{now}</p>
+      <div class="links">
+        <a href={SITE.github}>GitHub</a><a href={SITE.linkedin}>LinkedIn</a><a href={SITE.tryhackme}>TryHackMe</a><a href={`mailto:${SITE.email}`}>Email</a><a href={SITE.resume}>Résumé</a>
+      </div>
     </div>
   </div>
 
-  <Leaf title="At a glance" icon="castle">
-    <dl class="facts">
-      {now && <><dt>Now</dt><dd>{now.title}. {now.short}</dd></>}
-      {open && <><dt>Looking for</dt><dd>{open.short}</dd></>}
-      <dt>Certified</dt><dd>{cpent.title}, {cpent.detail}, {cpent.issuer}, {cpent.when}</dd>
-      {win && <><dt>Won</dt><dd>{win.result} at {win.title}. {win.detail}</dd></>}
-      <dt>TryHackMe</dt><dd><a href={SITE.tryhackme}>Top {STATS.thmRank}%</a>, {STATS.rooms}+ rooms</dd>
-      <dt>Available</dt><dd>{fact('Availability')}</dd>
-      <dt>Where</dt><dd>{fact('Location')}</dd>
-      <dt>Languages</dt><dd>{fact('Languages')}</dd>
-      <dt>Email</dt><dd><a href={`mailto:${SITE.email}`}>{SITE.email}</a></dd>
-    </dl>
-  </Leaf>
+  <section class="part">
+    <h2>Writeups</h2>
+    <ul>{writeups.slice(0, 8).map((w) => <WriteupRow w={w} />)}</ul>
+    <p class="more"><a href="/minimal/writeups/">All {writeups.length} writeups</a></p>
+  </section>
 
-  <Leaf title="Writeups" icon="sword">
-    <ul class="list">{writeups.slice(0, 5).map((w) => <WriteupRow w={w} />)}</ul>
-    <p class="more"><a href="/minimal/writeups/">All {STATS.writeups} writeups</a></p>
-  </Leaf>
+  <section class="part">
+    <h2>Projects</h2>
+    <ProjectList items={shown} />
+    <p class="more"><a href="/minimal/projects/">All {syncedProjects.length + manualProjects.length} projects</a></p>
+  </section>
 
-  <Leaf title="Projects" icon="anvil">
-    <ul class="list">
-      {featured.map((p) => (
-        <li>
-          <div><a class="name" href={`/minimal/projects/${p.slug}.html`}>{p.name}</a><span class="line">{p.tagline}</span></div>
-          <div class="side"><span>{p.language}</span>{p.stats?.tests && <span>{p.stats.tests} tests</span>}</div>
-        </li>
-      ))}
-    </ul>
-    <p class="more"><a href="/minimal/projects/">All {projectCount} projects</a></p>
-  </Leaf>
-
-  <Leaf title="Certificates" icon="shield">
-    <ul class="list">
+  <section class="part" id="certificates">
+    <h2>Certificates</h2>
+    <ul class="pairs certs">
       {CERTS.map((c) => (
-        <li><div><strong>{c.title}</strong><span class="line">{c.detail}</span></div><div class="side"><span>{c.result}</span><span>{c.when}</span></div></li>
+        <li><div>
+          <b>{c.result === '1st place' ? `1st place, ${c.title}` : c.title}</b>
+          <span>{c.detail?.startsWith('As a team') && 'With my team. '}{c.issuer}, {c.when.replace(/^0/, '')}{c.copyId && `. ID ${c.copyId}`}</span>
+          <p>{c.files?.slice(0, 1).map(([label, href]) => <a href={href} aria-label={`${c.title}, ${label.toLowerCase()} (PDF)`}>PDF</a>)}{c.verify && <a href={c.verify} aria-label={`Verify ${c.title}`}>Verify</a>}</p>
+        </div></li>
       ))}
     </ul>
-    <p class="more"><a href="/minimal/certificates/">Download or verify them</a></p>
-  </Leaf>
+  </section>
 
-  <Leaf title="How I test" icon="key">
-    <ol class="steps">{METHOD.map((m) => <li><strong>{m.title}.</strong> {m.body}</li>)}</ol>
-    <p>What you get at the end: <a href={SITE.report}>a sample report</a> written for managers and <a href={SITE.appendix}>its technical appendix</a> for the IT team. Both are PDFs about a fictional company.</p>
-  </Leaf>
-
-  <Leaf title="Tools" icon="axe">
-    <dl class="facts">
-      {TOOL_PHASES.map((p) => <><dt>{p.phase}</dt><dd>{p.tools.map(([name, note]) => (/basics/.test(note) ? `${name} (basics, in labs)` : name)).join(', ')}</dd></>)}
-      <dt>Techniques</dt><dd>{TECHNIQUES.join(', ')}</dd>
-    </dl>
-  </Leaf>
-
-  <Leaf title="Journey" icon="banner">
-    <p>{cards.find((c) => c.kicker === 'The one that stuck')?.body}</p>
-    <p class="more"><a href="/minimal/journey/">The whole road, from 2023 to now</a></p>
-  </Leaf>
-
-  <Leaf title="AI" icon="helm">
-    <p>{ABOUT.columns.find((c) => c.title === 'What I build')?.body}</p>
-    <p class="more"><a href="/minimal/ai/">{MODELS.length} local models tested, {DRIVERS.length} in daily use</a></p>
-  </Leaf>
-
-  <Leaf title="Contact" icon="letter">
-    <p>{open?.body}</p>
-    <p class="more"><a href={`mailto:${SITE.email}`}>{SITE.email}</a></p>
-  </Leaf>
+  <p slot="foot">The Mask is written in the source code of <a href="/minimal/projects/resumap.html">resumap</a>. My journey and AI work are on the <a href="/">full site</a>.</p>
 </Minimal>
+
+<script>
+  // The letters of the Mask scramble and settle once, then a few at a time forget themselves and come back.
+  // Nothing runs with reduced motion, in a hidden tab, or once the Mask is scrolled away.
+  const box = document.getElementById('mask')!;
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const nodes = [...box.querySelectorAll('i')].map((i) => i.firstChild as Text);
+  const own = nodes.map((n) => n.data);
+  const signs = 'abcdefghijklmnopqrstuvwxyz(){}[]=+*/_.:;#$%&<>0123456789';
+  const noise = (s: string) => s.replace(/\S/g, () => signs[(Math.random() * signs.length) | 0]);
+  let open = nodes.map((_, i) => i), due = nodes.map((_, i) => (i / nodes.length) * 1500 + Math.random() * 700);
+  let away: number[] = [], frame = 0, timer = 0, start = 0, seen = true;
+  const settle = (t: number) => {
+    start ||= t;
+    open = open.filter((i) => {
+      if (t - start > due[i]) { nodes[i].data = own[i]; return false; }
+      if (Math.random() < 0.25) nodes[i].data = noise(own[i]);
+      return true;
+    });
+    frame = open.length ? requestAnimationFrame(settle) : 0;
+    if (!frame) run();
+  };
+  const flicker = () => {
+    for (const i of away) nodes[i].data = own[i];
+    away = Array.from({ length: 26 }, () => (Math.random() * nodes.length) | 0);
+    for (const i of away) nodes[i].data = noise(own[i]);
+  };
+  const stop = () => {
+    cancelAnimationFrame(frame); clearInterval(timer);
+    frame = timer = 0; open = []; away = [];
+    nodes.forEach((n, i) => { if (n.data !== own[i]) n.data = own[i]; });
+  };
+  const run = () => {
+    if (calm.matches || document.hidden || !seen) return stop();
+    if (open.length) frame ||= requestAnimationFrame(settle);
+    else timer ||= setInterval(flicker, 240);
+  };
+  if (!calm.matches && !document.hidden) for (const n of nodes) n.data = noise(n.data);
+  document.addEventListener('visibilitychange', run);
+  calm.addEventListener('change', run);
+  new IntersectionObserver(([e]) => { seen = e.isIntersecting; run(); }).observe(box);
+  run();
+</script>

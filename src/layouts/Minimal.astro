@@ -1,62 +1,55 @@
 ---
-// The minimal version of the site, at /minimal/: the same data as the main site on plain ruled pages.
-// No animation. Scripts are only the theme switch, the writeup filters and the copy buttons, and every
-// page reads fine without them. How the parts fit together: scripts/README.md, "The minimal site".
+// The minimal version of the site, at /minimal/: the same data as the main site on plain black or white pages.
+// Every page reads fine without JavaScript. How the parts fit together: scripts/README.md, "The minimal site".
 import '../minimal/minimal.css';
-import gothic from '../minimal/fonts/pirata-one-400.woff2?url';
-import text from '../minimal/fonts/courier-prime-400.woff2?url';
-import { iconRows, pixels } from '../minimal/icons';
+import title from '../minimal/fonts/departure-mono-400.woff2?url';
+import text from '../minimal/fonts/ibm-plex-sans-400.woff2?url';
 import { SITE } from '../data/site';
 
-type Section = 'home' | 'writeups' | 'projects' | 'journey' | 'certificates' | 'ai' | 'contact';
 interface Props {
   title: string;
   description: string;
-  section: Section;
-  full: string;          // the same content on the main site, for the link at the foot of the page
-  mirror?: boolean;      // the main site has a page of its own for this, so search engines are sent there
+  section: 'home' | 'writeups' | 'projects';
+  full: string;          // the same content on the main site: search engines are sent there, and the foot of the page links to it
   ogImage?: string;
 }
-const { title, description, section, full, mirror = false, ogImage = '/assets/og-card.jpg' } = Astro.props;
-const links: [Section, string, string][] = [
+const { section, full, ogImage = '/assets/og-card.jpg' } = Astro.props;
+const links: [string, string, string][] = [
   ['writeups', 'Writeups', '/minimal/writeups/'],
   ['projects', 'Projects', '/minimal/projects/'],
-  ['certificates', 'Certificates', '/minimal/certificates/'],
-  ['journey', 'Journey', '/minimal/journey/'],
-  ['ai', 'AI', '/minimal/ai/'],
-  ['contact', 'Contact', '/minimal/contact/'],
+  ['certificates', 'Certificates', '/minimal/#certificates'],
 ];
+const here = Astro.url.pathname.replace(/(index)?(\.html)?$/, '').replace(/\/$/, '');
 const abs = (p: string) => new URL(p, SITE.url).href;
-const candle = iconRows('candle');
 ---
 <!doctype html>
 <html lang="en" class="mn" data-theme="dark">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>{title}</title>
-  <meta name="description" content={description} />
-  {mirror ? <link rel="canonical" href={abs(full)} /> : <meta name="robots" content="noindex, follow" />}
+  <title>{Astro.props.title}</title>
+  <meta name="description" content={Astro.props.description} />
+  <link rel="canonical" href={abs(full)} />
   <meta name="author" content={SITE.name} />
-  <meta name="theme-color" content="#0f0e0c" />
+  <meta name="theme-color" content="#000000" />
   <meta name="referrer" content="strict-origin-when-cross-origin" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content={SITE.name} />
-  <meta property="og:title" content={title} />
-  <meta property="og:description" content={description} />
+  <meta property="og:title" content={Astro.props.title} />
+  <meta property="og:description" content={Astro.props.description} />
   <meta property="og:image" content={abs(ogImage)} />
   <meta name="twitter:card" content="summary_large_image" />
   <link rel="icon" href="/minimal/tab.svg" type="image/svg+xml" />
   <link rel="icon" href="/minimal/tab-48.png" type="image/png" sizes="48x48" />
   <link rel="apple-touch-icon" href="/minimal/touch-180.png" />
-  <link rel="preload" href={gothic} as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href={title} as="font" type="font/woff2" crossorigin />
   <link rel="preload" href={text} as="font" type="font/woff2" crossorigin />
   <script is:inline>
     // dark unless the visitor chose light here before; set before first paint so nothing flashes
     try {
       if (localStorage.getItem('fh-minimal-theme') === 'light') {
         document.documentElement.dataset.theme = 'light';
-        document.querySelector('meta[name=theme-color]').content = '#ece2cb';
+        document.querySelector('meta[name=theme-color]').content = '#ffffff';
       }
     } catch (e) {}
   </script>
@@ -64,34 +57,26 @@ const candle = iconRows('candle');
 <body>
   <a class="skip" href="#main">Skip to content</a>
   <header class="top">
-    <a class="home" href="/minimal/" aria-current={section === 'home' ? 'page' : undefined}>{SITE.name}</a>
+    {section !== 'home' && <a class="me" href="/minimal/">{SITE.name}</a>}
     <nav aria-label="Main">
-      {links.map(([id, label, href]) => <a href={href} aria-current={section === id ? (Astro.url.pathname.replace(/\/$/, '').endsWith(id) ? 'page' : 'true') : undefined}>{label}</a>)}
-      <a href={SITE.resume}>Résumé</a>
-      <button type="button" id="theme" hidden><svg viewBox="0 0 20 20" shape-rendering="crispEdges" aria-hidden="true"><path d={pixels(candle, '#') + pixels(candle, '+')} /></svg><span>Light</span></button>
+      {links.map(([id, label, href]) => <a href={href} aria-current={section === id ? (here.endsWith(id) ? 'page' : 'true') : undefined}>{label}</a>)}
+      <button type="button" id="theme" hidden>Light</button>
     </nav>
   </header>
   <main id="main">
     <slot />
   </main>
   <footer class="foot">
-    <img src="/minimal/seal.svg" width="88" height="88" alt="Wax seal with the initials FH" loading="lazy" />
-    <p>{SITE.name}, web and API penetration tester</p>
-    <ul>
-      <li><a href={`mailto:${SITE.email}`}>{SITE.email}</a></li>
-      <li><a href={SITE.linkedin}>LinkedIn</a></li>
-      <li><a href={SITE.github}>GitHub</a></li>
-      <li><a href={full}>This page on the full site</a></li>
-    </ul>
+    <slot name="foot"><p><a href={full}>This page on the full site</a></p></slot>
   </footer>
   <script>
     const root = document.documentElement;
     const btn = document.getElementById('theme') as HTMLButtonElement;
     const show = () => {
       const light = root.dataset.theme === 'light';
-      btn.lastElementChild!.textContent = light ? 'Dark' : 'Light';
+      btn.textContent = light ? 'Dark' : 'Light';
       btn.setAttribute('aria-label', light ? 'Dark theme' : 'Light theme');
-      document.querySelector<HTMLMetaElement>('meta[name=theme-color]')!.content = light ? '#ece2cb' : '#0f0e0c';
+      document.querySelector<HTMLMetaElement>('meta[name=theme-color]')!.content = light ? '#ffffff' : '#000000';
     };
     btn.addEventListener('click', () => {
       root.dataset.theme = root.dataset.theme === 'light' ? 'dark' : 'light';
