@@ -3,10 +3,13 @@ import { store } from './ui';
 let ctx: AudioContext | null = null, master: GainNode, fx: GainNode, own: GainNode, drops: GainNode, tape: GainNode, meter: AnalyserNode, noiseBuf: AudioBuffer;
 // remembered from the last visit. A browser stays silent until the first click or key, so nothing is started before that
 let muted = store.get('sound') !== '1'; const allowed = () => navigator.userActivation?.hasBeenActive ?? true; const heard = new Uint8Array(32);
-export const TAPES = [
-  { name: 'Night shift', bpm: 72, chords: [[50, 57, 60, 64, 65], [43, 53, 57, 59, 64], [48, 55, 59, 62, 64], [45, 52, 55, 60, 64]], lead: [76, 74, 72, 69, 67, 72, 74, 79], swing: 0.16 },
-  { name: 'Canal road', bpm: 84, chords: [[45, 55, 60, 64, 71], [41, 53, 57, 60, 67], [48, 55, 60, 64, 67], [43, 50, 59, 62, 69]], lead: [72, 71, 67, 64, 69, 67, 64, 62], swing: 0.1 },
-  { name: 'First monsoon', bpm: 64, chords: [[53, 57, 60, 64, 67], [52, 55, 59, 62, 67], [50, 57, 60, 65, 69], [48, 55, 59, 64, 67]], lead: [79, 76, 72, 74, 71, 69, 72, 67], swing: 0.2 },
+type Kit = 'tabla' | 'dhol' | 'soft' | 'club'; interface Piece { name: string; bpm: number; chords: number[][]; lead: number[]; swing: number; kit: Kit }
+// one piece per cassette, in the order of tapes.ts, so no two of them sound alike
+export const TAPES: Piece[] = [
+  { name: 'Night shift', bpm: 96, chords: [[50, 57, 62], [50, 57, 62], [48, 55, 60], [50, 57, 62]], lead: [62, 63, 66, 67, 69, 70, 72, 74], swing: 0, kit: 'tabla' },
+  { name: 'Canal road', bpm: 104, chords: [[45, 52, 57], [45, 52, 57], [43, 50, 55], [45, 52, 57]], lead: [69, 69, 72, 74, 72, 69, 67, 69], swing: 0.12, kit: 'dhol' },
+  { name: 'First monsoon', bpm: 64, chords: [[53, 57, 60, 64, 67], [52, 55, 59, 62, 67], [50, 57, 60, 65, 69], [48, 55, 59, 64, 67]], lead: [79, 76, 72, 74, 71, 69, 72, 67], swing: 0.2, kit: 'soft' },
+  { name: 'Power cut', bpm: 128, chords: [[45, 57, 60, 64], [41, 53, 57, 60], [48, 55, 60, 64], [43, 55, 59, 62]], lead: [81, 76, 79, 76, 81, 84, 79, 76], swing: 0, kit: 'club' },
 ];
 // the channels of the volume control: sounds, tapes, rain
 type Channel = 'fx' | 'tape' | 'rain'; const heardMix = new Set<() => void>(); export const mix = { v: { fx: 1, tape: 1, rain: 1, ...(() => { try { return JSON.parse(store.get('set-mix') ?? '{}') as object; } catch { return {}; } })() } as Record<Channel, number>, set(k: Channel, x: number) { mix.v[k] = x; store.set('set-mix', JSON.stringify(mix.v)); if (ctx) (k === 'fx' ? fx : k === 'tape' ? own : drops).gain.value = x; heardMix.forEach((f) => f()); }, on(f: () => void) { heardMix.add(f); } };
@@ -50,10 +53,31 @@ export function sfx(n: Sfx) {
     case 'boot': hiss(t, 0.5, 0.05, 300, 'lowpass', fx); pad([98, 196, 293.7, 440], t + 0.1, 3.4, 0.02); pad([110, 277.2, 370, 554.4], t + 1.5, 3, 0.018); [[587.3, 0.35], [880, 0.62], [740, 1.02], [1108.7, 1.55], [1174.7, 2.05]].forEach(([f, d]) => chime(f, t + d, 1.9, 0.045)); break;
   }
 }
-// ---- the tape deck: soft chords, bass, brushed drums and a sparse tune, written bar by bar as it plays
+// ---- the tape deck: every piece is written beat by beat as it plays. Three have their own drums and lead, the slow one is chords and brushes
+const drums: Record<Exclude<Kit, 'soft'>, (T: Piece, ch: number[], b: number, t: number, s: number) => void> = {
+  // a held harmonium, tabla in eights and claps on two and four
+  tabla(T, ch, b, t, s) {
+    if (b === 0) ch.forEach((n) => { tone(hz(n), t, s * 4.3, 0.05, { type: 'sawtooth', attack: 0.12, to: tape, cut: 1300 }); tone(hz(n) * 1.004, t, s * 4.3, 0.03, { type: 'square', attack: 0.15, to: tape, cut: 900 }); });
+    for (const [o, low] of [[[0, 1], [0.5, 0], [0.75, 0]], [[0, 0], [0.5, 1]], [[0, 0], [0.25, 0], [0.5, 0]], [[0, 0], [0.5, 1], [0.75, 1]]][b]) { const at = t + o * s; if (low) tone(92, at, 0.3, 0.34, { slide: 128, to: tape }); else { tone(372, at, 0.13, 0.16, { type: 'triangle', to: tape }); hiss(at, 0.02, 0.12, 3000, 'bandpass', tape, 1.4); } }
+    if (b % 2) for (const d of [0, 0.011, 0.023]) hiss(t + d, 0.09, 0.13, 1500, 'bandpass', tape, 0.9);
+    const i = Math.floor(Math.random() * 6); [0, 0.5].forEach((o, k) => { if (Math.random() < 0.72) tone(hz(T.lead[i + k]), t + o * s, s * 0.6, 0.09, { type: 'sawtooth', attack: 0.03, to: tape, cut: 2300 }); });
+  },
+  // dhol: a deep left hand, a sharp right hand, and a plucked tumbi line that repeats
+  dhol(T, ch, b, t, s) {
+    const g = 0.5 + T.swing; for (const o of [[0], [g], [0, g], [g]][b]) tone(76, t + o * s, 0.3, 0.46, { slide: 48, to: tape }); for (const o of [0, 0.25, g, 0.8]) { hiss(t + o * s, 0.035, o === g ? 0.24 : 0.12, 2900, 'bandpass', tape, 1.8); tone(520, t + o * s, 0.05, 0.07, { type: 'triangle', to: tape }); }
+    [0, g].forEach((o, k) => tone(hz(T.lead[(b * 2 + k) % 8] + (beat % 16 > 11 ? 3 : 0)), t + o * s, 0.24, 0.12, { type: 'square', attack: 0.002, to: tape, cut: 2900 })); if (b === 0) tone(hz(ch[0] - 12), t, s * 2, 0.2, { type: 'triangle', to: tape, cut: 500 });
+  },
+  // four on the floor, a pumping bass and quick notes on top
+  club(T, ch, b, t, s) {
+    tone(150, t, 0.2, 0.5, { slide: 42, to: tape }); hiss(t + s / 2, 0.05, 0.13, 8000, 'highpass', tape); if (b % 2) hiss(t, 0.13, 0.22, 1900, 'bandpass', tape, 0.7);
+    for (const o of [0.25, 0.5, 0.75]) tone(hz(ch[0] - 12), t + o * s, s * 0.22, 0.2, { type: 'sawtooth', to: tape, cut: 620 }); ch.slice(1).forEach((n) => tone(hz(n), t + s / 2, s * 0.4, 0.05, { type: 'sawtooth', to: tape, cut: 2400 }));
+    [0, 0.25, 0.5, 0.75].forEach((o, k) => { if ((beat * 4 + k) % 3 !== 2) tone(hz(T.lead[(beat * 4 + k) % 8]), t + o * s, s * 0.22, 0.055, { type: 'square', to: tape, cut: 3000 }); });
+  },
+};
 function bar() {
   const c = ctx!; const T = TAPES[deck.tape], s = 60 / T.bpm; while (next < c.currentTime + 0.35) {
     const b = beat % 4, ch = T.chords[Math.floor(beat / 4) % T.chords.length], t = next, w = () => (Math.random() - 0.5) * 0.02;
+    if (T.kit !== 'soft') { drums[T.kit](T, ch, b, t, s); beat++; next += s; continue; }
     if (b === 0) { ch.forEach((n, i) => { const at = t + i * 0.018 + 0.01; tone(hz(n), at, s * 4.2, 0.075, { attack: 0.03, to: tape }); tone(hz(n), at, s * 3.2, 0.028, { type: 'triangle', attack: 0.02, to: tape, cut: 1100 }); tone(hz(n) * 2.003, at, s * 1.6, 0.012, { to: tape }); }); }
     if (b === 0 || (b === 2 && Math.random() < 0.7)) tone(hz(ch[0] - 12), t, s * 1.5, 0.2, { type: 'triangle', attack: 0.012, to: tape, cut: 420 });
     if (b === 0 || b === 2) tone(118, t, 0.2, 0.32, { slide: 44, to: tape }); if (b === 1 || b === 3) hiss(t + w(), 0.16, 0.12, 1700, 'bandpass', tape, 0.7);

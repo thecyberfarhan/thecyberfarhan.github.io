@@ -3,7 +3,7 @@
 import { h, link, copy, store, calm, touch, wipe } from './ui';
 import { sfx, sound, play, deck, level, onDeck, rain, TAPES, vol, mix } from './audio';
 import { tape } from './player';
-import { CASSETTES, songUrl } from './tapes';
+import { CASSETTES } from './tapes';
 import { createOs, type Hooks, type Os } from './os/shell';
 import { createPocket } from './os/pocket';
 import { APPS, HIDDEN, warm, type AppId } from './os/registry';
@@ -142,7 +142,7 @@ function closeDeck() { setDeck('off'); if (tape.n >= 0) tape.stop(); else if (de
 // the box by the radio: pick a tape the way you pick up the résumé
 function openBox() {
   sfx('drawer'); let at = tape.n >= 0 && !tape.cassette.hidden ? tape.n : 0; const list = h('div.tapes'), paint = () => { if (tape.n >= 0 && !tape.cassette.hidden) at = tape.n; const c = CASSETTES[at]; list.replaceChildren(h('div.k7s', null, tape.list.map((x) => { const i = CASSETTES.indexOf(x), now = tape.n === i; return h('button.k7', { type: 'button', class: `k7${now && tape.on ? ' on' : ''}${i === at ? ' at' : ''}`, style: `--p:${x.paper};--i:${x.ink}`, 'aria-label': now && tape.on ? `Pause ${x.name}` : `Play ${x.name}`, onclick: () => { if (now) tape.toggle(); else putTape(i); } }, h('b', null, x.label), h('span', null, h('i'), h('i'))); })),
-    h('div.tracks', null, h('div.trackh', { 'aria-hidden': 'true' }, h('span', null, 'Song'), h('span', null, 'Artist')), h('ol', { 'aria-label': `Songs on ${c.name}` }, c.songs.map((x, k) => h('li', null, x.file ? h('button', { type: 'button', class: tape.n === at && tape.song === k ? 'on' : '', onclick: () => putTape(at, k) }, h('b', null, x.title), h('span', null, x.by)) : h('a', { href: songUrl(x), target: '_blank', rel: 'noopener', title: `Hear ${x.title} on Spotify` }, h('b', null, x.title), h('span', null, x.by))))))); };
+    h('div.tracks', null, h('div.trackh', { 'aria-hidden': 'true' }, h('span', null, 'Song'), h('span', null, 'Artist')), h('ol', { 'aria-label': `Songs on ${c.name}` }, c.songs.map((x, k) => h('li', null, x.file ? h('button', { type: 'button', class: tape.n === at && tape.song === k ? 'on' : '', onclick: () => putTape(at, k) }, h('b', null, x.title), h('span', null, x.by)) : h('div', null, h('b', null, x.title), h('span', null, x.by))))))); };
   paint(); shutters.push(tape.watch(paint)); openCard('Box of tapes', [P('What I listen to. Press a tape to play it.'), list], { p: [-0.58, 1.12, -0.36], l: [-0.66, 0.815, -0.915], fov: 38 });
 }
 // ---------------------------------------------------------------- the printer
