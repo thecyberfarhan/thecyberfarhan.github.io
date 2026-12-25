@@ -32,6 +32,6 @@ if (only !== 'room') {
   await js(`localStorage.clear(); 0`); await send('Emulation.setDefaultBackgroundColorOverride', {}); if (only === 'desk') { ws.close(); chrome.kill(); await sleep(300); rmSync(dir, { recursive: true, force: true }); console.log('desktop pictures written'); process.exit(0); }
 }
 const wide = await shot(1600, 747, { p: [0.2, 1.42, 1.75], l: [-0.62, 0.86, -0.9], fov: 39 }); for (const w of [700, 1200]) await sharp(wide).resize(w).webp({ quality: 80 }).toFile(join(out, `still-${w}.webp`));
-await sharp(await shot(1600, 900)).webp({ quality: 74 }).toFile(join(out, 'still.webp'));
+const still = await shot(1600, 900); await sharp(still).webp({ quality: 74 }).toFile(join(out, 'still.webp')); await sharp(still).resize(640).webp({ quality: 70 }).toFile(join(out, 'still-blur.webp')); // the second one is only ever seen blurred, while the room loads
 await sharp(await shot(1200, 630, { p: [0.42, 1.44, 1.75], l: [-0.02, 1.13, -0.9], fov: 41 })).jpeg({ quality: 84, mozjpeg: true }).toFile(join(out, 'og.jpg'));
 ws.close(); chrome.kill(); await sleep(300); rmSync(dir, { recursive: true, force: true }); console.log('stills written to public/room/');

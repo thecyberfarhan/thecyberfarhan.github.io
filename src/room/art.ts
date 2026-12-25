@@ -84,8 +84,8 @@ const draw: Partial<Record<ArtKey, (g: G, w: number, h: number, D: RoomData) => 
   // the classic ball: twelve black patches, and the seams between the white ones
   ball(g, w, h) {
     const p = (1 + Math.sqrt(5)) / 2, V = [[0, 1, p], [0, -1, p], [0, 1, -p], [0, -1, -p], [1, p, 0], [-1, p, 0], [1, -p, 0], [-1, -p, 0], [p, 0, 1], [-p, 0, 1], [p, 0, -1], [-p, 0, -1]].map((v) => { const l = Math.hypot(...v); return v.map((q) => q / l); });
-    const k = 2, W = w * k, H = h * k, im = g.createImageData(W, H), L = (a: number[], b: number[]) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const a = (x / W) * Math.PI * 2, t = (0.5 - y / H) * Math.PI, d = [Math.sin(a) * Math.cos(t), Math.sin(t), Math.cos(a) * Math.cos(t)], s = V.map((v) => L(v, d)).sort((m, n) => n - m); const pent = s[0] > 0.9355, seam = s[0] - s[1] < 0.016 && !pent, rim = Math.abs(s[0] - 0.9355) < 0.004, c = pent ? [26, 29, 34] : seam || rim ? [120, 124, 130] : [236, 238, 236], i = (y * W + x) * 4; im.data[i] = c[0]; im.data[i + 1] = c[1]; im.data[i + 2] = c[2]; im.data[i + 3] = 255; }
+    const k = 2, W = w * k, H = h * k, im = g.createImageData(W, H), d = [0, 0, 0], L = (a: number[], b: number[]) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const a = (x / W) * Math.PI * 2, t = (0.5 - y / H) * Math.PI; d[0] = Math.sin(a) * Math.cos(t); d[1] = Math.sin(t); d[2] = Math.cos(a) * Math.cos(t); let s0 = -2, s1 = -2; for (const v of V) { const q = L(v, d); if (q > s0) { s1 = s0; s0 = q; } else if (q > s1) s1 = q; } const pent = s0 > 0.9355, seam = s0 - s1 < 0.016 && !pent, rim = Math.abs(s0 - 0.9355) < 0.004, c = pent ? [26, 29, 34] : seam || rim ? [120, 124, 130] : [236, 238, 236], i = (y * W + x) * 4; im.data[i] = c[0]; im.data[i + 1] = c[1]; im.data[i + 2] = c[2]; im.data[i + 3] = 255; }
     const c2 = document.createElement('canvas'); c2.width = W; c2.height = H; c2.getContext('2d')!.putImageData(im, 0, 0); g.drawImage(c2, 0, 0, w, h);
   },
   now(g, w, h, D) {

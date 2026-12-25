@@ -9,14 +9,16 @@ import { TOWN } from './town';
 export function detailTexture(n = 512) {
   const d = new Uint8Array(n * n * 4); let s = 9;
   const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
-  const lattice = (cx: number, cy: number) => { const g = Float32Array.from({ length: cx * cy }, rnd); return (x: number, y: number) => { const fx = (x / n) * cx, fy = (y / n) * cy, ix = Math.floor(fx), iy = Math.floor(fy), tx = fx - ix, ty = fy - iy, a = tx * tx * (3 - 2 * tx), b = ty * ty * (3 - 2 * ty), q = (i: number, j: number) => g[((j + cy) % cy) * cx + ((i + cx) % cx)]; return (q(ix, iy) * (1 - a) + q(ix + 1, iy) * a) * (1 - b) + (q(ix, iy + 1) * (1 - a) + q(ix + 1, iy + 1) * a) * b; }; };
+  const lattice = (cx: number, cy: number) => { const g = Float32Array.from({ length: cx * cy }, rnd); const X0 = new Uint16Array(n), X1 = new Uint16Array(n), A = new Float64Array(n); for (let x = 0; x < n; x++) { const f = (x / n) * cx, i = Math.floor(f), t = f - i; X0[x] = i % cx; X1[x] = (i + 1) % cx; A[x] = t * t * (3 - 2 * t); }
+    let row = -1, r0 = 0, r1 = 0, b = 0; return (x: number, y: number) => { if (y !== row) { row = y; const f = (y / n) * cy, i = Math.floor(f), t = f - i; r0 = (i % cy) * cx; r1 = ((i + 1) % cy) * cx; b = t * t * (3 - 2 * t); } const a = A[x], i0 = X0[x], i1 = X1[x]; return (g[r0 + i0] * (1 - a) + g[r0 + i1] * a) * (1 - b) + (g[r1 + i0] * (1 - a) + g[r1 + i1] * a) * b; }; };
   const w1 = lattice(3, 40), w2 = lattice(8, 150), w3 = lattice(4, 9), p1 = lattice(12, 12), p2 = lattice(48, 48), p3 = lattice(140, 140);
+  const wave = Float64Array.from({ length: n }, (_, x) => Math.sin((x / n) * 128 * Math.PI));
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
     const i = (y * n + x) * 4, bend = w3(x, y) * 26;
     const ring = 0.5 + 0.5 * Math.sin(((y + bend) / n) * Math.PI * 2 * 14);
     d[i] = 255 * Math.min(1, 0.3 * ring + 0.4 * w1(x, y) + 0.3 * w2(x, y));
     d[i + 1] = 255 * (0.4 * p1(x, y) + 0.35 * p2(x, y) + 0.25 * p3(x, y));
-    const u = (x / n) * 128 * Math.PI, v = (y / n) * 128 * Math.PI; d[i + 2] = 255 * (0.5 + 0.32 * Math.sin(u) * Math.sin(v) * 1 + 0.18 * (rnd() - 0.5) * 2);
+    d[i + 2] = 255 * (0.5 + 0.32 * wave[x] * wave[y] * 1 + 0.18 * (rnd() - 0.5) * 2);
     d[i + 3] = 255 * rnd();
   }
   const t = new THREE.DataTexture(d, n, n, THREE.RGBAFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true;
@@ -30,35 +32,29 @@ export const squeeze = { value: 1 }, SQUEEZE = 'vec3 sq(vec3 c){ return c / (1.0
 export interface Lights { sun: THREE.Color; sky: THREE.Color; strip: THREE.Color; crt: THREE.Color; door: THREE.Color; lamp: THREE.Color }
 export const lights: Lights = { sun: new THREE.Color(), sky: new THREE.Color(), strip: new THREE.Color(), crt: new THREE.Color(), door: new THREE.Color(), lamp: new THREE.Color() };
 
-export function roomMaterial(maps: Record<'sun' | 'sky' | 'strip' | 'crt' | 'door' | 'lamp', THREE.Texture>, detail: THREE.Texture, art: THREE.Texture, env: THREE.Texture | null) {
+// maps: sun, sky, strip, crt in the four channels of the first, door and the lamp's colour in the second (engine.ts puts them there)
+export function roomMaterial(maps: { a: THREE.Texture; b: THREE.Texture }) {
   const S = bake.scale;
   return new THREE.ShaderMaterial({
     uniforms: {
-      mSun: { value: maps.sun }, mSky: { value: maps.sky }, mStrip: { value: maps.strip }, mCrt: { value: maps.crt }, mDoor: { value: maps.door }, mLamp: { value: maps.lamp },
+      mA: { value: maps.a }, mB: { value: maps.b },
       cSun: { value: lights.sun }, cSky: { value: lights.sky }, cStrip: { value: lights.strip }, cCrt: { value: lights.crt }, cDoor: { value: lights.door }, cLamp: { value: lights.lamp },
-      uDetail: { value: detail }, uArt: { value: art }, uEnv: { value: env }, uEnvOn: { value: env ? 1 : 0 }, uHover: { value: 0 }, uPick: { value: -1 }, uGone: { value: -1 }, uBoost: { value: 0 }, uMode: { value: 0 }, uTk: { value: 0 }, uTp: { value: new THREE.Vector3() }, uTd: { value: new THREE.Vector3(0, 0, -1) }, uSq: squeeze,
+      uDetail: { value: null }, uArt: { value: null }, uEnv: { value: null }, uEnvOn: { value: 0 }, uHover: { value: 0 }, uPick: { value: -1 }, uGone: { value: -1 }, uBoost: { value: 0 }, uMode: { value: 0 }, uTk: { value: 0 }, uTp: { value: new THREE.Vector3() }, uTd: { value: new THREE.Vector3(0, 0, -1) }, uSq: squeeze,
     },
     vertexShader: /* glsl */ `
-      attribute vec2 lm; attribute vec4 mat; attribute vec3 tint; varying vec2 vUv, vLm; varying vec3 vN, vW, vC; varying vec4 vM; varying float vPick;
-      #ifdef BOOKS
-        attribute float book; uniform float uPick, uGone;
-      #endif
+      attribute vec2 lm; attribute vec4 mat; attribute vec3 tint; attribute float book; uniform float uPick, uGone; varying vec2 vUv, vLm; varying vec3 vN, vW, vC; varying vec4 vM; varying float vPick;
+      // only the shelf has books in it: for everything else both numbers are -1 and nothing happens. One program for the whole room
       void main(){
-        vec3 p = position; vPick = 0.0;
-        #ifdef BOOKS
-          vPick = 1.0 - step(0.5, abs(book - uPick)); p.z += vPick * 0.035;
-        #endif
+        vec3 p = position; vPick = 1.0 - step(0.5, abs(book - uPick)); p.z += vPick * 0.035;
         vec4 w = modelMatrix * vec4(p, 1.0); vW = w.xyz; vN = normalize(mat3(modelMatrix) * normal); vUv = uv; vLm = lm; vC = tint; vM = vec4(floor(mat.x * 255.0 + 0.5), mat.yzw);
         gl_Position = projectionMatrix * viewMatrix * w;
-        #ifdef BOOKS
-          if (abs(book - uGone) < 0.5) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
-        #endif
+        if (abs(book - uGone) < 0.5) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
       }`,
     fragmentShader: /* glsl */ `
-      uniform sampler2D mSun, mSky, mStrip, mCrt, mDoor, mLamp, uDetail, uArt; uniform samplerCube uEnv; uniform vec3 cSun, cSky, cStrip, cCrt, cDoor, cLamp; uniform float uEnvOn, uHover, uSq, uBoost, uMode, uTk; uniform vec3 uTp, uTd; ${SQUEEZE}
+      uniform sampler2D mA, mB, uDetail, uArt; uniform samplerCube uEnv; uniform vec3 cSun, cSky, cStrip, cCrt, cDoor, cLamp; uniform float uEnvOn, uHover, uSq, uBoost, uMode, uTk; uniform vec3 uTp, uTd; ${SQUEEZE}
       varying vec2 vUv, vLm; varying vec3 vN, vW, vC; varying vec4 vM; varying float vPick;
       void main(){
-        float a = texture2D(mSun, vLm).r, b = texture2D(mSky, vLm).r, c = texture2D(mStrip, vLm).r, d = texture2D(mCrt, vLm).r, f = texture2D(mDoor, vLm).r; vec3 e = texture2D(mLamp, vLm).rgb;
+        vec4 la = texture2D(mA, vLm), lb = texture2D(mB, vLm); float a = la.r, b = la.g, c = la.b, d = la.a, f = lb.r; vec3 e = lb.gba;
         vec3 L = a * a * ${S.sun.toFixed(5)} * cSun + b * b * ${S.sky.toFixed(5)} * cSky + c * c * ${S.strip.toFixed(5)} * cStrip + d * d * ${S.crt.toFixed(5)} * cCrt + f * f * ${S.door.toFixed(5)} * cDoor + e * e * ${S.lamp.toFixed(5)} * cLamp;
         L += uBoost * vec3(0.30, 0.255, 0.20);
         int m = int(vM.x + 0.5); float gloss = vM.y, metal = vM.z; vec3 col = vC; vec3 V = normalize(cameraPosition - vW), N = normalize(vN); if (dot(N, V) < 0.0) N = -N;

@@ -54,8 +54,9 @@ function digit(x: number, y: number, n: number) {
   const w = 38, t = 7.5, H2 = 32, bar = (px1: number, py1: number, len: number, up: boolean, on: boolean) => { lg.fillStyle = on ? '#86f0a6' : 'rgba(120,255,160,.075)'; lg.beginPath(); const q = t / 2, P = [[q, 0], [len - q, 0], [len, q], [len - q, t], [q, t], [0, q]]; P.forEach(([u, v], i) => { const X = px1 + (up ? v : u), Y = py1 + (up ? u : v); if (i) lg.lineTo(X, Y); else lg.moveTo(X, Y); }); lg.closePath(); lg.fill(); };
   const on = (i: number) => BARS[n][i] === '1', g = 1.2, L = H2 - g * 2; bar(x + t / 2 + g, y, w - t - g * 2, false, on(0)); bar(x, y + t / 2 + g, L, true, on(1)); bar(x + w - t, y + t / 2 + g, L, true, on(2)); bar(x + t / 2 + g, y + H2, w - t - g * 2, false, on(3)); bar(x, y + H2 + t / 2 + g, L, true, on(4)); bar(x + w - t, y + H2 + t / 2 + g, L, true, on(5)); bar(x + t / 2 + g, y + H2 * 2, w - t - g * 2, false, on(6));
 }
-function drawClock() {
-  lg.setTransform(1, 0, 0, 1, 0, 0); lg.fillStyle = '#0a0b0d'; lg.fillRect(0, 0, 256, 96); lg.setTransform(1, 0, -0.07, 1, 7, 0); const T = pkt().replace(':', ''); [24, 72, 134, 182].forEach((x, i) => digit(x, 8, Number(T[i]))); lg.fillStyle = '#86f0a6'; for (const y of [28, 54]) lg.fillRect(118, y, 7, 7);
+let shown = ''; function drawClock(anew = false) {
+  const T = pkt().replace(':', ''); if (T === shown && !anew) return; shown = T;
+  lg.setTransform(1, 0, 0, 1, 0, 0); lg.fillStyle = '#0a0b0d'; lg.fillRect(0, 0, 256, 96); lg.setTransform(1, 0, -0.07, 1, 7, 0); [24, 72, 134, 182].forEach((x, i) => digit(x, 8, Number(T[i]))); lg.fillStyle = '#86f0a6'; for (const y of [28, 54]) lg.fillRect(118, y, 7, 7);
   lg.setTransform(1, 0, 0, 1, 0, 0); lg.textAlign = 'right'; lg.font = '500 12px "Lucida Console", "Meadow Mono", monospace'; lg.fillText('PKT', 248, 91); E?.clockDirty();
 }
 
@@ -292,11 +293,11 @@ function use(id: string) { const t = things[id], dr = homeOf(id) as 'ldrawer' | 
 
 // ---------------------------------------------------------------- pointer
 let hot: string | null = null, book = -1, px = 0, py = 0;
-const showTip = (id: string | null, extra = '') => { if (!id || (mode !== 'room' && !(mode === 'look' && inDrawer(id))) || touch()) { hideTip(); return; } const t = things[id], word = extra || (t.tip ? t.tip() : t.name); if (!word) { hideTip(); return; } sayTip(word); }; const sayTip = (word: string) => { tip.textContent = word; tip.classList.add('on'); tip.style.transform = `translate(${Math.min(innerWidth - tip.offsetWidth - 10, px + 16)}px, ${Math.max(8, py - 34)}px)`; };
+const showTip = (id: string | null, extra = '') => { if (!id || (mode !== 'room' && !(mode === 'look' && inDrawer(id))) || touch()) { hideTip(); return; } const t = things[id], word = extra || (t.tip ? t.tip() : t.name); if (!word) { hideTip(); return; } sayTip(word); }; let tipIs = '', tipW = 0; const sayTip = (word: string) => { if (word !== tipIs) { tip.textContent = tipIs = word; tipW = tip.offsetWidth; } tip.classList.add('on'); tip.style.transform = `translate(${Math.min(innerWidth - tipW - 10, px + 16)}px, ${Math.max(8, py - 34)}px)`; };
 const hideTip = () => tip.classList.remove('on');
 function aim(x: number, y: number) {
   if (E && mode === 'desk') { const q = E.pick(x, y)?.id, on = q === 'note0' || q === 'note1'; view.style.cursor = on ? 'pointer' : ''; return; } if (!E || (mode !== 'room' && mode !== 'look')) return; const p = E.pick(x, y); let id = p ? owner.get(p.id) ?? null : null; const one = mode === 'look' && browsing && p && /^tape[0-3]$/.test(p.id) ? Number(p.id[4]) : -1, key1 = mode === 'look' && browsing && p && /^key[0-4]$/.test(p.id) ? Number(p.id[3]) : -1; if (mode === 'look') { if (browsing) lift(one); if (!inDrawer(id)) id = null; } const b = id === 'books' && p!.id === 'books' ? p!.book : -1;
-  if (id !== hot || b !== book) { hot = id; book = b; E.hover(id ? things[id].parts ?? [id] : [], b); view.style.cursor = id ? 'pointer' : ''; } if (browsing) { view.style.cursor = one >= 0 || key1 >= 0 ? 'pointer' : ''; E.hover(one >= 0 ? [`tape${one}`] : key1 >= 0 ? [`key${key1}`] : []); if (!touch() && (key1 >= 0 || (one >= 0 && one === tape.n))) { sayTip(key1 >= 0 ? KEYS[key1] : 'Take it out'); return; } } const w = b >= 0 ? D.writeups[b] : null; showTip(id, w ? `${w.title} · ${w.level}` : '');
+  if (id !== hot || b !== book) { hot = id; book = b; if (!phone && (id === 'radio' || id === 'tapebox')) dial(); E.hover(id ? things[id].parts ?? [id] : [], b); view.style.cursor = id ? 'pointer' : ''; } if (browsing) { view.style.cursor = one >= 0 || key1 >= 0 ? 'pointer' : ''; E.hover(one >= 0 ? [`tape${one}`] : key1 >= 0 ? [`key${key1}`] : []); if (!touch() && (key1 >= 0 || (one >= 0 && one === tape.n))) { sayTip(key1 >= 0 ? KEYS[key1] : 'Take it out'); return; } } const w = b >= 0 ? D.writeups[b] : null; showTip(id, w ? `${w.title} · ${w.level}` : '');
 }
 let raf = 0; view.addEventListener('pointermove', (e) => { px = e.clientX; py = e.clientY; if (drag) { const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) > 7) drag.moved = true; if (drag.moved) { const k = 0.0032 * (innerWidth < 700 ? 1.25 : 0.8); E?.pan(-dx * k, dy * k); drag.x = e.clientX; drag.y = e.clientY; } return; } if (e.pointerType === 'touch') return; E?.point((px / innerWidth) * 2 - 1, (py / innerHeight) * 2 - 1); if (!raf) raf = requestAnimationFrame(() => { raf = 0; aim(px, py); }); });
 let drag: { x: number; y: number; x0: number; y0: number; moved: boolean } | null = null;
@@ -362,7 +363,7 @@ $('reset').querySelector('button')!.addEventListener('click', () => {
   const go = (k: 'settings' | 'all') => () => { wipe(k); location.replace('/room/'); }, was = [...$('reset').childNodes]; $('reset').replaceChildren(h('span', null, 'Settings only puts back colours, sound, light and layout. Everything also removes your files, lab progress, scores and found items for good.'), h('span.row', null, btn('Settings only', go('settings')), btn('Everything', go('all')), btn('Cancel', () => $('reset').replaceChildren(...was)))); $('reset').querySelector<HTMLElement>('.cta')?.focus();
 });
 addEventListener('keydown', (e) => { if (e.key !== 'Escape' || quick.open) return; if (E?.torchOn && mode === 'room') { torch(false); return; } if (mode === 'look') closeCard(); else if (mode === 'desk' && !os.escape()) void leave(); else if (mode === 'hand' && !hand!.escape()) hand!.put(); });
-setInterval(drawClock, 5000);
+setInterval(() => drawClock(), 5000);
 
 // ---------------------------------------------------------------- start
 const want = params.get('open'), OLD: Record<string, AppId> = { about: 'welcome', desktop: 'welcome', terminal: 'cmd', tape: 'media', honey: 'mines', trash: 'bin', settings: 'control', notes: 'notepad', method: 'help', ai: 'bench' };
@@ -371,29 +372,32 @@ const deep = (): [AppId, string?] | null => { if (!want) return null; const m = 
 document.documentElement.dataset.sky = store.get('sky') || 'dusk'; paintFound(); document.body.dataset.mode = 'load'; if (still) document.body.classList.add('still');
 // no WebGL (or it failed): the desktop is plain HTML and does not need it
 function flat(why: unknown) {
-  console.info('3D is not available here, opening the desktop instead.', why); E = null; document.body.classList.add('flat'); back.querySelector('.wide')!.textContent = 'Back to the site'; os.noRoom(); back.querySelector('.slim')!.textContent = 'Site'; addEventListener('resize', placeScreen); card.hidden = true;
+  console.info('3D is not available here, opening the desktop instead.', why); E = null; document.body.classList.add('flat'); back.querySelector('.wide')!.textContent = 'Back to the site'; os.noRoom(); back.querySelector('.slim')!.textContent = 'Site'; addEventListener('resize', placeScreen); card.hidden = true; $<HTMLImageElement>('poster').src = '/room/still.webp';
   if (mode === 'hand') { hand!.noRoom(); return; } if (mode === 'desk') { placeScreen(); return; } const d = deep(); if (phone || want === 'handheld') { mode = 'room'; void pickUp(d?.[0], d?.[1]); return; } desk(true, d?.[0] ?? 'welcome', d?.[1]);
 }
 // on a phone nobody has to wait for the room: the handheld is ready long before it
 const lean = phone && !params.has('room') && !!(navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData, soon = $('b-early'); if (phone) setTimeout(() => { if (mode === 'load') soon.hidden = false; }, 1200); soon.addEventListener('click', () => { load.classList.add('bye'); void pickUp(); });
 const doneLoading = () => { load.classList.add('bye'); setTimeout(() => load.remove(), 700); };
 try {
-  // ask for WebGL 2 before fetching the 3D code at all
-  const probe = document.createElement('canvas').getContext('webgl2'); if (!probe || params.has('flat')) throw new Error('no WebGL 2'); if (lean) throw new Error('the browser is set to save data'); probe.getExtension('WEBGL_lose_context')?.loseContext();
+  // ask for WebGL 2 before fetching the 3D code at all. The picture has no see-through parts and its depth lives elsewhere, so the browser need not mix or keep either
+  if (lean) throw new Error('the browser is set to save data'); const gl = params.has('flat') ? null : view.getContext('webgl2', { alpha: false, depth: false, stencil: false, antialias: false, powerPreference: 'high-performance' }); if (!gl) throw new Error('no WebGL 2');
+  // the light starts travelling together with the code that needs it
+  const sent = new Map(['light-sun.webp', 'light-sky.webp', 'light-strip.webp', 'light-crt.webp', 'light-door.webp', 'light-lamp.webp', 'charts.bin'].map((n) => { const r = fetch(`/room/${n}`); r.catch(() => { /* seen by the engine */ }); return [n, r] as const; }));
   const texts = ['Opening the door', 'Finding the light switch', 'Putting the books back', 'Making chai']; const { createEngine, skyNow } = await import('./engine');
-  E = await createEngine(view, D, { calm: still, phone, force: params.has('motion'), screen: scr, clock: lcd, onProgress: (p) => { $('load-b').style.clipPath = `inset(0 ${100 - Math.min(1, p) * 100}% 0 0)`; $('load-t').textContent = texts[Math.min(3, Math.floor(p * 4))]; } });
+  E = await createEngine(view, D, { gl, file: (n) => sent.get(n)!, calm: still, phone, force: params.has('motion'), screen: scr, clock: lcd, onProgress: (p) => { $('load-b').style.clipPath = `inset(0 ${100 - Math.min(1, p) * 100}% 0 0)`; $('load-t').textContent = texts[Math.min(3, Math.floor(p * 4))]; } });
   if (params.has('dev')) Object.assign(window, { E });
-  E.onresize = () => { if (mode === 'desk' && E) { E.snapTo(E.parked()); E.resume(); placeScreen(); setTimeout(() => { if (mode === 'desk') E?.pause(); }, 300); } else if (mode === 'room' && E) E.snapTo(E.home()); }; E.level01 = beat; drawScreen(); E.screenDirty(); drawClock(); realSky = skyNow; { const s = store.get('sky') as SkyChoice; setSky(s && skies.includes(s) ? s : 'auto', false); if (store.get('tint')) tint(store.get('tint')!); setRain(rainPick(), false); if (store.get('quiet') === '1') setQuiet(true); }
+  E.onresize = () => { if (mode === 'desk' && E) { E.snapTo(E.parked()); E.resume(); placeScreen(); setTimeout(() => { if (mode === 'desk') E?.pause(); }, 300); } else if (mode === 'room' && E) E.snapTo(E.home()); }; E.level01 = beat; drawScreen(); E.screenDirty(); drawClock(true); realSky = skyNow; { const s = store.get('sky') as SkyChoice; setSky(s && skies.includes(s) ? s : 'auto', false); if (store.get('tint')) tint(store.get('tint')!); setRain(rainPick(), false); if (store.get('quiet') === '1') setQuiet(true); }
   if (params.has('sky') && skies.includes(params.get('sky') as Sky)) setSky(params.get('sky') as Sky, false);
   const d = deep(); if ((mode as string) === 'hand') { void E.begin(); E.snapTo(E.home()); E.still(true); const m = E.meshes.get('pda'); if (m) m.visible = false; doneLoading(); setTimeout(() => { if (mode === 'hand') E?.pause(); }, 1500); }
   else if ((d && phone) || want === 'handheld') { void E.begin(); E.snapTo(E.home()); doneLoading(); mode = 'room'; void pickUp(d?.[0], d?.[1]); }
   else if (d) { E.snapTo(E.parked()); void E.begin(); E.snapTo(E.parked()); E.still(true); doneLoading(); desk(true, d[0], d[1]); }
   else { const go = E.begin(); view.classList.add('on'); doneLoading(); mode = 'room'; document.body.dataset.mode = 'room'; { const q = early as [AppId?, string?] | null; if (q) void enter(...q); } await go; if (params.has('at') && params.get('at')! in things) use(params.get('at')!); }
-  view.classList.add('on');
+  view.classList.add('on'); setTimeout(() => { if (E) document.body.classList.add('lit'); }, 1200); os.soon?.();
 } catch (err) { doneLoading(); flat(err); }
 view.addEventListener('webglcontextlost', (e) => { e.preventDefault(); const lost = E; lost?.pause(); view.classList.remove('on'); flat('the graphics context was lost'); });
 document.documentElement.dataset.ready = '1';
-// the songs too, a little later, and on a phone only when the box of tapes is opened
-if (E && !phone) setTimeout(dial, 2500);
+// the songs too: as soon as the pointer comes near the radio or the tapes (see aim), or after a quiet while in the room, but not while somebody is
+// at the computer. On a phone only when the box of tapes is opened
+const songs = () => { if (mode === 'room' || mode === 'look') dial(); else setTimeout(songs, 4000); }; if (E && !phone) setTimeout(songs, 5000);
 // the visitor is still looking around the room: a good moment to fetch the computer's programs
 setTimeout(() => void warm().then(() => fill([...D.projects.filter((p) => p.slug).map((p) => 'projects/' + p.slug), ...D.writeups.slice(0, 16).map((x) => 'writeups/' + x.slug)])), 400);

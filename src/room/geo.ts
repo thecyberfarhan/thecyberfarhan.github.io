@@ -59,30 +59,28 @@ export class Builder {
   grid(nu: number, nv: number, pts: P3[], n: P3[] | null, wM: number, hM: number, o: { closed?: boolean; tex?: [number, number, number, number]; disc?: boolean; us?: number[]; vs?: number[]; flip?: boolean; min?: number; uvOff?: [number, number] } = {}) {
     const p = this.cur, L = this.look, c = lin(L.color), m = this.stack[this.stack.length - 1], nm = new Matrix3().getNormalMatrix(m);
     const base = p.pos.length / 3, row = nu + 1, at = (i: number, j: number) => pts[j * row + i];
-    const W = pts.map((q) => { const v = new Vector3(...q).applyMatrix4(m); return v; });
-    let N: Vector3[];
-    if (n) N = n.map((q) => new Vector3(...q).applyMatrix3(nm).normalize());
-    else {
-      N = []; const a = new Vector3(), b = new Vector3();
-      for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
-        let jj = j; const res = new Vector3();
-        for (let tries = 0; tries < 3; tries++) {
-          const il = i > 0 ? i - 1 : o.closed ? nu - 1 : 0, ir = i < nu ? i + 1 : o.closed ? 1 : nu, jl = Math.max(0, jj - 1), jr = Math.min(nv, jj + 1);
-          a.subVectors(new Vector3(...at(ir, jj)), new Vector3(...at(il, jj))); b.subVectors(new Vector3(...at(i, jr)), new Vector3(...at(i, jl)));
-          res.crossVectors(a, b);
-          if (res.lengthSq() > 1e-16) break;
-          jj += j < nv / 2 ? 1 : -1; jj = Math.max(0, Math.min(nv, jj));
-        }
-        res.normalize(); if (o.flip) res.negate();
-        N.push(res.applyMatrix3(nm).normalize());
+    // plain numbers all the way: this runs a hundred thousand times while somebody waits for the room
+    const e = m.elements, f = nm.elements, len = pts.length, W = new Float64Array(len * 3), N = new Float64Array(len * 3);
+    for (let k = 0; k < len; k++) { const [x, y, z] = pts[k], w = 1 / (e[3] * x + e[7] * y + e[11] * z + e[15]); W[k * 3] = (e[0] * x + e[4] * y + e[8] * z + e[12]) * w; W[k * 3 + 1] = (e[1] * x + e[5] * y + e[9] * z + e[13]) * w; W[k * 3 + 2] = (e[2] * x + e[6] * y + e[10] * z + e[14]) * w; }
+    const turned = (k: number, x: number, y: number, z: number) => { const X = f[0] * x + f[3] * y + f[6] * z, Y = f[1] * x + f[4] * y + f[7] * z, Z = f[2] * x + f[5] * y + f[8] * z, q = 1 / (Math.sqrt(X * X + Y * Y + Z * Z) || 1); N[k * 3] = X * q; N[k * 3 + 1] = Y * q; N[k * 3 + 2] = Z * q; };
+    if (n) for (let k = 0; k < len; k++) turned(k, n[k][0], n[k][1], n[k][2]);
+    else for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
+      let jj = j, x = 0, y = 0, z = 0; const il = i > 0 ? i - 1 : o.closed ? nu - 1 : 0, ir = i < nu ? i + 1 : o.closed ? 1 : nu;
+      for (let tries = 0; tries < 3; tries++) {
+        const jl = Math.max(0, jj - 1), jr = Math.min(nv, jj + 1), r = at(ir, jj), l = at(il, jj), u = at(i, jr), d = at(i, jl);
+        const ax = r[0] - l[0], ay = r[1] - l[1], az = r[2] - l[2], bx = u[0] - d[0], by = u[1] - d[1], bz = u[2] - d[2];
+        x = ay * bz - az * by; y = az * bx - ax * bz; z = ax * by - ay * bx;
+        if (x * x + y * y + z * z > 1e-16) break;
+        jj += j < nv / 2 ? 1 : -1; jj = Math.max(0, Math.min(nv, jj));
       }
+      const q = (1 / (Math.sqrt(x * x + y * y + z * z) || 1)) * (o.flip ? -1 : 1); turned(j * row + i, x * q, y * q, z * q);
     }
     const off = o.uvOff ?? [Math.floor(this.rnd() * 64) / 16, Math.floor(this.rnd() * 64) / 16];
     const gl = Math.round(L.gloss * 255), me = Math.round(L.metal * 255), em = Math.round(Math.min(1, L.glow) * 255);
     const ci = this.charts.length;
     for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
       const k = j * row + i, u = o.us ? o.us[i] : i / nu, v = o.vs ? o.vs[j] : j / nv;
-      p.pos.push(W[k].x, W[k].y, W[k].z); p.nor.push(N[k].x, N[k].y, N[k].z);
+      p.pos.push(W[k * 3], W[k * 3 + 1], W[k * 3 + 2]); p.nor.push(N[k * 3], N[k * 3 + 1], N[k * 3 + 2]);
       // disc: the surface is a round plate (u = angle, v = distance from the middle), the picture lies flat on it
       if (o.tex && o.disc) p.uv.push(o.tex[0] + (o.tex[2] - o.tex[0]) * (0.5 + 0.5 * v * Math.sin(u * Math.PI * 2)), o.tex[1] + (o.tex[3] - o.tex[1]) * (0.5 + 0.5 * v * Math.cos(u * Math.PI * 2)));
       else if (o.tex) p.uv.push(o.tex[0] + (o.tex[2] - o.tex[0]) * u, o.tex[1] + (o.tex[3] - o.tex[1]) * v);
@@ -90,10 +88,10 @@ export class Builder {
       p.lm.push(u, v); p.chart.push(ci); p.col.push(c[0], c[1], c[2]); p.mat.push(MAT[L.mat], gl, me, em);
     }
     // winding follows the normals, so no surface can end up inside out
-    let vote = 0; const e1 = new Vector3(), e2 = new Vector3();
+    let vote = 0;
     for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
-      const A = j * row + i;
-      e1.subVectors(W[A + 1], W[A]); e2.subVectors(W[A + row], W[A]); vote += Math.sign(e1.cross(e2).dot(N[A]) || 0);
+      const A = (j * row + i) * 3, B = A + 3, C = A + row * 3, ax = W[B] - W[A], ay = W[B + 1] - W[A + 1], az = W[B + 2] - W[A + 2], bx = W[C] - W[A], by = W[C + 1] - W[A + 1], bz = W[C + 2] - W[A + 2];
+      vote += Math.sign((ay * bz - az * by) * N[A] + (az * bx - ax * bz) * N[A + 1] + (ax * by - ay * bx) * N[A + 2] || 0);
     }
     const i0 = p.idx.length;
     for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
@@ -126,9 +124,8 @@ export class Builder {
       for (const v of V) for (const u of U) {
         const q: P3 = [0, 0, 0]; q[ax] = s * half[ax]; q[ua] = u; q[va] = v;
         if (!seg) { const n: P3 = [0, 0, 0]; n[ax] = s; pts.push(q); nor.push(n); continue; }
-        const c = q.map((x, i) => Math.max(-(half[i] - r), Math.min(half[i] - r, x))) as P3;
-        const dv = [q[0] - c[0], q[1] - c[1], q[2] - c[2]], l = Math.hypot(...dv) || 1;
-        const n = dv.map((x) => x / l) as P3;
+        const near = (i: number) => Math.max(-(half[i] - r), Math.min(half[i] - r, q[i])), c: P3 = [near(0), near(1), near(2)];
+        const dx = q[0] - c[0], dy = q[1] - c[1], dz = q[2] - c[2], l = Math.hypot(dx, dy, dz) || 1, n: P3 = [dx / l, dy / l, dz / l];
         nor.push(n); pts.push([c[0] + n[0] * r, c[1] + n[1] * r, c[2] + n[2] * r]);
       }
       const nU = (x: number, a: number) => (x + a) / (2 * a);

@@ -105,6 +105,15 @@ Handy links: `/room/?open=labs` or `/room/?open=labs/parcel` (also `library`, `b
 
 Everything in the room was made for this site: no copied models, textures, icons or sounds. Third party: three.js (MIT); Caveat (SIL OFL 1.1); small subsets of DejaVu Sans Condensed and DejaVu Sans Mono in `src/room/fonts/` (free licence, included there), used only where Tahoma is missing. The idea of a portfolio inside an old computer in a 3D room comes from [Kayzee XP](https://github.com/lefotugrapher/kayzee-xp) by Kshitiz Mittal; none of its code or art is used.
 
+How the room stays quick, for whoever changes it:
+
+- The page shows the room only after the graphics card has prepared its programs, and that happens while files load and the furniture is built (`prepare` in `engine.ts`). A new kind of material adds to that time, so use the room's one material where possible.
+- Everything in the room shares one material. A thing gets its own only while it is pointed at or lit up (`tune`).
+- Near things are drawn first, walls and the street last (`LATE`). A new large piece of furniture belongs in that list.
+- The six light pictures are put into two on the graphics card, so each point needs two look-ups instead of six.
+- The wallpaper of the computer is fetched after the room is up, and Spotify's cards when the pointer reaches the radio or the tapes, or after five seconds in the room, but never while somebody is at the computer.
+- `still-blur.webp` is what lies blurred behind the loading screen. `npm run room:stills` makes it with the others.
+
 # The minimal site
 
 `/minimal/` is a second version of the site: few words, plain pages, his name in large pixel letters. Black is the default and there is a switch to white. It reads the same files in `src/data/` as the main site, so new writeups, projects and certificates appear there by themselves.
