@@ -7,7 +7,7 @@ const month = (d: string) => new Date(d + 'T00:00:00Z').toLocaleDateString('en-G
 const months = [...new Set(writeups.map((w) => w.date.slice(0, 7)))].map((m) => ({ m, name: month(`${m}-01`), items: writeups.filter((w) => w.date.startsWith(m)) }));
 const LEVELS = ['Easy', 'Medium', 'Hard'];
 ---
-<Minimal title="Writeups | Farhan Hussain" description={`${writeups.length} hacking writeups by Farhan Hussain from TryHackMe and Hack The Box. Every box is explained step by step, from the first scan. Search by name, tool or level.`} section="writeups" full="/writeups/">
+<Minimal title="Writeups | Farhan Hussain" description={`${writeups.length} hacking writeups by Farhan Hussain from TryHackMe and Hack The Box. Every box is explained step by step, from the first scan. Search by name, tool or level.`} section="writeups" full="/writeups/" ogImage="/minimal/preview-writeups.jpg" ogAlt="Writeups by Farhan Hussain, in large pixel letters on yellow">
   <h1 class="page">Writeups</h1>
   <form class="find" id="find" role="search" hidden>
     <input id="q" type="search" placeholder="Search a box or a tool" aria-label="Search writeups" autocomplete="off" spellcheck="false" maxlength="80" />

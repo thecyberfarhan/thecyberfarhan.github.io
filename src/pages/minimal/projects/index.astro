@@ -9,7 +9,7 @@ const groups = ([['mine', 'My tools', 'Original'], ['forks', 'Forks I fixed', 'F
   .map(([id, name, kind]) => ({ id, name, items: all.filter((p) => p.kind === kind).sort((a, b) => first(b) - first(a)) }))
   .filter((g) => g.items.length);
 ---
-<Minimal title="Projects | Farhan Hussain" description={`${all.length} projects by Farhan Hussain, penetration tester: his own security tools for web, API and network testing, and open source tools he fixed.`} section="projects" full="/projects/">
+<Minimal title="Projects | Farhan Hussain" description={`${all.length} projects by Farhan Hussain, penetration tester: his own security tools for web, API and network testing, and open source tools he fixed.`} section="projects" full="/projects/" ogImage="/minimal/preview-projects.jpg" ogAlt="Projects by Farhan Hussain, in large pixel letters on yellow">
   <h1 class="page">Projects</h1>
   {groups.map((g) => <section class="part" id={g.id}><h2>{g.name}</h2><ProjectList items={g.items} /></section>)}
 </Minimal>

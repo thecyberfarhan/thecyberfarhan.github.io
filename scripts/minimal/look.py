@@ -1,4 +1,4 @@
-"""Draws the minimal site's tab icon and its link preview picture into public/minimal/.
+"""Draws the minimal site's tab icon and its link preview pictures into public/minimal/.
 
     python3 scripts/minimal/look.py      (needs Pillow, fonttools and brotli)
 
@@ -58,6 +58,29 @@ def preview() -> Image.Image:
     return img
 
 
+def card(title: str, line: str) -> Image.Image:
+    """The picture of one section: his name small, the section in the marker yellow, one line below."""
+    img = Image.new("RGB", (1200, 630), BLACK)
+    draw = ImageDraw.Draw(img)
+    size = next(s for s in (198, 176, 154, 132, 110) if font("departure-mono-400", s).getlength(title) <= 1010)
+    small, big, text = font("departure-mono-400", 66), font("departure-mono-400", size), font("ibm-plex-sans-400", 46)
+    x, base = 72, 400
+    draw.text((x, 150), "Farhan Hussain", font=small, fill=INK, anchor="ls")
+    box = draw.textbbox((x, base), title, font=big, anchor="ls")
+    top = draw.textbbox((x, base), "H", font=big, anchor="ls")[1]
+    draw.rectangle((0, top - 26, box[2] + 26, max(box[3], base) + 26), fill=MARK)
+    draw.text((x, base), title, font=big, fill=BLACK, anchor="ls")
+    draw.text((x, 548), line, font=text, fill=INK, anchor="ls")
+    return img
+
+
+CARDS = {
+    "writeups": ("Writeups", "How I got in, step by step"),
+    "projects": ("Projects", "Security tools I wrote or fixed"),
+    "achievements": ("Achievements", "Certificates, a CTF win and open source, with proof"),
+}
+
+
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     path = "".join(f"M{x} {y}h1v1h-1z" for y, row in enumerate(F) for x, c in enumerate(row) if c == "#")
@@ -67,6 +90,8 @@ def main() -> None:
     icon(32).save(OUT / "icon-32.png", optimize=True)
     icon(180).save(OUT / "icon-180.png", optimize=True)
     preview().save(OUT / "preview.jpg", quality=92, subsampling=0, optimize=True)
+    for name, (title, line) in CARDS.items():
+        card(title, line).save(OUT / f"preview-{name}.jpg", quality=92, subsampling=0, optimize=True)
 
 
 if __name__ == "__main__":

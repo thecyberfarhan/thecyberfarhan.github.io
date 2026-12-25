@@ -1,0 +1,36 @@
+---
+// The way into /minimal/, right below the room: a picture of its headline and one link.
+// The picture is cut from a screenshot of /minimal/; take it again when that headline changes.
+---
+<section class="plain-cta wrap" id="minimal" aria-labelledby="plain-title">
+  <a class="sheet" href="/minimal/" data-reveal>
+    <picture>
+      <source media="(max-width: 700px)" srcset="/minimal/preview.jpg" width="1200" height="630" />
+      <img src="/minimal/home-1200.webp" srcset="/minimal/home-1200.webp 1200w, /minimal/home-2000.webp 2000w" sizes="(max-width: 1180px) 100vw, 1130px" width="1200" height="182" loading="lazy" decoding="async" alt="The headline of the minimal site: Farhan Hussain in large white pixel letters on black" />
+    </picture>
+    <div class="copy">
+      <div>
+        <h2 id="plain-title">Or keep it <em>plain.</em></h2>
+        <p>The same work without the show: writeups, tools and achievements, and nothing that moves.</p>
+      </div>
+      <span class="btn">Read it plain →</span>
+    </div>
+  </a>
+</section>
+
+<style>
+  .plain-cta { padding-bottom: clamp(84px, 11vw, 140px); }
+  .sheet { display: block; overflow: hidden; border-radius: 22px; border: 1px solid #2b2f36; background: #000; color: #f2f2f0; text-decoration: none; }
+  .sheet img { display: block; width: 100%; height: auto; }
+  .copy { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 18px 32px; padding: clamp(20px, 3vw, 32px) clamp(20px, 4vw, 44px) clamp(22px, 3.4vw, 38px); border-top: 1px solid #2b2f36; }
+  h2 { font-size: clamp(2rem, 4vw, 3rem); margin-bottom: 8px; color: inherit; }
+  h2 em { color: #ffe14d; }
+  p { max-width: 52ch; margin: 0; color: #b9b9b5; }
+  .btn { background: #f2f2f0; color: #191c21; border-color: #f2f2f0; }
+  .sheet:hover .btn { background: #ffe14d; border-color: #ffe14d; }
+</style>
+
+<script>
+  import { initReveals } from '../scripts/motion';
+  initReveals(document.querySelector('.plain-cta')!);
+</script>
