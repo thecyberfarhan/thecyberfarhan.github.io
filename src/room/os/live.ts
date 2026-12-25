@@ -15,20 +15,22 @@ void main(){
   float a = (.0007 + .0056 * near) * (.25 + tip); vec2 d = vec2((gust - .36) * 1.9 + flick * .20, (gust - .36) * -.55) * a; c = texture2D(t, vec2(p.x - d.x, max(p.y + d.y, .0005)));
   c.rgb *= .90 + .26 * gust * smoothstep(.02, .3, p.y) + .03; gl_FragColor = vec4(c.rgb * tint, c.a); }`;
 
-interface Grass { cv: HTMLCanvasElement; size(w: number, h: number, crop: [number, number, number, number]): void; run(on: boolean): void; night(on: boolean): void; end(): void }
+interface Grass { cv: HTMLCanvasElement; load(): void; sees(): boolean; size(w: number, h: number, crop: [number, number, number, number]): void; run(on: boolean): void; night(on: boolean): void; end(): void }
 function grass(src: HTMLImageElement, force: boolean, giveUp: () => void): Grass | null {
   const cv = h('canvas.lgrass'), gl = cv.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, powerPreference: 'low-power' }); if (!gl) return null;
   // no graphics card: every pixel would be the processor's work, so the grass keeps still
   const info = gl.getExtension('WEBGL_debug_renderer_info'); if (!force && info && /swiftshader|llvmpipe|software|basic render/i.test(String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)))) { gl.getExtension('WEBGL_lose_context')?.loseContext(); return null; }
   const pr = gl.createProgram()!; for (const [k, s] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, FS]] as const) { const x = gl.createShader(k)!; gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) { console.info('grass:', gl.getShaderInfoLog(x)); return null; } gl.attachShader(pr, x); } gl.linkProgram(pr); gl.useProgram(pr);
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.bindAttribLocation(pr, 0, 'p'); const loc = gl.getAttribLocation(pr, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
-  const U = (n: string) => gl.getUniformLocation(pr, n), uT = U('T'), uC = U('crop'), uN = U('tint'); gl.uniform3f(uN, 1, 1, 1); let raf = 0, last = 0, drawn = 0, slow = 0, q = 1, box = [2, 2], on = false;
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); const load = () => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src); load(); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+  const U = (n: string) => gl.getUniformLocation(pr, n), uT = U('T'), uC = U('crop'), uN = U('tint'); gl.uniform3f(uN, 1, 1, 1); gl.uniform4f(uC, 0, 0, 1, 1); cv.width = 64; cv.height = 32; gl.viewport(0, 0, 64, 32); const px = new Uint8Array(4 * 16); let raf = 0, last = 0, drawn = 0, slow = 0, q = 1, box = [2, 2], on = false, over = false;
   const fit = () => { const d = Math.min(window.devicePixelRatio || 1, 1920 / Math.max(1, box[0])) * q; cv.width = Math.max(2, Math.round(box[0] * d)); cv.height = Math.max(2, Math.round(box[1] * d)); gl.viewport(0, 0, cv.width, cv.height); };
   const draw = (t: number) => { gl.uniform1f(uT, (t / 1000) % 4000); gl.drawArrays(gl.TRIANGLES, 0, 3); };
-  const tick = (t: number) => { raf = requestAnimationFrame(tick); const gap = t - last; last = t; if (gap < 1000) { slow = gap > 40 ? slow + 1 : Math.max(0, slow - 0.4); if (slow > 30 && !force) { slow = 0; if (q > 0.5) { q *= 0.65; fit(); } else { api.end(); giveUp(); return; } } } if (t - drawn > 31) { drawn = t; draw(t); } };
-  const api: Grass = { cv, size(w, hh, c) { box = [w, hh]; gl.uniform4f(uC, ...c); fit(); draw(performance.now()); }, run(v) { if (v === on) return; on = v; cancelAnimationFrame(raf); if (on) { last = performance.now(); raf = requestAnimationFrame(tick); } }, night(v) { gl.uniform3f(uN, ...(v ? [0.13, 0.24, 0.40] : [1, 1, 1]) as [number, number, number]); draw(performance.now()); }, end() { on = false; cancelAnimationFrame(raf); gl.getExtension('WEBGL_lose_context')?.loseContext(); cv.remove(); } };
-  cv.addEventListener('webglcontextlost', () => { if (on) { api.end(); giveUp(); } }); return api;
+  // a busy Firefox can call a picture loaded before it is decoded, and then hands over an empty one: black grass. So look before showing it
+  const green = () => { gl.readPixels(cv.width >> 1, cv.height >> 2, 16, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); return px.some((v, i) => i % 4 < 3 && v > 0); }; let seen = 0;
+  const tick = (t: number) => { raf = requestAnimationFrame(tick); const gap = t - last; last = t; if (gap < 1000) { slow = gap > 40 ? slow + 1 : Math.max(0, slow - 0.4); if (slow > 30 && !force) { slow = 0; if (q > 0.5) { q *= 0.65; fit(); drawn = 0; } else { api.end(); giveUp(); return; } } } if (t - drawn > 31) { drawn = t; draw(t); if (++seen % 60 === 0 && !green()) { api.end(); giveUp(); } } };
+  const api: Grass = { cv, load, sees() { draw(performance.now()); return green(); }, size(w, hh, c) { box = [w, hh]; gl.uniform4f(uC, ...c); fit(); draw(performance.now()); }, run(v) { if (v === on) return; on = v; cancelAnimationFrame(raf); if (on) { last = performance.now(); raf = requestAnimationFrame(tick); } }, night(v) { gl.uniform3f(uN, ...(v ? [0.13, 0.24, 0.40] : [1, 1, 1]) as [number, number, number]); draw(performance.now()); }, end() { over = true; on = false; cancelAnimationFrame(raf); gl.getExtension('WEBGL_lose_context')?.loseContext(); cv.remove(); } };
+  cv.addEventListener('webglcontextlost', () => { if (!over) { api.end(); giveUp(); } }); return api;
 }
 
 // how long each cloud takes to cross the lawn, in seconds: the ones near the horizon are far away, so they are slower
@@ -41,7 +43,12 @@ export function live(wall: HTMLElement, busy: () => boolean) {
   lawn.addEventListener('load', () => { wall.classList.add('ready'); start(); });
   // the pictures are only fetched when this wallpaper is the one on screen
   const ask = () => { if (asked || !on()) return; asked = true; lawn.src = '/room/lawn.webp'; clouds.forEach((c, i) => { c.src = `/room/cloud-${i + 1}.webp`; }); };
-  function start() { if (tried || calm() || !on() || !lawn.naturalWidth) return; tried = true; G = grass(lawn, force, () => { G = null; lawn.style.visibility = ''; }); if (G) { lawn.after(G.cv); G.night(night()); place(); } }
+  function start() { if (tried || calm() || !on() || !lawn.naturalWidth) return; tried = true;
+    void lawn.decode().catch(() => {}).then(() => {
+      const g = grass(lawn, force, () => { G = null; lawn.style.visibility = ''; }); if (!g) return;
+      const show = (n: number) => { if (g.sees()) { G = g; lawn.after(g.cv); g.night(night()); place(); check(); return; } if (n > 8) { g.end(); return; } setTimeout(() => { g.load(); show(n + 1); }, 150 * n); }; show(1);
+    });
+  }
   function place() {
     const [W, H, s] = dim; if (!W) return; const X0 = (W - S.w * s) / 2, Y0 = H - S.h * s, y = Y0 + S.lawn.y * s, hh = S.lawn.h * s;
     sky.style.cssText = `background:linear-gradient(180deg,${S.sky.map((c, i) => `${c} ${Math.round(Y0 + (i / 12) * 0.58 * S.h * s)}px`).join(',')})`; lawn.style.cssText = `left:${X0}px;top:${y}px;width:${S.w * s}px;height:${hh}px;${G ? 'visibility:hidden' : ''}`; flies.style.top = y + 'px';
