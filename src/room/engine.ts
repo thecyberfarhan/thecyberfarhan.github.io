@@ -148,7 +148,7 @@ export async function createEngine(canvas: HTMLCanvasElement, D: RoomData, o: En
   }
 
   // ---- light switches. Each light glides to its new level; reflections are refreshed when it settles
-  const level = { sky: 'dusk' as Sky, lamp: 1, strip: 1, crt: 1, expo: 1, flicker: 1 }, now = { lamp: 0, strip: 1, crt: 1, t: 1 }; let envAge = 0;
+  let stripC: [number, number, number] = [1, 0.56, 0.22]; const level = { sky: 'dusk' as Sky, lamp: 1, strip: 1, crt: 1, expo: 1, flicker: 1 }, now = { lamp: 0, strip: 1, crt: 1, t: 1 }; let envAge = 0;
   const cur: Look = { ...SKIES.dusk }; const cA = new THREE.Color(), cB = new THREE.Color();
   const U = skyUniforms, skyCols = [['low', U.uLow], ['mid', U.uMid], ['high', U.uHigh], ['far', U.uFar], ['near', U.uNear]] as const; for (const [k, u] of skyCols) u.value.set(cur[k]);
   const sunC = new THREE.Color(cur.sun), skyC = new THREE.Color(cur.sky);
@@ -158,7 +158,7 @@ export async function createEngine(canvas: HTMLCanvasElement, D: RoomData, o: En
     for (const [key, u] of skyCols) { cA.set(T[key]); u.value.lerp(cA, k); } sunC.lerp(cA.set(T.sun), k); skyC.lerp(cB.set(T.sky), k);
     cur.sunK = go(cur.sunK, T.sunK, k); cur.skyK = go(cur.skyK, T.skyK, k); cur.lit = go(cur.lit, T.lit, k); cur.stars = go(cur.stars, T.stars, k); cur.door = go(cur.door, T.door, k); cur.expo = go(cur.expo, T.expo, k);
     now.lamp = go(now.lamp, level.lamp, k2); now.strip = go(now.strip, level.strip, k2); now.crt = go(now.crt, level.crt, k2);
-    lights.sun.copy(sunC).multiplyScalar(cur.sunK); lights.sky.copy(skyC).multiplyScalar(cur.skyK); lights.lamp.setRGB(1, 0.66, 0.34).multiplyScalar(now.lamp * 0.3); lights.strip.setRGB(1, 0.56, 0.22).multiplyScalar(now.strip * 62); lights.door.setRGB(1, 0.74, 0.5).multiplyScalar(cur.door); lights.crt.setRGB(0.42, 0.72, 1).multiplyScalar(now.crt * 6);
+    lights.sun.copy(sunC).multiplyScalar(cur.sunK); lights.sky.copy(skyC).multiplyScalar(cur.skyK); lights.lamp.setRGB(1, 0.66, 0.34).multiplyScalar(now.lamp * 0.3); lights.strip.setRGB(stripC[0], stripC[1], stripC[2]).multiplyScalar(now.strip * 62); lights.door.setRGB(1, 0.74, 0.5).multiplyScalar(cur.door); lights.crt.setRGB(0.42, 0.72, 1).multiplyScalar(now.crt * 6);
     U.uLit.value = cur.lit; U.uStars.value = cur.stars; dustU.uC.value.copy(lights.sun).multiplyScalar(0.5); fin.uniforms.expo.value = cur.expo * level.expo; crtMat.uniforms.uOn.value = now.crt;
     if (moved > 1e-4) { dirty = 2; envAge = 0; } else if (envAge === 0) envAge = 1;
   }
@@ -227,7 +227,7 @@ export async function createEngine(canvas: HTMLCanvasElement, D: RoomData, o: En
   const api = {
     begin() { last = performance.now(); requestAnimationFrame(tick); return fly(home(), 2.6); },
     fly, home, parked, screenRect, portrait, pick, hover, act, resize, meshes, stats, screenDirty() { scrTex.needsUpdate = true; dirty = 2; }, clockDirty() { lcdTex.needsUpdate = true; dirty = 2; },
-    setSky(s: Sky) { level.sky = s; envAge = 0; }, get sky() { return level.sky; }, setLamp(on: boolean) { level.lamp = on ? 1 : 0; envAge = 0; }, get lamp() { return level.lamp > 0; }, setStrip(on: boolean) { level.strip = on ? 1 : 0; envAge = 0; }, get strip() { return level.strip > 0; }, setCrt(k: number) { level.crt = k; },
+    setSky(s: Sky) { level.sky = s; envAge = 0; }, get sky() { return level.sky; }, setLamp(on: boolean) { level.lamp = on ? 1 : 0; envAge = 0; }, get lamp() { return level.lamp > 0; }, setStrip(on: boolean) { level.strip = on ? 1 : 0; envAge = 0; }, get strip() { return level.strip > 0; }, stripTint(c: [number, number, number]) { stripC = c; relight(0); envAge = 0; dirty = 2; }, setCrt(k: number) { level.crt = k; },
     point(x: number, y: number) { drift.tx = x; drift.ty = y; }, pan(dx: number) { drift.tpan = Math.max(-0.95, Math.min(1.1, drift.tpan + dx)); }, get panX() { return drift.tpan; }, unpan() { drift.tpan = 0; }, still(on: boolean) { still = on; dirty = 2; },
     pause() { running = false; }, resume() { if (running) return; running = true; last = performance.now(); dirty = 2; requestAnimationFrame(tick); }, set level01(f: () => number) { level01 = f; }, onresize: null as null | (() => void), snapTo(q: Pose) { tween = null; set(q); dirty = 2; },
   };

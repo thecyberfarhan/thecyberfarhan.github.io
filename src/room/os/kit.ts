@@ -42,6 +42,11 @@ export function menubar(w: Win, menus: Record<string, () => MenuItem[]>) {
   return bar;
 }
 
+// ------------------------------------------------------------------ opening things. Two clicks up to this many ms apart count as a double click:
+// half a second, the usual limit, is too short for a trackpad or a tired hand, and a click that only selects looks like a slow computer
+export const TWICE = 900;
+export function onOpen(el: HTMLElement, pick: () => void, run: () => void) { let t = 0; el.addEventListener('click', (e) => { const now = performance.now(), go = e.detail === 0 || (e as PointerEvent).pointerType === 'touch' || now - t < TWICE; t = go ? 0 : now; pick(); if (go) run(); }); }
+
 // ------------------------------------------------------------------ toolbars, bars
 export const tool = (ic: string, label: string, run: () => void, o: { text?: boolean; big?: boolean; title?: string } = {}) => h('button.tbtn', { type: 'button', title: o.title ?? label, 'aria-label': label, onclick: run }, icon(ic, o.big === false ? 16 : 24), o.text === false ? null : h('span', null, label));
 export const toolbar = (...k: Kid[]) => h('div.tbr', { role: 'toolbar' }, k);

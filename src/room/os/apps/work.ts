@@ -3,6 +3,7 @@ import { h, link, copy, store } from '../../ui';
 import { icon } from '../icons';
 import { sfx } from '../../audio';
 import { menubar, toolbar, tool, tsep, statusbar, btn, lnk, check, taskbox, say, type MenuItem } from '../kit';
+import { doc, early } from '../docs';
 import type { Os, Win } from '../shell';
 
 const copyBtn = (label: string, text: string) => { const b = btn(label, async () => { const ok = await copy(text); b.textContent = ok ? 'Copied' : text; setTimeout(() => { b.textContent = label; }, 1800); }); return b; };
@@ -28,19 +29,24 @@ export function resume(w: Win, os: Os) {
 }
 
 // opens a page of this site inside a window: fetches it and shows only the article, so nothing is stored twice
-export async function reader(w: Win, os: Os, arg = '') {
+export function reader(w: Win, os: Os, arg = '') {
   const [kind, slug] = arg.split('/'), D = os.D, url = `/${kind}/${slug}.html`; const it = kind === 'writeups' ? D.writeups.find((x) => x.slug === slug) : D.projects.find((x) => x.slug === slug);
   if (!it) { w.body.append(h('p.pad', null, 'That file is not here.')); return; }
   const isW = 'level' in it, title = isW ? it.title : it.name; w.title(`${title} - Writer`); const page = h('article.sheet.read.sel-ok', { tabindex: '0', 'data-focus': '' }, h('p.dim', null, 'Opening...')), info = h('span', null, 'Loading'); const L = kind === 'writeups' ? D.writeups.map((x) => x.slug) : D.projects.filter((p) => p.slug).map((p) => p.slug!), i = L.indexOf(slug); const step = (n: number) => { const s = L[(i + n + L.length) % L.length]; void w.close(); os.open('reader', `${kind}/${s}`); };
   w.body.append(menubar(w, { File: () => [{ t: 'Open full page', icon: 'web', run: () => window.open(url, '_blank', 'noopener') }, '-', { t: 'Close', run: () => void w.close() }], Go: (): MenuItem[] => [{ t: 'Next', run: () => step(1) }, { t: 'Previous', run: () => step(-1) }] }),
     toolbar(tool('back', 'Previous', () => step(-1), { text: false }), tool('fwd', 'Next', () => step(1), { text: false }), tsep(), h('a.tbtn', { href: url, target: '_blank', rel: 'noopener' }, icon('web', 24), h('span', null, 'Open full page')), !isW && it.href ? h('a.tbtn', { href: it.href, target: '_blank', rel: 'noopener' }, icon('code', 24), h('span', null, 'Code on GitHub')) : null), ruler(), h('div.paper', null, page), statusbar(info, isW ? `${it.platform}, ${it.level}` : it.group, isW ? it.date : it.language));
-  try {
-    const r = await fetch(url); if (!r.ok) throw 0; const doc = new DOMParser().parseFromString(await r.text(), 'text/html'), src = doc.querySelector('#prose'); if (!src) throw 0;
-    src.querySelectorAll('.finish, .pn, .end, script, style, button').forEach((x) => x.remove()); src.querySelectorAll('[style], [id], [data-scout], [data-reveal]').forEach((x) => { if (!x.closest('pre')) x.removeAttribute('style'); x.removeAttribute('data-reveal'); });
-    src.querySelectorAll('a[href]').forEach((a) => { const u = a.getAttribute('href')!; if (u.startsWith('#')) return; a.setAttribute('target', '_blank'); a.setAttribute('rel', 'noopener'); }); src.querySelectorAll('img').forEach((q) => q.setAttribute('loading', 'lazy'));
-    page.replaceChildren(h('h1', null, title), ...[...src.childNodes].map((n) => document.importNode(n, true))); info.textContent = `${(page.textContent ?? '').trim().split(/\s+/).length.toLocaleString('en')} words`;
-    page.addEventListener('click', (e) => { const a = (e.target as Element).closest('a[href^="#"]'); if (a) { e.preventDefault(); page.querySelector(`[id="${CSS.escape(a.getAttribute('href')!.slice(1))}"]`)?.scrollIntoView(); } });
-  } catch { info.textContent = 'Not loaded'; page.replaceChildren(h('p', null, 'The page did not load. '), link('Open it on the site instead', url)); }
+  const get = async () => {
+    const late = h('div.ln', { hidden: true }, btn('Open it on the site', () => window.open(url, '_blank', 'noopener'))), box = h('div.opening', { role: 'status' }, icon('note', 48), h('div', null, h('p', null, `Opening ${title}...`), h('div.prog', null, h('i')), late)); page.replaceChildren(box); info.textContent = 'Opening'; const t = setTimeout(() => { late.hidden = false; box.querySelector('p')!.textContent = 'This is taking longer than usual. The connection may be slow.'; }, 6000);
+    try {
+      const src = await doc(`${kind}/${slug}`); if (!os.wins.includes(w)) return;
+      src.querySelectorAll('.finish, .pn, .end, script, style, button').forEach((x) => x.remove()); src.querySelectorAll('[style], [id], [data-scout], [data-reveal]').forEach((x) => { if (!x.closest('pre')) x.removeAttribute('style'); x.removeAttribute('data-reveal'); });
+      src.querySelectorAll('a[href]').forEach((a) => { const u = a.getAttribute('href')!; if (u.startsWith('#')) return; a.setAttribute('target', '_blank'); a.setAttribute('rel', 'noopener'); }); src.querySelectorAll('img').forEach((q) => q.setAttribute('loading', 'lazy'));
+      page.replaceChildren(h('h1', null, title), ...[...src.childNodes].map((n) => document.importNode(n, true))); info.textContent = `${(page.textContent ?? '').trim().split(/\s+/).length.toLocaleString('en')} words`;
+    } catch { info.textContent = 'Not loaded'; box.classList.add('failed'); box.querySelector('p')!.textContent = `${title} did not load. The connection may have dropped.`; late.hidden = false; late.prepend(btn('Try again', () => void get(), 'def')); } finally { clearTimeout(t); }
+  };
+  page.addEventListener('click', (e) => { const a = (e.target as Element).closest('a[href^="#"]'); if (a) { e.preventDefault(); page.querySelector(`[id="${CSS.escape(a.getAttribute('href')!.slice(1))}"]`)?.scrollIntoView(); } }); void get();
+  // the neighbours are what people open next
+  early(`${kind}/${L[(i + 1) % L.length]}`);
 }
 
 export function cert(w: Win, os: Os, arg = '0') {

@@ -3,7 +3,9 @@
 import { h, link, copy, store, calm, touch } from './ui';
 import { sfx, sound, play, deck, level, onDeck } from './audio';
 import { createOs, type Os } from './os/shell';
-import { APPS, type AppId } from './os/registry';
+import { APPS, HIDDEN, warm, type AppId } from './os/registry';
+import { fill } from './os/docs';
+import { MON } from './layout';
 import type { Engine, Pose, Sky } from './engine';
 import type { RoomData } from './types';
 
@@ -19,15 +21,15 @@ const scr = h('canvas', { width: '1024', height: '768' }), sg = scr.getContext('
 function drawScreen() { sg.fillStyle = '#05070c'; sg.fillRect(0, 0, 1024, 768); if (power && wall.complete && wall.naturalWidth) sg.drawImage(wall, 0, 0, 1024, 768); }
 const lcd = h('canvas', { width: '256', height: '96' }), lg = lcd.getContext('2d')!;
 const pkt = () => new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Karachi' }).format(new Date());
-function drawClock() { lg.fillStyle = '#0a0b0d'; lg.fillRect(0, 0, 256, 96); lg.textAlign = 'center'; lg.font = '500 68px "Lucida Console", "Meadow Mono", monospace'; lg.fillStyle = 'rgba(255,90,60,.12)'; lg.fillText('88:88', 128, 72); lg.fillStyle = '#ff6a48'; lg.fillText(pkt(), 128, 72); lg.font = '500 13px "Lucida Console", "Meadow Mono", monospace'; lg.fillText('PKT', 232, 90); E?.clockDirty(); }
+function drawClock() { lg.fillStyle = '#0a0b0d'; lg.fillRect(0, 0, 256, 96); lg.textAlign = 'center'; lg.font = '500 68px "Lucida Console", "Meadow Mono", monospace'; lg.fillStyle = 'rgba(120,255,160,.10)'; lg.fillText('88:88', 128, 72); lg.fillStyle = '#86e8a0'; lg.fillText(pkt(), 128, 72); lg.font = '500 13px "Lucida Console", "Meadow Mono", monospace'; lg.fillText('PKT', 232, 90); E?.clockDirty(); }
 
 // ---------------------------------------------------------------- messages, cards
 let tt = 0; const toast = (m: string) => { toastEl.textContent = m; toastEl.classList.add('on'); clearTimeout(tt); tt = window.setTimeout(() => toastEl.classList.remove('on'), Math.max(2600, m.length * 62)); };
-let focusBack: HTMLElement | null = null;
+let focusBack: HTMLElement | null = null, after: (() => void) | null = null;
 function openCard(title: string, kids: (Node | string | null)[], pose?: Pose) {
   focusBack = document.activeElement as HTMLElement; mode = 'look'; document.body.dataset.mode = 'look'; card.replaceChildren(h('button.x', { type: 'button', 'aria-label': 'Close', onclick: closeCard }, '×'), h('h2', null, title), ...kids.filter(Boolean) as Node[]); card.hidden = false; requestAnimationFrame(() => card.classList.add('on')); toastEl.classList.remove('on'); hideTip(); if (E) E.unpan(); if (pose && E) void E.fly(aside(pose), 1.1); card.focus({ preventScroll: true }); sfx('paper');
 }
-function closeCard() { if (mode !== 'look') return; card.classList.remove('on'); setTimeout(() => { if (mode !== 'look') card.hidden = true; }, still ? 0 : 260); mode = 'room'; document.body.dataset.mode = 'room'; if (E) void E.fly(E.home(), 1.1); focusBack?.focus?.({ preventScroll: true }); }
+function closeCard() { if (mode !== 'look') return; card.classList.remove('on'); setTimeout(() => { if (mode !== 'look') card.hidden = true; }, still ? 0 : 260); if (after) { const f = after; after = null; f(); return; } mode = 'room'; document.body.dataset.mode = 'room'; if (E) void E.fly(E.home(), 1.1); focusBack?.focus?.({ preventScroll: true }); }
 // leave space for the card: to its left on a wide screen, above it on a phone
 const aside = (q: Pose): Pose => { if (!E) return q; const d = Math.hypot(q.p[0] - q.l[0], q.p[1] - q.l[1], q.p[2] - q.l[2]), k = Math.tan((q.fov * Math.PI) / 360) * d; if (E.portrait()) { const f = 1.6, y = k * f * 0.5; return { p: [q.l[0] + (q.p[0] - q.l[0]) * f, q.l[1] + (q.p[1] - q.l[1]) * f - y, Math.min(2.5, q.l[2] + (q.p[2] - q.l[2]) * f)], l: [q.l[0], q.l[1] - y, q.l[2]], fov: q.fov }; } const s = innerWidth > 900 ? k * 0.42 : k * 0.3; return { p: [q.p[0] + s, q.p[1], q.p[2] + 0.12], l: [q.l[0] + s, q.l[1], q.l[2]], fov: q.fov }; };
 const P = (...k: (string | Node)[]) => h('p', null, k), row = (...k: Node[]) => h('p.row', null, k), btn = (t: string, f: () => void, cls = 'cta line') => h('button', { type: 'button', class: cls, onclick: f }, t), a = (t: string, u: string, main = false) => link(t, u, main ? 'cta' : 'cta line');
@@ -38,7 +40,10 @@ const certCard = (i: number) => { const c = D.certs[i]; return h('div.cert', nul
 interface Thing { name: string; tip?: () => string; run: () => void; parts?: string[]; quiet?: boolean }
 let napT = 0, quacks = 0, sips = 0, drawer = false; const skies: Sky[] = ['dusk', 'night', 'day'];
 const wig = (ids: string | string[], amt = 0.05) => E?.act(ids, 0.55, (m, k) => { m.rotation.z = Math.sin(k * 22) * amt * (1 - k); }), hop = (ids: string | string[], y = 0.03) => E?.act(ids, 0.5, (m, k, r) => { m.position.y = r.y + Math.abs(Math.sin(k * Math.PI * 2)) * y * (1 - k); });
-const setSky = (s: Sky) => { E?.setSky(s); if (mode === 'desk' && E) { E.resume(); clearTimeout(napT); napT = window.setTimeout(() => { if (mode === 'desk') E?.pause(); }, 2600); } document.documentElement.dataset.sky = s; };
+const setSky = (s: Sky, keep = true) => { if (keep) store.set('sky', s); E?.setSky(s); if (mode === 'desk' && E) { E.resume(); clearTimeout(napT); napT = window.setTimeout(() => { if (mode === 'desk') E?.pause(); }, 2600); } document.documentElement.dataset.sky = s; };
+// the string lights can change colour, but only the Administrator's Room Remote offers it
+const TINTS: Record<string, [number, number, number]> = { warm: [1, 0.56, 0.22], ice: [0.35, 0.72, 1.1], rose: [1.1, 0.3, 0.55], lime: [0.4, 1, 0.3], violet: [0.68, 0.36, 1.2] }; let partyT = 0;
+const tint = (c: string) => { clearInterval(partyT); if (c === 'party' && !still) { const L = Object.values(TINTS); let i = 0; partyT = window.setInterval(() => { if (mode !== 'desk' && !document.hidden) E?.stripTint(L[i++ % L.length]); }, 520); } E?.stripTint(TINTS[c] ?? TINTS.warm); };
 const lampSwitch = () => { if (!E) return; E.setLamp(!E.lamp); sfx('lamp'); };
 const things: Record<string, Thing> = {
   computer: { name: 'Computer', tip: () => (power ? 'Use the computer' : 'Turn it on'), run: () => void enter() },
@@ -67,11 +72,27 @@ const things: Record<string, Thing> = {
   jacket: { name: 'Jacket', parts: ['jacket', 'chair'], run: () => { E?.act(['jacket', 'chair'], 2.2, (m, k) => { m.rotation.y = Math.PI * 2 * (1 - (1 - k) ** 3); if (k >= 1) m.rotation.y = 0; }); toast('A windbreaker for the evening walk. It gets the good chair.'); } },
   keyboard: { name: 'Keyboard', run: () => { hop('keyboard', 0.012); for (let i = 0; i < 7; i++) setTimeout(() => sfx('key'), i * 70 + Math.random() * 40); toast('Escape is the green one. Always know your way out.'); } },
   mouse: { name: 'Mouse', run: () => { E?.act('mouse', 0.6, (m, k, r) => { m.position.x = r.x + Math.sin(k * 12) * 0.018 * (1 - k); }); sfx('click'); toast('It has a ball inside. Be gentle.'); } },
-  note0: { name: 'Yellow note', run: () => void enter() }, note1: { name: 'Pink note', run: () => { wig('note1', 0.06); toast('No scope, no scan. It might also be somebody\'s password.'); } },
+  note0: { name: 'Yellow note', tip: () => 'It says click me', run: () => void readNote('note0') }, note1: { name: 'Pink note', tip: () => 'Read the note', run: () => void readNote('note1') },
   plant: { name: 'Plant', run: () => { wig('plant', 0.05); toast('Watered on patch days, so about once a month.'); } }, cactus: { name: 'Cactus', run: () => { wig('cactus', 0.06); toast('Hardened by default.'); } },
   charpai: { name: 'Charpai', run: () => toast('A charpai: a woven bed, a sofa, and where most ideas arrive.') }, paper: { name: 'Crumpled paper', run: () => { hop('paper', 0.12); sfx('paper'); toast('A first draft. It said "critical" eleven times.'); } }, rug: { name: 'Rug', quiet: true, run: () => toast('Nothing under it. Good that you checked.') },
 };
 const owner = new Map<string, string>(); for (const [id, t] of Object.entries(things)) for (const p of t.parts ?? [id]) owner.set(p, id); owner.set('shelf', 'books'); owner.set('chair', 'jacket');
+
+// ---------------------------------------------------------------- the two notes on the monitor, up close. They can be read from the desk as well
+const ago = () => { const c = Math.cos(MON.yaw), s = Math.sin(MON.yaw); return (x: number, y: number, z: number): [number, number, number] => [MON.pos[0] + x * c + z * s, MON.pos[1] + y, MON.pos[2] - x * s + z * c]; };
+const STICK = { note0: { at: [0.262, 0.4, 0.212], text: ['click', 'me'] }, note1: { at: [-0.258, 0.2, 0.212], text: ['admin:', 'scope', 'first'] } } as const;
+async function readNote(id: 'note0' | 'note1', back?: () => void) {
+  const desk0 = mode === 'desk' || !!after; if (mode === 'fly' || mode === 'load') return; found(id); const n = STICK[id], w = ago(), [x, y, z] = n.at, pose: Pose = { p: w(x * 1.05, y + 0.02, z + 0.42), l: w(x, y, z), fov: 34 };
+  const paper = (cls: string, l: readonly string[]) => h('div.sticky', { class: 'sticky ' + cls }, l.map((t) => h('span', null, t))), kids: (Node | null)[] = [];
+  if (id === 'note1') kids.push(paper('pink', n.text), P('The password of the Administrator, on a note, on the monitor. Every office has one of these.'), P(desk0 ? 'On the log-on screen, pick Administrator and type: ' : 'Turn the computer on, choose Start, then Log Off, pick Administrator and type: ', h('b', null, 'scope first')));
+  else kids.push(paper('yellow flip', ['click', 'me']), paper('yellow back', ['well done.', 'now read the', 'pink one']), P('You clicked it. Good instinct, although a stranger\'s note is exactly how people get caught.'), P('This computer has a second user, the Administrator, with a few things a guest never sees.'));
+  const home1 = desk0 ? btn(screenEl.querySelector('.logon') ? 'Back to the log-on screen' : 'Back to the computer', closeCard, 'cta') : btn('Turn on the computer', () => { card.hidden = true; void enter(); }, 'cta'); kids.push(row(home1, ...(id === 'note0' ? [btn('Read the pink note', () => { void readNote('note1'); })] : [])));
+  // from the desk: put the screen away, look at the note, and come back to exactly the same screen
+  if (mode === 'desk') { hideDesk(); after = () => showDesk(back); }
+  openCard(id === 'note0' ? 'The yellow note' : 'The pink note', kids, pose);
+}
+function hideDesk() { if (!E) return; E.resume(); screenEl.classList.remove('on'); screenEl.hidden = true; back.hidden = true; wideBtn.hidden = true; document.body.classList.remove('wide-os'); }
+function showDesk(then?: () => void) { const on = () => { mode = 'desk'; document.body.dataset.mode = 'desk'; screenEl.hidden = false; placeScreen(); back.hidden = false; requestAnimationFrame(() => screenEl.classList.add('on')); then?.(); setTimeout(() => { if (mode === 'desk') E?.pause(); }, 900); }; card.hidden = true; if (!E) { on(); return; } mode = 'fly'; document.body.dataset.mode = 'fly'; void E.fly(E.parked(), 0.9).then(on); }
 
 // ---------------------------------------------------------------- keeping count of what has been found
 const seen = new Set((store.get('found') ?? '').split(',').filter((x) => x in things)); const total = Object.keys(things).length;
@@ -84,12 +105,12 @@ let hot: string | null = null, book = -1, px = 0, py = 0;
 const showTip = (id: string | null, extra = '') => { if (!id || mode !== 'room' || touch()) { hideTip(); return; } const t = things[id]; tip.textContent = extra || (t.tip ? t.tip() : t.name); tip.classList.add('on'); tip.style.transform = `translate(${Math.min(innerWidth - tip.offsetWidth - 10, px + 16)}px, ${Math.max(8, py - 34)}px)`; };
 const hideTip = () => tip.classList.remove('on');
 function aim(x: number, y: number) {
-  if (!E || mode !== 'room') return; const p = E.pick(x, y), id = p ? owner.get(p.id) ?? null : null; const b = id === 'books' && p!.id === 'books' ? p!.book : -1;
+  if (E && mode === 'desk') { const q = E.pick(x, y)?.id, on = q === 'note0' || q === 'note1'; view.style.cursor = on ? 'pointer' : ''; return; } if (!E || mode !== 'room') return; const p = E.pick(x, y), id = p ? owner.get(p.id) ?? null : null; const b = id === 'books' && p!.id === 'books' ? p!.book : -1;
   if (id !== hot || b !== book) { hot = id; book = b; E.hover(id ? things[id].parts ?? [id, ...(id === 'jacket' ? ['chair'] : [])] : [], b); view.style.cursor = id ? 'pointer' : ''; } const w = b >= 0 ? D.writeups[b] : null; showTip(id, w ? `${w.title} · ${w.level}` : '');
 }
 let raf = 0; view.addEventListener('pointermove', (e) => { px = e.clientX; py = e.clientY; if (drag) { const dx = e.clientX - drag.x; if (Math.abs(e.clientX - drag.x0) > 7) drag.moved = true; if (drag.moved) { E?.pan(-dx * 0.0032 * (innerWidth < 700 ? 1.25 : 0.8)); drag.x = e.clientX; } return; } if (e.pointerType === 'touch') return; E?.point((px / innerWidth) * 2 - 1, (py / innerHeight) * 2 - 1); if (!raf) raf = requestAnimationFrame(() => { raf = 0; aim(px, py); }); });
 let drag: { x: number; x0: number; moved: boolean } | null = null;
-view.addEventListener('pointerdown', (e) => { if (mode === 'look') { closeCard(); return; } if (mode !== 'room') return; drag = { x: e.clientX, x0: e.clientX, moved: false }; view.setPointerCapture(e.pointerId); });
+view.addEventListener('pointerdown', (e) => { if (mode === 'look') { closeCard(); return; } if (mode === 'desk' && E) { const q = E.pick(e.clientX, e.clientY)?.id; if (q === 'note0' || q === 'note1') void readNote(q); return; } if (mode !== 'room') return; drag = { x: e.clientX, x0: e.clientX, moved: false }; view.setPointerCapture(e.pointerId); });
 view.addEventListener('pointerup', (e) => { const d = drag; drag = null; if (!d || d.moved || mode !== 'room' || !E) return; const p = E.pick(e.clientX, e.clientY), id = p ? owner.get(p.id) : null; if (!id) return; if (id === 'books' && p!.book >= 0 && !touch()) { found('books'); void enter('reader', 'writeups/' + D.writeups[p!.book].slug); return; } if (e.pointerType === 'touch') { E.hover(things[id].parts ?? [id]); setTimeout(() => E?.hover([]), 500); } use(id); });
 view.addEventListener('pointercancel', () => { drag = null; }); view.addEventListener('pointerleave', () => { hideTip(); E?.hover([]); hot = null; });
 // the same objects as a list of buttons, for the keyboard and for screen readers
@@ -98,7 +119,7 @@ spots.append(h('p', null, 'In this room'), h('ul', null, Object.entries(things).
 // ---------------------------------------------------------------- walking up to the monitor and back
 let wideOn = false; const wideBtn = $('b-wide');
 const setWide = (on: boolean) => { wideOn = on; store.set('wide', on ? '1' : '0'); placeScreen(); };
-const os = createOs(screenEl, D, { sky: { get: () => E?.sky ?? (document.documentElement.dataset.sky as Sky) ?? 'dusk', set: setSky }, wide: { get: () => screenEl.classList.contains('filled'), set: setWide }, leave: () => void leave(), off: () => { power = false; drawScreen(); E?.screenDirty(); void leave(); }, found: () => Object.entries(things).map(([id, t]) => [id, t.name, seen.has(id)] as [string, string, boolean]), resetFound: () => { seen.clear(); store.set('found', ''); paintFound(); } });
+const os = createOs(screenEl, D, { sky: { get: () => E?.sky ?? (document.documentElement.dataset.sky as Sky) ?? 'dusk', set: setSky }, wide: { get: () => screenEl.classList.contains('filled'), set: setWide }, leave: () => void leave(), off: () => { power = false; drawScreen(); E?.screenDirty(); void leave(); }, found: () => Object.entries(things).map(([id, t]) => [id, t.name, seen.has(id)] as [string, string, boolean]), resetFound: () => { seen.clear(); store.set('found', ''); paintFound(); }, note: (f) => void readNote('note1', f), room: { lamp: (on) => E?.setLamp(on), tint: (c) => { store.set('tint', c); tint(c); }, strip: (on) => E?.setStrip(on), get: () => (E ? { lamp: E.lamp, strip: E.strip, tint: store.get('tint') ?? 'warm' } : null) } });
 if (params.has('dev')) Object.assign(window, { os });
 // on the monitor's glass when there is room for it; otherwise, or when asked, under a thin bar across the whole window
 function placeScreen() {
@@ -126,8 +147,8 @@ setInterval(drawClock, 5000);
 // ---------------------------------------------------------------- start
 const want = params.get('open'), OLD: Record<string, AppId> = { about: 'welcome', desktop: 'welcome', terminal: 'cmd', tape: 'media', honey: 'mines', trash: 'bin', settings: 'control', notes: 'notepad', method: 'help', ai: 'help' };
 // ?open=resume, ?open=labs/parcel, ?open=writeups/some-slug. Names from the first version of this page still work
-const deep = (): [AppId, string?] | null => { if (!want) return null; const m = want.match(/^(writeups|projects|labs)[:/]([\w.-]+)$/); if (m) return m[1] === 'labs' ? ['labs', m[2]] : ['reader', `${m[1]}/${m[2]}`]; if (want in OLD) return [OLD[want], want === 'method' || want === 'ai' ? want : undefined]; return want in APPS && !['reader', 'cert', 'files'].includes(want) ? [want as AppId] : null; };
-wall.onload = () => { drawScreen(); E?.screenDirty(); }; document.documentElement.dataset.sky = 'dusk'; wall.src = '/room/screen.webp'; paintFound(); document.body.dataset.mode = 'load'; if (still) document.body.classList.add('still');
+const deep = (): [AppId, string?] | null => { if (!want) return null; const m = want.match(/^(writeups|projects|labs)[:/]([\w.-]+)$/); if (m) return m[1] === 'labs' ? ['labs', m[2]] : ['reader', `${m[1]}/${m[2]}`]; if (want in OLD) return [OLD[want], want === 'method' || want === 'ai' ? want : undefined]; return want in APPS && !HIDDEN.includes(want as AppId) ? [want as AppId] : null; };
+wall.onload = () => { drawScreen(); E?.screenDirty(); }; document.documentElement.dataset.sky = store.get('sky') ?? 'dusk'; wall.src = '/room/screen.webp'; paintFound(); document.body.dataset.mode = 'load'; if (still) document.body.classList.add('still');
 // no WebGL (or it failed): the desktop is plain HTML and does not need it
 function flat(why: unknown) {
   console.info('3D is not available here, opening the desktop instead.', why); E = null; document.body.classList.add('flat'); for (const x of [back.querySelector('.wide')!, screenEl.querySelector('.sm-foot .lv')!]) x.textContent = 'Back to the site'; back.querySelector('.slim')!.textContent = 'Site'; addEventListener('resize', placeScreen); card.hidden = true;
@@ -140,11 +161,13 @@ try {
   const texts = ['Opening the door', 'Finding the light switch', 'Putting the books back', 'Making chai']; const { createEngine } = await import('./engine');
   E = await createEngine(view, D, { calm: still, phone, force: params.has('motion'), screen: scr, clock: lcd, onProgress: (p) => { $('load-b').style.clipPath = `inset(0 ${100 - Math.min(1, p) * 100}% 0 0)`; $('load-t').textContent = texts[Math.min(3, Math.floor(p * 4))]; } });
   if (params.has('dev')) Object.assign(window, { E });
-  E.onresize = () => { if (mode === 'desk' && E) { E.snapTo(E.parked()); E.resume(); placeScreen(); setTimeout(() => { if (mode === 'desk') E?.pause(); }, 300); } else if (mode === 'room' && E) E.snapTo(E.home()); }; E.level01 = level; drawScreen(); E.screenDirty(); drawClock(); setSky('dusk');
-  if (params.has('sky') && skies.includes(params.get('sky') as Sky)) setSky(params.get('sky') as Sky);
+  E.onresize = () => { if (mode === 'desk' && E) { E.snapTo(E.parked()); E.resume(); placeScreen(); setTimeout(() => { if (mode === 'desk') E?.pause(); }, 300); } else if (mode === 'room' && E) E.snapTo(E.home()); }; E.level01 = level; drawScreen(); E.screenDirty(); drawClock(); { const s = store.get('sky') as Sky; setSky(skies.includes(s) ? s : 'dusk'); if (store.get('tint')) tint(store.get('tint')!); }
+  if (params.has('sky') && skies.includes(params.get('sky') as Sky)) setSky(params.get('sky') as Sky, false);
   const d = deep(); if (d) { E.snapTo(E.parked()); void E.begin(); E.snapTo(E.parked()); E.still(true); doneLoading(); desk(true, d[0], d[1]); }
   else { const go = E.begin(); view.classList.add('on'); doneLoading(); await go; if (mode === 'load') { mode = 'room'; document.body.dataset.mode = 'room'; } if (params.has('at') && params.get('at')! in things) use(params.get('at')!); }
   view.classList.add('on');
 } catch (err) { doneLoading(); flat(err); }
 view.addEventListener('webglcontextlost', (e) => { e.preventDefault(); const lost = E; lost?.pause(); view.classList.remove('on'); flat('the graphics context was lost'); });
 document.documentElement.dataset.ready = '1';
+// the visitor is still looking around the room: a good moment to fetch the computer's programs
+setTimeout(() => void warm().then(() => fill([...D.projects.filter((p) => p.slug).map((p) => 'projects/' + p.slug), ...D.writeups.slice(0, 16).map((x) => 'writeups/' + x.slug)])), 400);

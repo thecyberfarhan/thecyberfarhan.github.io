@@ -95,7 +95,7 @@ for (let i = 0; i < 6; i++) draw[`card${i}` as ArtKey] = (g, w, h, D) => {
   g.fillStyle = '#d2502a'; g.font = `500 17px ${MONO}`; g.fillText(m.n, 18, 52); g.fillStyle = '#1c1f24'; g.font = `600 47px ${HAND}`; g.fillText(m.name, 46, 58); g.font = `600 25px ${HAND}`; wrap(g, m.title.toLowerCase(), 20, 98, w - 122, 26, 3);
 };
 const note = (bg: string, text: string, size: number) => (g: G, w: number, h: number) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, bg); gr.addColorStop(1, '#ffffff22'); g.fillStyle = bg; g.fillRect(0, 0, w, h); g.fillStyle = gr; g.fillRect(0, 0, w, h); g.fillStyle = '#23262b'; g.font = `600 ${size}px ${HAND}`; g.textAlign = 'center'; const l = text.split('|'); l.forEach((t, i) => g.fillText(t, w / 2, h / 2 + 10 + (i - (l.length - 1) / 2) * size * 0.88)); g.textAlign = 'left'; };
-draw.note0 = note('#e8c95c', 'click|me', 46); draw.note1 = note('#8fd0c0', 'scope|first!', 42);
+draw.note0 = note('#e8c95c', 'click|me', 46); draw.note1 = note('#ff86c4', 'admin:|scope|first', 37);
 
 export function paintArt(D: RoomData, size = ATLAS) {
   const c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d')!; g.scale(size / ATLAS, size / ATLAS); g.fillStyle = '#d9d2c2'; g.fillRect(0, 0, ATLAS, ATLAS);

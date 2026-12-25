@@ -1,6 +1,8 @@
 // All sound is made here with Web Audio; there are no sound files. Silent until the visitor turns something on.
+import { store } from './ui';
 let ctx: AudioContext | null = null, master: GainNode, tape: GainNode, meter: AnalyserNode, noiseBuf: AudioBuffer;
-let muted = true; const heard = new Uint8Array(32);
+// remembered from the last visit. A browser stays silent until the first click or key, so nothing is started before that
+let muted = store.get('sound') !== '1'; const allowed = () => navigator.userActivation?.hasBeenActive ?? true; const heard = new Uint8Array(32);
 export const TAPES = [
   { name: 'Night shift', bpm: 72, chords: [[50, 57, 60, 64, 65], [43, 53, 57, 59, 64], [48, 55, 59, 62, 64], [45, 52, 55, 60, 64]], lead: [76, 74, 72, 69, 67, 72, 74, 79], swing: 0.16 },
   { name: 'Canal road', bpm: 84, chords: [[45, 55, 60, 64, 71], [41, 53, 57, 60, 67], [48, 55, 60, 64, 67], [43, 50, 59, 62, 69]], lead: [72, 71, 67, 64, 69, 67, 64, 62], swing: 0.1 },
@@ -23,7 +25,7 @@ function hiss(t: number, len: number, vol: number, freq: number, type: BiquadFil
 
 type Sfx = 'menu' | 'nav' | 'ding' | 'warn' | 'balloon' | 'logon' | 'logoff' | 'recycle' | 'mini' | 'restore' | 'bump' | 'flip' | 'bell' | 'card' | 'click' | 'open' | 'close' | 'key' | 'quack' | 'lamp' | 'ring' | 'pin' | 'drop' | 'win' | 'lose' | 'paper' | 'drawer' | 'boot' | 'error' | 'eat';
 export function sfx(n: Sfx) {
-  if (muted) return; const c = up(), t = c.currentTime + 0.005;
+  if (muted || !allowed()) return; const c = up(), t = c.currentTime + 0.005;
   switch (n) {
     case 'click': hiss(t, 0.03, 0.18, 2600, 'bandpass', master, 2); break; case 'key': hiss(t, 0.035, 0.16, 1700 + Math.random() * 900, 'bandpass', master, 1.6); tone(170, t, 0.03, 0.06); break;
     case 'open': tone(330, t, 0.12, 0.07, { type: 'triangle' }); tone(494, t + 0.05, 0.16, 0.07, { type: 'triangle' }); break; case 'close': tone(440, t, 0.1, 0.06, { type: 'triangle' }); tone(294, t + 0.05, 0.14, 0.06, { type: 'triangle' }); break;
@@ -54,11 +56,13 @@ function bar() {
 }
 // chords go through the tape filter too
 export function play(on: boolean, which = deck.tape) {
-  deck.tape = (which + TAPES.length) % TAPES.length; clearInterval(timer); if (crackle) { crackle.stop(); crackle = null; } deck.on = on;
-  if (on) { muted = false; const c = up(); next = c.currentTime + 0.08; beat = 0; crackle = c.createBufferSource(); const b = c.createBuffer(1, c.sampleRate * 3, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() - 0.5) * 0.012 + (Math.random() < 0.00016 ? (Math.random() - 0.5) * 0.6 : 0); crackle.buffer = b; crackle.loop = true; crackle.connect(tape); crackle.start(); timer = window.setInterval(bar, 120); bar(); }
+  deck.tape = (which + TAPES.length) % TAPES.length; clearInterval(timer); if (crackle) { crackle.stop(); crackle = null; } deck.on = on; store.set('tape', `${deck.tape},${on ? 1 : 0}`);
+  if (on) { muted = false; store.set('sound', '1'); const c = up(); next = c.currentTime + 0.08; beat = 0; crackle = c.createBufferSource(); const b = c.createBuffer(1, c.sampleRate * 3, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() - 0.5) * 0.012 + (Math.random() < 0.00016 ? (Math.random() - 0.5) * 0.6 : 0); crackle.buffer = b; crackle.loop = true; crackle.connect(tape); crackle.start(); timer = window.setInterval(bar, 120); bar(); }
   told();
 }
-export const sound = { get on() { return !muted; }, set(on: boolean) { muted = !on; if (on) { up(); sfx('click'); } else if (deck.on) play(false); told(); } };
+export const sound = { get on() { return !muted; }, set(on: boolean) { muted = !on; store.set('sound', on ? '1' : '0'); if (on) { up(); sfx('click'); } else if (deck.on) play(false); told(); } };
 export function levels() { if (!deck.on || !ctx) return null; meter.getByteFrequencyData(heard); return heard; }
-export const vol = { v: 0.55, get() { return vol.v; }, set(x: number) { vol.v = x; if (ctx) master.gain.value = x; } };
+export const vol = { v: Math.max(0, Math.min(1, Number(store.get('vol') ?? 0.55) || 0)), get() { return vol.v; }, set(x: number) { vol.v = x; store.set('vol', String(x)); if (ctx) master.gain.value = x; } };
 export const level = () => { const l = levels(); if (!l) return 0; let s = 0; for (let i = 1; i < 12; i++) s += l[i]; return 0.15 + s / 11 / 255; };
+// a tape that was playing when the visitor left goes on with their first click
+{ const [i, on] = (store.get('tape') ?? '0,0').split(',').map(Number); deck.tape = i >= 0 && i < TAPES.length ? i : 0; if (on && !muted) { const go = () => { removeEventListener('pointerup', go, true); removeEventListener('keyup', go, true); if (!deck.on && !muted) play(true); }; addEventListener('pointerup', go, true); addEventListener('keyup', go, true); } }
