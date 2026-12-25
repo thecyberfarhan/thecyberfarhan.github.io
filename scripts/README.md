@@ -116,3 +116,8 @@ Everything in the room was made for this site: no copied models, textures, icons
 | Wax seal and tab icon | `python3 scripts/minimal/seal.py`, which writes `public/minimal/` |
 
 Pages that also exist on the main site point search engines there with a canonical link; the others are `noindex`. None of them are in the sitemap. The fonts (Pirata One, Courier Prime, Courier Prime Code) are under the SIL Open Font License; the licences sit next to them in `src/minimal/fonts/`.
+
+## Sample report PDFs and Scout's answers
+
+- `node scripts/report/build.mjs [folder]` prints the two sample PDFs from `scripts/report/report.html` and `appendix.html` (default folder: `public/assets`). When the number of pages changes, change "Page 1 of 5" in `src/components/About.astro` too.
+- `npm run room:test` tries real questions on Scout in the room's Messenger. Patterns are in `src/room/os/scout.ts`, answers in `src/room/os/apps/messenger.ts`.

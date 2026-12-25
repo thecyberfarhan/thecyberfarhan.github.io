@@ -41,7 +41,7 @@ export function today(w: Win, os: PocketOs) {
 const PROGS: [string, [string, string, (os: PocketOs) => void][]][] = [
   ['Farhan', [['user', 'About', (o) => o.show('about')], ['resume', 'Résumé', (o) => o.show('cv')], ['projects', 'Projects', (o) => o.show('works')], ['writeups', 'Writeups', (o) => o.show('boxes')], ['certs', 'Certificates', (o) => o.show('papers')], ['contact', 'Contact', (o) => o.open('contact')]]],
   ['Labs and tools', (['labs', 'web', 'token', 'scan', 'hash', 'codec', 'request', 'cmd', 'flaw'] as AppId[]).map((a) => [APPS[a].icon, (APPS[a] as App).short ?? APPS[a].title, (o: PocketOs) => void o.open(a)])],
-  ['For the train', [['paint', 'Ink', (o) => o.show('ink')], ...(['media', 'mines', 'cards', 'lock', 'worm', 'calc'] as AppId[]).map((a): [string, string, (os: PocketOs) => void] => [APPS[a].icon, (APPS[a] as App).short ?? APPS[a].title, (o) => void o.open(a)]), ['control', 'Settings', (o) => o.show('setup')]]],
+  ['For the train', [['paint', 'Ink', (o) => o.show('ink')], ...(['messenger', 'media', 'mines', 'cards', 'lock', 'worm', 'calc'] as AppId[]).map((a): [string, string, (os: PocketOs) => void] => [APPS[a].icon, (APPS[a] as App).short ?? APPS[a].title, (o) => void o.open(a)]), ['control', 'Settings', (o) => o.show('setup')]]],
 ];
 export function programs(w: Win, os: PocketOs) { page(w, PROGS.map(([t, L]) => [h('h2.pk-h', null, t), h('div.pk-grid', null, L.map(([ic, n, run]) => h('button', { type: 'button', onclick: () => run(os) }, icon(ic, 40), h('span', null, n))))])); }
 

@@ -11,6 +11,7 @@
     "room:bake": "node scripts/room/bake.mjs",
     "room:wallpaper": "node scripts/room/wallpaper.mjs",
     "room:stills": "node scripts/room/stills.mjs",
+    "room:test": "node --test scripts/room/scout.test.mjs",
     "lint:readmes": "node scripts/lint-readmes.mjs"
   },
   "dependencies": {

@@ -162,7 +162,7 @@ function showDesk(then?: () => void) { const on = () => { mode = 'desk'; documen
 const seen = new Set((store.get('found') ?? '').split(',').filter((x) => x in things)); const total = Object.keys(things).length;
 const paintFound = () => { foundEl.textContent = seen.size ? `${seen.size} of ${total} things found` : touch() ? 'Drag to look around. Tap anything.' : 'Or look around. Most things here react.'; };
 function found(id: string) { if (seen.has(id)) return; seen.add(id); store.set('found', [...seen].join(',')); paintFound(); if (seen.size === total) setTimeout(() => toast('That is everything. Full coverage, no findings missed.'), 3200); }
-function use(id: string) { const t = things[id]; if (!t) return; found(id); hint.classList.add('used'); t.run(); showTip(id); }
+function use(id: string) { const t = things[id]; if (!t) return; found(id); hint.classList.add('used'); t.run(); if (px || py) showTip(id); /* pressed from the keyboard there is no pointer to stand next to */ }
 
 // ---------------------------------------------------------------- pointer
 let hot: string | null = null, book = -1, px = 0, py = 0;
@@ -174,7 +174,7 @@ function aim(x: number, y: number) {
 }
 let raf = 0; view.addEventListener('pointermove', (e) => { px = e.clientX; py = e.clientY; if (drag) { const dx = e.clientX - drag.x; if (Math.abs(e.clientX - drag.x0) > 7) drag.moved = true; if (drag.moved) { E?.pan(-dx * 0.0032 * (innerWidth < 700 ? 1.25 : 0.8)); drag.x = e.clientX; } return; } if (e.pointerType === 'touch') return; E?.point((px / innerWidth) * 2 - 1, (py / innerHeight) * 2 - 1); if (!raf) raf = requestAnimationFrame(() => { raf = 0; aim(px, py); }); });
 let drag: { x: number; x0: number; moved: boolean } | null = null;
-view.addEventListener('pointerdown', (e) => { if (mode === 'look') { closeCard(); return; } if (mode === 'desk' && E) { const q = E.pick(e.clientX, e.clientY)?.id; if (q === 'note0' || q === 'note1') void readNote(q); return; } if (mode !== 'room') return; drag = { x: e.clientX, x0: e.clientX, moved: false }; view.setPointerCapture(e.pointerId); });
+view.addEventListener('pointerdown', (e) => { if (mode === 'look') { closeCard(); return; } if (mode === 'desk' && E) { const q = E.pick(e.clientX, e.clientY)?.id; if (q === 'note0' || q === 'note1') void readNote(q); return; } if (mode !== 'room') return; px = e.clientX; py = e.clientY; drag = { x: e.clientX, x0: e.clientX, moved: false }; view.setPointerCapture(e.pointerId); });
 view.addEventListener('pointerup', (e) => { const d = drag; drag = null; if (!d || d.moved || mode !== 'room' || !E) return; const p = E.pick(e.clientX, e.clientY), id = p ? owner.get(p.id) : null; if (!id) return; if (id === 'books' && p!.book >= 0) { showBook(p!.book); return; } if (e.pointerType === 'touch') { E.hover(things[id].parts ?? [id]); setTimeout(() => E?.hover([]), 500); } use(id); });
 view.addEventListener('pointercancel', () => { drag = null; }); view.addEventListener('pointerleave', () => { hideTip(); E?.hover([]); hot = null; });
 // the same objects as a list of buttons, for the keyboard and for screen readers

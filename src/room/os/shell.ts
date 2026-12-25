@@ -3,7 +3,7 @@
 import { h, store, touch, calm } from '../ui';
 import { sfx, sound, onDeck } from '../audio';
 import { icon, iconUrl } from './icons';
-import { ADMIN, APPS, GROUPS, HIDDEN, pIcon, SHAPES, type App, type AppId } from './registry';
+import { ADMIN, APPS, CHAT, GROUPS, HIDDEN, pIcon, SHAPES, type App, type AppId } from './registry';
 import { plainKeys, popup, closeMenus, menuOpen, ask, onOpen, TWICE, type MenuItem } from './kit';
 import { files } from './files';
 import { watchChores } from './chores';
@@ -76,7 +76,7 @@ export function createOs(root: HTMLElement, D: RoomData, hooks: Hooks) {
   things.append(...icons.map((i) => i.el));
   // one more thing on the desktop, only for the Administrator
   const adminIcon = h('button.adm', { type: 'button', hidden: true, 'data-app': 'admin' }, icon('shield', 48), h('span', null, 'Admin Tools')); onOpen(adminIcon, () => choose([adminIcon]), () => open('admin')); things.append(adminIcon);
-  const minis = h('div.minis'); things.append(minis); for (const [app, t] of [['web', 'Internet']] as [AppId, string][]) { const el = h('button.adm', { type: 'button', 'data-app': app, onpointerenter: () => hint1(app) }, icon(APPS[app].icon, 48), h('span', null, t)); onOpen(el, () => choose([el]), () => open(app)); minis.append(el); }
+  const minis = h('div.minis'); things.append(minis); for (const [app, t] of [['web', 'Internet'], ...(CHAT ? [['messenger', 'Messenger']] : [])] as [AppId, string][]) { const el = h('button.adm', { type: 'button', 'data-app': app, onpointerenter: () => hint1(app) }, icon(APPS[app].icon, 48), h('span', null, t)); onOpen(el, () => choose([el]), () => open(app)); minis.append(el); }
   // every object hangs a little above its place on the grass; the button reaches down to the ground, so its label and shadow stay put
   function layout() {
     const W = area.clientWidth, H = root.clientHeight; if (!W || !H) return; const s = Math.max(W / scene.w, H / scene.h), narrow = W / H < 1.05, Y0 = H - scene.h * s; sceneNow.size(W, H, s);
