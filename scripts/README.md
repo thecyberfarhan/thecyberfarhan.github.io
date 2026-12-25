@@ -115,7 +115,7 @@ Everything in the room was made for this site: no copied models, textures, icons
 | How writeup and README HTML is shown | `src/minimal/prose.ts` |
 | The tab icon and the link preview picture | `python3 scripts/minimal/look.py` (needs Pillow, fonttools and brotli), which writes `public/minimal/`. Give the icon files new names when the icon changes, browsers keep old ones for a long time |
 
-Every page that repeats one of the main site points search engines to it with a canonical link and stays out of the sitemap. `/minimal/achievements/` exists only here, so its canonical link is its own address. Writeup and project pages use the same preview cards as the main site (`/og/`), the others use `public/minimal/preview.jpg`. The fonts (Departure Mono, IBM Plex Sans, IBM Plex Mono) are under the SIL Open Font License; the licences sit next to them in `src/minimal/fonts/`.
+The home page and `/minimal/achievements/` are pages of their own for search engines: the canonical link is their own address, both are in the sitemap (`astro.config.mjs`), and their titles and descriptions must stay different from the main home page. All other pages repeat one of the main site, point to it with a canonical link and stay out of the sitemap. Writeup and project pages use the same preview cards as the main site (`/og/`), the others use `public/minimal/preview.jpg`. The fonts (Departure Mono, IBM Plex Sans, IBM Plex Mono) are under the SIL Open Font License; the licences sit next to them in `src/minimal/fonts/`.
 
 ## Sample report PDFs and Scout's answers
 

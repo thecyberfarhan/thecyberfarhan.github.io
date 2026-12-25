@@ -10,8 +10,8 @@ interface Props {
   title: string;
   description: string;
   section: 'home' | 'writeups' | 'projects' | 'achievements';
-  full: string;          // the same content on the main site: search engines are sent there, and the foot of the page links to it
-  original?: boolean;    // this page exists only here, so search engines keep this address
+  full: string;          // the same content on the main site: search engines are sent there, and the menu and the foot of the page link to it
+  original?: boolean;    // a page of its own (home and achievements): search engines keep this address, and it is in the sitemap
   ogImage?: string;      // a card of its own (1200 x 630); without one the page shows the minimal site's picture
   ogAlt?: string;
   jsonld?: object;
@@ -74,6 +74,7 @@ const own = abs(/\/(writeups|projects)\/[^/]+$/.test(here) ? `${here}.html` : `$
     {section !== 'home' && <a class="me" href="/minimal/">{SITE.name}</a>}
     <nav aria-label="Main">
       {links.map(([id, label, href]) => <a href={href} aria-current={section === id ? (here.endsWith(id) ? 'page' : 'true') : undefined}>{label}</a>)}
+      <a class="dim" href={full}>Full site</a>
       <button type="button" id="theme" hidden>Light</button>
     </nav>
   </header>

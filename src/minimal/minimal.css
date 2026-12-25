@@ -215,9 +215,9 @@
     & .block.out:not(.cmd + .out) pre { padding-left: 20px; }
     & table { font-size: 15px; }
   }
-  @media (max-width: 440px) { & .hero h1 { font-size: 66px; } }
-  @media (max-width: 374px) { & .page.long { font-size: 33px; } }
-  @media (max-width: 345px) { & h1, & .page { font-size: 33px; } & .hero h1 { font-size: 55px; } & .top nav { gap: 0 14px; font-size: 14px; } }
+  @media (max-width: 440px) { & .hero h1 { font-size: 66px; } & .top nav { gap: 0 12px; font-size: 14px; } }
+  @media (max-width: 374px) { & .page.long { font-size: 33px; } & .top nav { gap: 0 10px; font-size: 13.5px; } }
+  @media (max-width: 345px) { & h1, & .page { font-size: 33px; } & .hero h1 { font-size: 55px; } }
 
   /* paper: black on white, no navigation */
   @media print {

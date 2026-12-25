@@ -3,7 +3,7 @@ import Minimal from '../../layouts/Minimal.astro';
 import WriteupRow from '../../minimal/WriteupRow.astro';
 import ProjectList from '../../minimal/ProjectList.astro';
 import { ON_HOME } from '../../minimal/achievements';
-import { SITE, STATS, JOURNEY, writeups, syncedProjects, manualProjects } from '../../data/site';
+import { SITE, JOURNEY, writeups, syncedProjects, manualProjects } from '../../data/site';
 
 const cards = JOURNEY.flatMap((r) => r.cards);
 const [role, place] = cards.find((c) => c.now)?.title.split(', ') ?? [];
@@ -11,7 +11,7 @@ const looking = cards.some((c) => c.title === 'Open to work');
 const SHOWN = ['isitatrap', 'resumap', 'apicheck', 'idorproof'];
 const shown = SHOWN.map((slug) => syncedProjects.find((p) => p.slug === slug)).filter((p) => !!p);
 ---
-<Minimal title="Farhan Hussain, penetration tester for web and APIs" description={`Farhan Hussain breaks into web apps and APIs, with permission, and writes down how to fix them. CPENT certified, top ${STATS.thmRank}% on TryHackMe, ${writeups.length} writeups.`} section="home" full="/">
+<Minimal title="Hacking writeups and security tools by Farhan Hussain" description={`The plain, fast version of Farhan Hussain's site: ${writeups.length} hacking writeups explained step by step, the security tools he wrote or fixed, and what he has achieved.`} section="home" full="/" original>
   <div class="hero">
     <h1>{SITE.name}</h1>
     <p class="say">I break into web apps and APIs, with permission, and write down how to fix them.</p>
