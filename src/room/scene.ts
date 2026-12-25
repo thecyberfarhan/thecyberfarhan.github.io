@@ -368,6 +368,11 @@ export function buildRoom(): Builder {
     b.set({ color: BRASS, metal: 0.9, gloss: 0.7, dens: 200 }, () => { for (const s of [-0.47, 0.47]) b.at([s, 0.04 + hang(s), 0.012], [Math.PI / 2, 0, 0], () => b.lathe([[[0.006, 0], [0.007, 0.003], [0, 0.006]]], 12)); });
   }));
   // the whiteboard on the right wall: what is going on now
+  // three prints next to the whiteboard, taped up in a row by somebody without a spirit level
+  ([['anime1', 0.07, 0.008], ['anime2', 0.56, -0.011], ['anime3', 1.05, 0.006]] as const).forEach(([id, z, tilt]) => b.part(id, () => b.at([R.x1 - 0.003, 1.56, z], -Math.PI / 2, () => b.at([0, 0, 0], [0, 0, tilt], () => {
+    b.set({ color: '#ffffff', mat: 'art', gloss: 0.12, dens: 300 }, () => b.sheet(8, 10, 0.42, 0.588, (u, v) => [(u - 0.5) * 0.42, (v - 0.5) * 0.588, 0.002 + 0.016 * (Math.max(0, 0.16 - v) / 0.16) ** 2 * (0.3 + u)], { tex: tex(id) }));
+    b.set({ color: '#cfe0ea', gloss: 0.3, dens: 150 }, () => { for (const s of [-1, 1]) b.at([s * 0.182, 0.292, 0.004], [0, 0, s * -0.6], () => b.quad(0.07, 0.025)); });
+  }))));
   b.part('now', () => b.at([R.x1 - 0.002, 1.56, -0.66], -Math.PI / 2, () => {
     b.set({ color: '#ffffff', mat: 'art', gloss: 0.5, dens: 330 }, () => b.at([0, 0, 0.012], 0, () => b.quad(0.84, 0.56, tex('now')))); b.set({ color: '#b4bcc5', metal: 0.85, gloss: 0.5, dens: 200 }, () => { for (const s of [-1, 1]) { b.at([0, s * 0.289, 0.01], 0, () => b.box(0.876, 0.018, 0.022, 0.004, 'xXyYZ')); b.at([s * 0.429, 0, 0.01], 0, () => b.box(0.018, 0.56, 0.022, 0.004, 'xXZ')); } b.at([0, -0.302, 0.036], 0, () => b.box(0.4, 0.008, 0.06, 0.002, 'xXyYZ')); });
     for (const [x, c] of [[-0.12, '#1d3f8a'], [-0.03, '#b3301f'], [0.055, '#1f6e3a']] as const) b.at([x, -0.2915, 0.04], [0, 0.1, Math.PI / 2], () => { b.set({ color: '#eef1f3', gloss: 0.5, dens: 200 }, () => b.at([0, -0.03, 0], 0, () => b.cyl(0.0065, 0.055, 10))); b.set({ color: c, gloss: 0.5, dens: 200 }, () => b.at([0, 0.025, 0], 0, () => b.cyl(0.0068, 0.03, 10))); }); b.set({ color: '#3a4656', mat: 'fabric', dens: 200 }, () => b.at([0.14, -0.285, 0.04], 0, () => b.box(0.075, 0.026, 0.036, 0.004, 'xXYzZ', 1)));

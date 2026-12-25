@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { buildRoom } from './scene';
 import { MAT, type P3 } from './geo';
 import { BALL, floorAt, nearRug } from './ball';
-import { ROOM, WIN, DESK, MON, SHELF as S, SUN_DIR, TUBE, LIP, CHAIR } from './layout';
+import { ROOM, WIN, DESK, MON, SHELF as S, SUN_DIR, TUBE, LIP, CHAIR, ATLAS, ATLAS_H } from './layout';
 import { detailTexture, roomMaterial, skyMaterial, skyUniforms, crtMaterial, lights, squeeze, OPEN } from './materials';
 import { loadFonts, paintArt, paintSpine, paintCover } from './art';
 import { paintTown } from './town';
@@ -58,7 +58,7 @@ export async function createEngine(canvas: HTMLCanvasElement, D: RoomData, o: En
   // ---- build the room
   const b = buildRoom(); if (rects.length !== b.charts.length * 4) throw new Error('charts.bin does not match scene.ts: run npm run room:bake');
   await pause(); o.onProgress(0.85);
-  const artTex = new THREE.CanvasTexture(paintArt(D, o.phone ? 2048 : Math.min(4096, renderer.capabilities.maxTextureSize))); artTex.colorSpace = THREE.SRGBColorSpace; artTex.anisotropy = 8;
+  const artTex = new THREE.CanvasTexture(paintArt(D, o.phone ? 2048 : Math.min(4096, Math.floor((renderer.capabilities.maxTextureSize * ATLAS) / ATLAS_H)))); artTex.colorSpace = THREE.SRGBColorSpace; artTex.anisotropy = 8;
   await pause();
   const cube = new THREE.WebGLCubeRenderTarget(128, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
   const cubeCam = new THREE.CubeCamera(0.05, 30, cube); cubeCam.position.set(0.05, 1.28, -0.1); scene.add(cubeCam);
@@ -75,7 +75,7 @@ export async function createEngine(canvas: HTMLCanvasElement, D: RoomData, o: En
     g.setAttribute('position', new THREE.Float32BufferAttribute(p.pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(p.nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(p.uv, 2));
     g.setAttribute('lm', new THREE.BufferAttribute(lm, 2)); g.setAttribute('tint', new THREE.Float32BufferAttribute(p.col, 3)); g.setAttribute('mat', new THREE.BufferAttribute(new Uint8Array(p.mat), 4, true)); g.setIndex(p.idx);
     g.computeBoundingBox(); const c = g.boundingBox!.getCenter(new THREE.Vector3()); c.y = g.boundingBox!.min.y;
-    if (p.id === 'chair') c.set(...CHAIR.p); if (p.id === 'ball') g.boundingBox!.getCenter(c); if (p.id === 'poster' || p.id === 'cert' || p.id === 'stitch' || p.id === 'board') c.y = g.boundingBox!.max.y;
+    if (p.id === 'chair') c.set(...CHAIR.p); if (p.id === 'ball') g.boundingBox!.getCenter(c); if (/^anime/.test(p.id) || p.id === 'poster' || p.id === 'cert' || p.id === 'stitch' || p.id === 'board') c.y = g.boundingBox!.max.y;
     if (FIXED.has(p.id)) c.set(0, 0, 0);
     g.translate(-c.x, -c.y, -c.z); g.computeBoundingSphere();
     const m = share(make()); const mesh = new THREE.Mesh(g, m); mesh.name = p.id; mesh.position.copy(c); pivots.set(p.id, c.clone()); rest.set(p.id, c.clone()); meshes.set(p.id, mesh); scene.add(mesh);
@@ -322,7 +322,7 @@ export async function createEngine(canvas: HTMLCanvasElement, D: RoomData, o: En
     // the 3D glasses: 0 the room, 1 only its light, 2 only its lines
     see(m: 0 | 1 | 2) { base.uniforms.uMode.value = m; for (const x of mats) x.wireframe = m === 2; base.wireframe = m === 2; outside.visible = kite.visible = m !== 2; envAge = 0; dirty = 2; }, get seeing() { return base.uniforms.uMode.value as number; },
     setSky(s: Sky) { level.sky = s; envAge = 0; }, get sky() { return level.sky; }, setLamp(on: boolean) { level.lamp = on ? 1 : 0; envAge = 0; }, get lamp() { return level.lamp > 0; }, setStrip(on: boolean) { level.strip = on ? 1 : 0; envAge = 0; }, get strip() { return level.strip > 0; }, stripTint(c: [number, number, number]) { stripC = c; relight(0); envAge = 0; dirty = 2; }, setCrt(k: number) { level.crt = k; },
-    point(x: number, y: number) { drift.tx = x; drift.ty = y; beam.tx = x; beam.ty = y; if (beam.on) dirty = 2; }, aimTorch(x: number, y: number) { beam.tx = x; beam.ty = y; dirty = 2; }, torch(on: boolean, weak = false) { beam.on = on ? 1 : 0; beam.weak = weak; dirty = 2; }, get torchOn() { return beam.on > 0; }, pan(dx: number) { drift.tpan = Math.max(-0.95, Math.min(1.1, drift.tpan + dx)); }, get panX() { return drift.tpan; }, unpan() { drift.tpan = 0; }, still(on: boolean) { still = on; dirty = 2; },
+    point(x: number, y: number) { drift.tx = x; drift.ty = y; beam.tx = x; beam.ty = y; if (beam.on) dirty = 2; }, aimTorch(x: number, y: number) { beam.tx = x; beam.ty = y; dirty = 2; }, torch(on: boolean, weak = false) { beam.on = on ? 1 : 0; beam.weak = weak; dirty = 2; }, get torchOn() { return beam.on > 0; }, pan(dx: number) { drift.tpan = Math.max(-0.95, Math.min(2.3, drift.tpan + dx)); }, get panX() { return drift.tpan; }, unpan() { drift.tpan = 0; }, still(on: boolean) { still = on; dirty = 2; },
     pause() { running = false; }, resume() { if (running) return; running = true; last = performance.now(); dirty = 2; calmSpell(800); requestAnimationFrame(tick); }, set level01(f: () => number) { level01 = f; }, onresize: null as null | (() => void), snapTo(q: Pose) { tween = null; set(q); dirty = 2; },
   };
   void boot; return api;

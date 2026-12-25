@@ -1,7 +1,7 @@
 // Shared numbers: where things are, and where each drawing sits in the art atlas (pixels, from the top left).
 import type { P3 } from './geo.ts';
 
-export const ATLAS = 2048;       // art atlas (posters, papers, labels), drawn in the browser by art.ts
+export const ATLAS = 2048, ATLAS_H = 2688;       // art atlas (posters, papers, labels), drawn in the browser by art.ts: width and height
 export const LM = 2048;          // lightmap atlas
 export const ART = {
   poster: [0, 0, 500, 700], cert: [510, 0, 640, 460], stitch: [1160, 0, 420, 420], resume: [1590, 0, 420, 594],
@@ -12,9 +12,10 @@ export const ART = {
   now: [1110, 1210, 768, 512], scarf: [1110, 1728, 700, 68], pda: [1885, 1210, 100, 160], notebook: [1885, 1374, 120, 160], floppy0: [1885, 1538, 96, 96], floppy1: [1885, 1638, 96, 96],
   tape0: [650, 1804, 200, 126], tape1: [856, 1804, 200, 126], tape2: [1062, 1804, 200, 126], tape3: [1268, 1804, 200, 126], tape4: [1474, 1804, 200, 126], ball: [1700, 1804, 256, 128],
   listing: [650, 1936, 300, 108], panel: [956, 1936, 200, 50], prize: [956, 1990, 140, 54],
+  anime1: [0, 2060, 440, 616], anime2: [450, 2060, 440, 616], anime3: [900, 2060, 440, 616],
 } as const;
 export type ArtKey = keyof typeof ART;
-export const tex = (k: ArtKey): [number, number, number, number] => { const [x, y, w, h] = ART[k]; return [x / ATLAS, 1 - (y + h) / ATLAS, (x + w) / ATLAS, 1 - y / ATLAS]; };
+export const tex = (k: ArtKey): [number, number, number, number] => { const [x, y, w, h] = ART[k]; return [x / ATLAS, 1 - (y + h) / ATLAS_H, (x + w) / ATLAS, 1 - y / ATLAS_H]; };
 
 export const ROOM = { x0: -2.05, x1: 2.15, z0: -1.35, z1: 2.7, h: 2.65 };
 export const WIN = { x: -2.05, y0: 0.98, y1: 2.16, z0: -0.98, z1: 0.3 };

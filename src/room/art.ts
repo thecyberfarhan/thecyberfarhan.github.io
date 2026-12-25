@@ -1,6 +1,7 @@
 // Everything printed, stitched or handwritten in the room, drawn on one canvas. Words that state a fact come from the
 // site's data (passed in as D), so they change when the site does.
-import { ART, ATLAS, type ArtKey } from './layout';
+import { ART, ATLAS, ATLAS_H, type ArtKey } from './layout';
+import { punch, tails, wall } from './prints';
 import type { RoomData } from './types';
 import { CASSETTES } from './tapes';
 
@@ -33,6 +34,7 @@ const draw: Partial<Record<ArtKey, (g: G, w: number, h: number, D: RoomData) => 
     g.fillStyle = '#1a1d22'; g.font = `400 118px ${SERIF}`; g.textBaseline = 'alphabetic'; g.fillText('Trust', 36, h * 0.765); g.fillText('no input.', 36, h * 0.905);
     g.font = `500 15px ${MONO}`; g.fillText('RULE 01', 38, h * 0.965); g.textAlign = 'right'; g.fillText('ESPECIALLY YOUR OWN', w - 36, h * 0.965); g.textAlign = 'left';
   },
+  anime1(g, w, h) { wall(g, w, h, SERIF, MONO); }, anime2(g, w, h) { tails(g, w, h, SERIF, MONO); }, anime3(g, w, h) { punch(g, w, h, SERIF, MONO); },
   cert(g, w, h, D) {
     const c = D.certs[0]; g.fillStyle = '#f3eee0'; g.fillRect(0, 0, w, h); g.strokeStyle = '#1d5560'; g.lineWidth = 3; g.strokeRect(24, 24, w - 48, h - 48); g.lineWidth = 1; g.strokeRect(32, 32, w - 64, h - 64);
     g.textAlign = 'center'; g.fillStyle = '#5b616b'; g.font = `500 15px ${MONO}`; g.fillText(c.issuer.toUpperCase(), w / 2, 88);
@@ -130,7 +132,7 @@ const note = (bg: string, text: string, size: number) => (g: G, w: number, h: nu
 draw.note0 = note('#e8c95c', 'click|me', 46); draw.note1 = note('#ff86c4', 'scope|first', 42);
 
 export function paintArt(D: RoomData, size = ATLAS) {
-  const c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d')!; g.scale(size / ATLAS, size / ATLAS); g.fillStyle = '#d9d2c2'; g.fillRect(0, 0, ATLAS, ATLAS);
+  const c = document.createElement('canvas'); c.width = size; c.height = Math.round((size * ATLAS_H) / ATLAS); const g = c.getContext('2d')!; g.scale(size / ATLAS, size / ATLAS); g.fillStyle = '#d9d2c2'; g.fillRect(0, 0, ATLAS, ATLAS_H);
   for (const [k, fn] of Object.entries(draw)) { const [x, y, w, h] = ART[k as ArtKey]; g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.translate(x, y); fn!(g, w, h, D); g.restore(); }
   return c;
 }
