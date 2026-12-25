@@ -36,6 +36,8 @@ export const tape = {
   // the stop key: the tape stays in, and starts from the top next time
   halt() { tape.pause(); if (playing) playing.over = true; clocks.forEach((f) => f(0)); },
 };
+// where the song is, in milliseconds: what Spotify last said, and the time since then. -1 while nothing is heard (loading, paused, over)
+let said = 0, saidAt = 0, runs = false; export const place = (now = performance.now()) => (tape.on && runs && playing?.far && now - saidAt < 4000 ? said + now - saidAt : -1);
 // how far the song is, 0 to 1
 export const onTime = (f: (k: number) => void) => { clocks.add(f); };
 // have the first song of every tape ready, silent, before anybody asks for one
@@ -55,7 +57,7 @@ function card(s: Song): Card {
   return k;
 }
 function start() {
-  const s = tape.now; if (!s || !host) { told(); return; } hush(); voice(); const k = card(s); playing = k; k.far = 0; k.going = false; tape.on = true; cards.forEach((x) => x.el.classList.toggle('on', x === k)); clocks.forEach((f) => f(0));
+  const s = tape.now; if (!s || !host) { told(); return; } hush(); voice(); const k = card(s); playing = k; runs = false; k.far = 0; k.going = false; tape.on = true; cards.forEach((x) => x.el.classList.toggle('on', x === k)); clocks.forEach((f) => f(0));
   if (k.ready) say(k, k.over ? 'play_from_start' : 'play'); k.over = false;
   // a slow connection should look like one
   clearTimeout(slow); slow = window.setTimeout(() => { if (playing === k && tape.on && !k.far && !tape.note) { tape.note = 'Loading the song…'; told(); } }, 900);
@@ -65,6 +67,7 @@ function start() {
 }
 function update(k: Card, d: State) {
   if (k !== playing) { if (!d.isPaused && tape.n >= 0 && d.position > 0) say(k, 'pause'); return; }
+  { const now = performance.now(), guess = place(now), off = d.position - guess; said = guess >= 0 && !d.isPaused && Math.abs(off) < 250 ? guess + off * 0.25 : d.position; saidAt = now; runs = !d.isPaused; } // a message that was a little late does not make the beat stumble
   // the end of a preview is reported as a last position, not as a pause
   if (k.far > 1500 && d.duration > 0 && d.position >= d.duration - 200) { k.over = true; tape.go(1); return; }
   if (!d.isPaused) k.going = true; if (d.duration > 0 && tape.on) clocks.forEach((f) => f(d.position / d.duration));

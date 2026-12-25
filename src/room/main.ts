@@ -2,7 +2,8 @@
 // visitor walks up to the monitor. Without WebGL the desktop still works on its own.
 import { h, link, copy, store, calm, touch, wipe } from './ui';
 import { sfx, sound, play, deck, level, onDeck, rain, TAPES, vol, mix } from './audio';
-import { tape, onTime, dial } from './player';
+import { tape, onTime, dial, place } from './player';
+import { pulse } from './pulse';
 import { BALL, roll, kickFrom, type Roll } from './ball';
 import { CASSETTES } from './tapes';
 import { createOs, type Hooks, type Look as DeskLook, type Os } from './os/shell';
@@ -239,9 +240,9 @@ function pressKey(i: number) {
 }
 // out it comes, and back to its place in the box
 function eject() { if (tape.n < 0 && !deck.on) return; sfx('deck'); jog(); closeDeck(); }
-// how loud it is, for the needle and the speakers. The room's own tapes are measured. A song from Spotify cannot be measured from here, so
-// while one plays they simply keep time
-const beat = () => { if (!tape.on) return level(); const t = (performance.now() / 1000) * 1.72, a = t % 1, b = (t * 2) % 1, bar = Math.floor(t) % 4; return Math.min(1, 0.36 + (bar === 3 ? 0.34 : 0.46) * Math.exp(-5.5 * a) + 0.16 * Math.exp(-8 * b) + 0.07 * Math.sin(t * 2.3) * Math.sin(t * 0.61)); };
+// how loud it is, for the needle and the speakers. The room's own music is measured. A song from Spotify cannot be: its sound never passes through
+// this page. What is known is where the song is and its published tempo, so they start, stop and jump with it and beat at its speed, no more than that
+const beat = () => { if (!tape.on) return level(); const at = place(); return at < 0 ? 0 : pulse(at, tape.now?.bpm); };
 function closeDeck() { setDeck('off'); if (tape.n >= 0) tape.stop(); else if (deck.on) play(false); }
 // the box by the radio: pick a tape the way you pick up the résumé
 function openBox() {

@@ -107,6 +107,8 @@ Everything in the room was made for this site: no copied models, textures, icons
 
 Coming closer (wheel, two fingers, plus and minus) is in `src/room/zoom.ts`: the eye walks along the line of sight and back the same way. `npm run room:test` sends 600 visitors through the room and fails if one of them gets too near to anything.
 
+The needle and the speakers of the cassette player: the room's own music is really measured. A song from Spotify cannot be, its sound never passes through the page. So they follow the place in the song that Spotify reports and the published tempo (`bpm` in `src/room/tapes.ts`, only where two sources agree). A song without `bpm` shows no beat.
+
 How the room stays quick, for whoever changes it:
 
 - The page shows the room only after the graphics card has prepared its programs, and that happens while files load and the furniture is built (`prepare` in `engine.ts`). A new kind of material adds to that time, so use the room's one material where possible.
