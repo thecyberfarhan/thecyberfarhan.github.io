@@ -27,7 +27,7 @@ const year = new Date().getFullYear();
         ))}
       </ul>
     </div>
-    <div class="fine"><span>© {year} {SITE.name} · Penetration tester</span><span>Built by hand with Astro and anime.js</span></div>
+    <div class="fine"><span>© {year} {SITE.name} · Penetration tester</span><span>Built by hand with Astro and anime.js<a class="cur" href="/minimal/" aria-label="The plain version of this site" title="cat index.html"><i aria-hidden="true"></i></a></span></div>
   </div>
 </footer>
 
@@ -53,6 +53,12 @@ const year = new Date().getFullYear();
   .links a:hover .n { color: var(--hi); }
   .links a:hover .a { transform: translateX(4px); color: var(--on-dark); }
   .fine { margin-top: 90px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; font-size: 13px; color: var(--on-dark-muted); }
+  /* Easter egg: the text cursor after the last sentence is the way to /minimal/ */
+  .cur { display: inline-block; padding: 8px 12px 8px 5px; margin: -8px -12px -8px 0; }
+  .cur i { display: block; width: 8px; height: 1.05em; vertical-align: -0.15em; background: currentColor; animation: cur 1.1s steps(1) infinite; }
+  .cur:hover i, .cur:focus-visible i { background: var(--hi); animation: none; }
+  @keyframes cur { 50% { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .cur i { animation: none; } }
   @media (max-width: 860px) { .grid { grid-template-columns: 1fr; gap: 30px; } .links .h { display: none; } }
 </style>
 

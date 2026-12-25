@@ -105,7 +105,7 @@ const tone = Object.fromEntries(SEV.map(([k, , c]) => [k, c]));
   .find .s { font: 600 0.7em var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--c); }
   .foot { margin-top: auto; display: flex; justify-content: space-between; font-size: 0.75em; color: #8a8f98; }
 
-  .cover { transform-origin: 0 50%; transform-style: preserve-3d; background: none; box-shadow: none; transform: rotateY(calc(var(--open, 0) * -104deg)); }
+  .cover { transform-origin: 0 50%; transform-style: preserve-3d; background: none; box-shadow: none; transform: rotateY(calc(var(--open, 1) * -104deg)); }
   .face, .back { position: absolute; inset: 0; border-radius: 4px; backface-visibility: hidden; }
   .face { display: flex; flex-direction: column; padding: 10% 9%; background: #111318; color: #eceef1; box-shadow: 0 30px 60px -30px #000a; font-size: clamp(9px, 1.05vw, 12px); }
   .face .kick { color: #f0a0a5; }
@@ -116,10 +116,12 @@ const tone = Object.fromEntries(SEV.map(([k, , c]) => [k, c]));
   .face dd { margin-top: 0.2em; font-size: 1.05em; }
   .seal { position: absolute; top: 9%; right: 9%; padding: 0.35em 0.7em; border: 1.5px solid #f0a0a5; border-radius: 3px; font: 600 0.72em var(--mono); letter-spacing: 0.16em; text-transform: uppercase; color: #f0a0a5; rotate: 6deg; }
   /* past edge-on the cover fades away instead of swinging over the text beside it */
-  .back { transform: rotateY(180deg); background: linear-gradient(to right, #e9ebef, #f7f8fa); opacity: calc((1 - var(--open, 0)) * 4); }
-  .doc:hover .cover { transform: rotateY(calc(var(--open, 0) * -104deg - 6deg)); transition: transform 0.4s var(--ease-out); }
+  .back { transform: rotateY(180deg); background: linear-gradient(to right, #e9ebef, #f7f8fa); opacity: calc((1 - var(--open, 1)) * 4); }
+  /* a closed cover lifts a little under the pointer; an open one stays where it is */
+  @media (hover: hover) { .doc:hover .cover { transform: rotateY(calc(var(--open, 1) * -104deg - (1 - var(--open, 1)) * 14deg)); } }
   .doc:focus-visible { outline: 2px solid var(--accent); outline-offset: 8px; border-radius: 4px; }
-  :global(:root:not(.js-motion)) .cover { --open: 1; }
+  /* --open is only ever set by the script below; without it the cover simply stands open */
+  .doc.calm .cover { transform: none; opacity: calc(1 - var(--open, 1)); transition: opacity 0.35s linear; }
 
   @media (max-width: 900px) {
     .cards { grid-template-columns: 1fr; gap: 14px; }
@@ -163,18 +165,23 @@ const tone = Object.fromEntries(SEV.map(([k, , c]) => [k, c]));
     io.observe(root.querySelector('#about-cards')!);
   }
 
-  // the cover opens as the report scrolls up through the view, then the counts land
+  // the cover opens as the report scrolls into the middle of the view, the counts land, and it closes again on the way out,
+  // in both directions. With reduced motion it does the same as a plain fade, without the swing
   const doc = root.querySelector<HTMLElement>('.doc')!;
   const sev = [...doc.querySelectorAll<HTMLElement>('.sev b')];
-  if (reduced) doc.style.setProperty('--open', '1');
-  else {
+  const openness = () => {
+    const r = doc.getBoundingClientRect(), mid = (r.top + r.height / 2) / innerHeight, k = (v: number) => Math.min(1, Math.max(0, v));
+    return Math.min(k((0.85 - mid) / 0.35), k((mid + 0.12) / 0.3));
+  };
+  if (reduced) {
+    doc.classList.add('calm');
+    const set = () => doc.style.setProperty('--open', openness() > 0.5 ? '1' : '0');
+    addEventListener('scroll', set, { passive: true });
+    addEventListener('resize', set);
+    set();
+  } else {
     let landed = false, raf = 0, cur = 0, goal = 0;
     doc.querySelectorAll<HTMLElement>('.sev li, .find li').forEach((li) => (li.style.opacity = '0'));
-    const read = () => {
-      const r = doc.getBoundingClientRect();
-      const mid = r.top + r.height / 2;
-      return Math.min(1, Math.max(0, (innerHeight * 0.85 - mid) / (innerHeight * 0.4)));
-    };
     const tick = () => {
       cur += (goal - cur) * 0.14;
       if (Math.abs(goal - cur) < 0.001) cur = goal;
@@ -187,8 +194,9 @@ const tone = Object.fromEntries(SEV.map(([k, , c]) => [k, c]));
       }
       raf = cur === goal ? 0 : requestAnimationFrame(tick);
     };
-    const onScrollDoc = () => { goal = read(); if (!raf) raf = requestAnimationFrame(tick); };
+    const onScrollDoc = () => { goal = openness(); if (!raf) raf = requestAnimationFrame(tick); };
     addEventListener('scroll', onScrollDoc, { passive: true });
+    addEventListener('resize', onScrollDoc);
     onScrollDoc();
   }
 </script>

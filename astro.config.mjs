@@ -20,7 +20,7 @@ const newestOverall = [newestWriteup, newestProject].filter(Boolean).sort().pop(
 
 // the sections that are folders with an index page (/ai/, /lab/ ...); every other page is a single .html file.
 // A new section needs adding here, or the sitemap will point at /name.html, which does not exist
-const SECTION_INDEXES = ['/ai', '/lab', '/projects', '/room', '/writeups'];
+const SECTION_INDEXES = ['/ai', '/lab', '/projects', '/room', '/writeups', '/minimal', '/minimal/achievements'];
 
 export default defineConfig({
   site: 'https://thecyberfarhan.github.io',
@@ -56,8 +56,9 @@ export default defineConfig({
   },
   integrations: [
     sitemap({
-      // /minimal/ repeats the main pages in plain text and points its canonical links at them
-      filter: (page) => !/\/vault\/?$/.test(page) && !/\/minimal(\/|$)/.test(page),
+      // /minimal/ repeats the main pages in plain text and points its canonical links at them; only its home and
+      // its achievements page stand on their own
+      filter: (page) => !/\/vault\/?$/.test(page) && !/\/minimal\/(?!achievements\/?$)./.test(page),
       // with format 'preserve' the sitemap drops ".html" and index slashes; write each URL
       // the way the page's canonical link does, so search engines see one address per page
       serialize(item) {

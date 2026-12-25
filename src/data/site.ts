@@ -63,7 +63,7 @@ export const manualProjects: ManualProject[] = [
 // order), then the manual ones, each normalised to the same shape.
 export type Project = { kind: 'Original' | 'Fork' | 'Field note' | 'Personal'; name: string; tagline: string; status: string; language?: string | null; href?: string; slug?: string; skillArea?: string; featured?: boolean };
 // Von Restorff effect: the one item that looks different is the one people remember, so exactly one
-// project is featured (listed first, with its own accent). Change this when something newer ships.
+// project is featured (listed first). Change this when something newer ships.
 export const FEATURED_PROJECT = 'isitatrap';
 // Display labels for the project kinds. The stored kind stays the same; these are
 // what the site shows. Each project lives in exactly one of these buckets.

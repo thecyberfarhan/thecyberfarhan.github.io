@@ -7,6 +7,7 @@ console.log(
   'font: 13px system-ui; color: #3b3f47;',
 );
 console.log('%cP.S. This site had a previous life. Type "old" anywhere on the page (not in a box) and ask Scout about it.', 'font: 12px system-ui; color: #8d96a0;');
+console.log('%cP.P.S. It also has two siblings. Type "room" or "plain" to meet them.', 'font: 12px system-ui; color: #8d96a0;');
 
 // ↑ ↑ ↓ ↓ ← → ← → B A
 const KONAMI = ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'b', 'a'];
@@ -23,16 +24,23 @@ addEventListener('keydown', (e) => {
   }));
 });
 
-// type "old" (or "retro") anywhere outside a text box and Scout spills where the previous design lives
+// type one of these words anywhere outside a text box and Scout says where the other versions of the site live
+const WORDS: [RegExp, () => void][] = [
+  [/(old|retro)$/, () => oldSecret()],
+  [/room$/, () => tell('There is a door behind this page. It leads to his desk, and the computer on it is switched on.', '/room/', 'Open the door')],
+  [/(plain|minimal|cat)$/, () => tell('You prefer it without the paint? The same site also exists as plain text, more or less.', '/minimal/', 'Show me the source')],
+];
+const tell = (text: string, to: string, label: string) => import('./scout').then(({ say }) => say(text, { state: 'suspicious', gesture: 'nod', ms: 8000, priority: true, actions: [{ label, onClick: () => { location.href = to; } }] }));
 let typed = '';
 addEventListener('keydown', (e) => {
   const t = e.target;
   if (t instanceof Element && t.closest('input, textarea, [contenteditable]')) return;
   if (e.key.length !== 1) return;
-  typed = (typed + e.key.toLowerCase()).slice(-6);
-  if (!/(old|retro)$/.test(typed)) return;
+  typed = (typed + e.key.toLowerCase()).slice(-7);
+  const hit = WORDS.find(([w]) => w.test(typed));
+  if (!hit) return;
   typed = '';
-  oldSecret();
+  hit[1]();
 });
 
 export function oldSecret() {

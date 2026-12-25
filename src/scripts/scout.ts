@@ -71,7 +71,10 @@ function aimHome() { attached = null; Object.assign(goal, home()); kick(); }
 function place() {
   dock.style.transform = `translate3d(${pos.x}px, ${pos.y}px, 0)`;
   if (!bubble.hidden) {
-    bubble.classList.toggle('left', pos.x > innerWidth / 2);
+    const mid = pos.x + size() / 2, left = mid > innerWidth / 2;
+    bubble.classList.toggle('left', left);
+    // never wider than the space on its side, so it is not cut off at the edge of a phone
+    bubble.style.setProperty('--space', `${Math.round((left ? mid : innerWidth - mid) - 12)}px`);
     bubble.classList.toggle('below', pos.y < 170);
   }
 }
