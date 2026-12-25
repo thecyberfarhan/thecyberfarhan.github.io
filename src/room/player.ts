@@ -8,7 +8,7 @@ import { play as ownTape, deck, sound, mix, vol, onDeck } from './audio';
 
 interface Controller { play(): void; pause(): void; resume(): void; restart(): void; destroy(): void; addListener(e: string, f: (d: { data: { isPaused: boolean; duration: number; position: number } }) => void): void }
 interface Api { createController(el: HTMLElement, o: { uri: string; width: string; height: string }, f: (c: Controller) => void): void }
-interface Card { id: string; el: HTMLElement; c: Controller | null; ready: boolean; far: number; dead: boolean }
+interface Card { id: string; el: HTMLElement; c: Controller | null; ready: boolean; going: boolean; over: boolean; far: number; dead: boolean }
 const SRC = 'https://open.spotify.com/embed/iframe-api/v1', KEEP = 7;
 const subs = new Set<() => void>(), told = () => subs.forEach((f) => f());
 const saver = () => !!(navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
@@ -39,7 +39,7 @@ function voice() { if (deck.on) ownTape(false); if (!sound.on) sound.set(true); 
 // the card of a song, loaded when it is not there yet. The ones used longest ago make room
 function card(s: Song): Card {
   const had = cards.find((k) => k.id === s.id); if (had) return had;
-  const k: Card = { id: s.id, el: h('div.song', null, h('div')), c: null, ready: false, far: 0, dead: false }; cards.push(k); host!.append(k.el);
+  const k: Card = { id: s.id, el: h('div.song', null, h('div')), c: null, ready: false, going: false, over: false, far: 0, dead: false }; cards.push(k); host!.append(k.el);
   for (const old of cards.filter((x) => x !== k && x !== playing && !CASSETTES.some((c) => !c.hidden && c.songs[0].id === x.id))) { if (cards.length <= KEEP) break; drop(old); }
   getApi().then((a) => { if (k.dead) return; a.createController(k.el.firstElementChild as HTMLElement, { uri: `spotify:track:${s.id}`, width: '100%', height: '100%' }, (c) => {
     if (k.dead) { c.destroy(); return; } k.c = c; k.el.querySelector('iframe')?.setAttribute('title', `${s.title}, ${s.by} (Spotify)`);
@@ -49,16 +49,20 @@ function card(s: Song): Card {
   return k;
 }
 function start() {
-  const s = tape.now; if (!s || !host) { told(); return; } hush(); voice(); const k = card(s); playing = k; k.far = 0; tape.on = true; cards.forEach((x) => x.el.classList.toggle('on', x === k));
-  if (k.ready) k.c!.play();
-  // nothing heard: either Spotify never came, or the browser wants a press in the card itself
-  wait = window.setTimeout(() => { if (playing !== k || !tape.on || k.far) return; if (!k.ready) { fail(); return; } tape.on = false; tape.note = 'Your browser waits for you: press play on the card.'; told(); }, 9000); told();
+  const s = tape.now; if (!s || !host) { told(); return; } hush(); voice(); const k = card(s); playing = k; k.far = 0; k.going = false; tape.on = true; cards.forEach((x) => x.el.classList.toggle('on', x === k));
+  if (k.ready) { if (k.over) k.c!.restart(); else k.c!.play(); } k.over = false;
+  // nothing heard: Spotify never came, or the browser wants a press in the card itself. A song that is still loading gets more time
+  const look = (again: boolean) => { if (playing !== k || !tape.on || k.far) return; if ((k.going || !k.ready) && again) { wait = window.setTimeout(look, 12000, false); return; } if (k.going || !k.ready) { fail(); return; } tape.on = false; tape.note = 'Your browser waits for you: press play on the card.'; told(); };
+  wait = window.setTimeout(look, 7000, true); told();
 }
 function update(k: Card, d: { isPaused: boolean; duration: number; position: number }) {
   if (k !== playing) { if (!d.isPaused && tape.n >= 0 && d.position > 0) k.c?.pause(); return; }
+  // the end of a preview is reported as a last position, not as a pause
+  if (k.far > 1500 && d.duration > 0 && d.position >= d.duration - 200) { k.over = true; tape.go(1); return; }
+  if (!d.isPaused) k.going = true;
   if (!d.isPaused && d.position > 0) { if (!k.far) { bad = 0; clearTimeout(wait); tape.note = ''; const S = tape.cassette.songs; if (!saver()) card(S[(tape.song + 1) % S.length]); } k.far = Math.max(k.far, d.position); if (!tape.on) { tape.on = true; } told(); return; }
   if (!d.isPaused || !k.far) return;
-  if (d.position === 0 || (d.duration > 0 && d.position >= d.duration - 600)) { tape.go(1); return; } // the song is over
+  if (d.position === 0 || (d.duration > 0 && d.position >= d.duration - 600)) { k.over = true; tape.go(1); return; } // the song is over
   if (tape.on) { tape.on = false; told(); } // paused on the card
 }
 // this one does not play here: the next one, and in the end the computer's own tape
