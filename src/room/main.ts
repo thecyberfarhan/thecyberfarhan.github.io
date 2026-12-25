@@ -151,7 +151,7 @@ const deep = (): [AppId, string?] | null => { if (!want) return null; const m = 
 wall.onload = () => { drawScreen(); E?.screenDirty(); }; document.documentElement.dataset.sky = store.get('sky') ?? 'dusk'; wall.src = '/room/screen.webp'; paintFound(); document.body.dataset.mode = 'load'; if (still) document.body.classList.add('still');
 // no WebGL (or it failed): the desktop is plain HTML and does not need it
 function flat(why: unknown) {
-  console.info('3D is not available here, opening the desktop instead.', why); E = null; document.body.classList.add('flat'); for (const x of [back.querySelector('.wide')!, screenEl.querySelector('.sm-foot .lv')!]) x.textContent = 'Back to the site'; back.querySelector('.slim')!.textContent = 'Site'; addEventListener('resize', placeScreen); card.hidden = true;
+  console.info('3D is not available here, opening the desktop instead.', why); E = null; document.body.classList.add('flat'); back.querySelector('.wide')!.textContent = 'Back to the site'; os.noRoom(); back.querySelector('.slim')!.textContent = 'Site'; addEventListener('resize', placeScreen); card.hidden = true;
   if (mode === 'desk') { placeScreen(); return; } const d = deep(); desk(true, d?.[0] ?? 'welcome', d?.[1]);
 }
 const doneLoading = () => { load.classList.add('bye'); setTimeout(() => load.remove(), 700); };

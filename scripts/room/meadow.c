@@ -1,7 +1,10 @@
 // The desktop's scene: a lawn made of real grass blades under a deep blue sky, and the big plastic objects that stand
 // in it. Everything is computed here: a small path tracer, no photos, no models.
-//   meadow out.raw W H spp            the empty lawn (8-bit RGB)
-//   meadow out.raw W H spp obj        one object with its shadow (8-bit RGBA), cropped; prints where the crop and the object's foot are
+//   meadow out.raw W H spp            the whole picture, lawn and sky (8-bit RGB)
+//   meadow out.raw W H spp 1..8       one object floating above the lawn, nothing around it (RGBA, cropped); prints where the crop is and the spot on the ground below it
+//   meadow out.raw W H spp lawn       the lawn with a see-through sky (RGBA)
+//   meadow out.raw W H spp cloud1..9  one cloud on nothing (RGBA). W is wider than the picture, so clouds that stick out at the sides are whole
+//   meadow out.raw W H spp sky        the sky without clouds
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -61,11 +64,12 @@ static void bakeClouds(void) { for (int q = 0; q < NC; q++) { Cloud *c = &CD[q];
     for (int k = 0; k < c->nz; k++) for (int j = 0; j < c->ny; j++) for (int i = 0; i < c->nx; i++) c->d[(k * c->ny + j) * c->nx + i] = ballD(c, add(c->lo, mul(v(i, j, k), c->cell)));
     #pragma omp parallel for schedule(dynamic, 1)
     for (int k = 0; k < c->nz; k++) for (int j = 0; j < c->ny; j++) for (int i = 0; i < c->nx; i++) { V p = add(c->lo, mul(v(i, j, k), c->cell)); float od = 0, st = c->r * 0.014f; for (int a = 1; a <= 26; a++) od += sm(0.3f, -1.0f, look(c, c->d, add(p, mul(SUN, st * (a - 0.5f))), 1e9f) / (c->r * 0.016f)); float tau = od * 0.36f; c->T[(k * c->ny + j) * c->nx + i] = 0.56f * expf(-tau) + 0.44f * expf(-tau * 0.13f); } } }
+static int ONLY = -1, NOCLOUD = 0; static __thread float LEFT;   // render one cloud alone; LEFT is how much sky still shows through it
 static V sky(V d, int fine) {
-  V c = skyc(d); if (d.y < -0.12f) return c; float Tr = 1; V L = v(0, 0, 0); int order[40], no = 0; for (int i = 0; i < NC; i++) order[no++] = i; for (int i = 1; i < no; i++) for (int j = i; j > 0 && CD[order[j]].c.z < CD[order[j - 1]].c.z; j--) { int t = order[j]; order[j] = order[j - 1]; order[j - 1] = t; }
-  for (int oi = 0; oi < no && Tr > 0.01f; oi++) { const Cloud *q = &CD[order[oi]]; float b = dot(q->c, d), h = dot(q->c, q->c) - b * b; if (b < 0 || h > q->r * q->r) continue; float half = sqrtf(q->r * q->r - h), t = b - half, e = b + half, st = q->r * 0.0065f, w = q->r * 0.010f; t += rnd() * st; float s = 24.0f / q->c.z * 13.0f; float hz = sm(90, 420, q->c.z) * 0.22f; V hc = skyc(v(d.x, 0.02f, d.z));
+  V c = skyc(d); LEFT = 1; if (NOCLOUD) return c; if (d.y < -0.12f) return c; float Tr = 1; V L = v(0, 0, 0); int order[40], no = 0; for (int i = 0; i < NC; i++) order[no++] = i; for (int i = 1; i < no; i++) for (int j = i; j > 0 && CD[order[j]].c.z < CD[order[j - 1]].c.z; j--) { int t = order[j]; order[j] = order[j - 1]; order[j - 1] = t; }
+  for (int oi = 0; oi < no && Tr > 0.01f; oi++) { const Cloud *q = &CD[order[oi]]; float b = dot(q->c, d), h = dot(q->c, q->c) - b * b; if (b < 0 || h > q->r * q->r || (ONLY >= 0 && order[oi] != ONLY)) continue; float half = sqrtf(q->r * q->r - h), t = b - half, e = b + half, st = q->r * 0.0065f, w = q->r * 0.010f; t += rnd() * st; float s = 24.0f / q->c.z * 13.0f; float hz = sm(90, 420, q->c.z) * 0.22f; V hc = skyc(v(d.x, 0.02f, d.z));
     for (int k = 0; k < 420 && t < e && Tr > 0.01f; k++) { V p = mul(d, t); float D = look(q, q->d, p, q->cell * 6); if (D > w * 2.5f) { t += Mf(D * 0.7f, st); continue; } if (fine > 1 && D > -w * 3) D += (worley(mul(p, s)) - 0.45f) * w * 1.5f; float rho = sm(0.6f, -1.0f, D / w); if (rho > 0.003f) { float a = 1 - expf(-rho * 0.55f), T = look(q, q->T, p, 1); float hg = cl((p.y - q->base) / (q->r * 0.5f), 0, 1); float ao = 0.55f + 0.45f * cl(T * 1.3f, 0, 1); V col = add(mul(v(1.04f, 1.01f, 0.965f), 0.92f * T), mul(v(0.50f, 0.66f, 0.94f), ao * (0.58f + 0.36f * hg))); col = mix(col, hc, hz); L = add(L, mul(col, a * Tr)); Tr *= 1 - a; } t += st; } }
-  return add(mul(c, Tr), L); }
+  LEFT = Tr; return ONLY >= 0 ? L : add(mul(c, Tr), L); }
 static V *ENV; enum { EW = 768, EH = 192 };
 static V env(V d) { if (d.y < 0) return v(0.05f, 0.10f, 0.02f); float u = atan2f(d.x, d.z) / (2 * PI) + 0.5f; int x = (int)(u * EW) % EW, y = (int)(cl(d.y, 0, 0.9999f) * EH); return ENV[y * EW + x]; }
 
@@ -115,31 +119,29 @@ static int lawnHit(V o, V d, float tm, Hit *h, int any) {
 // ================================================================ light paths
 static V about(V n, float r1, float r2) { float a = 2 * PI * r1, s = sqrtf(r2); V u = norm(fabsf(n.x) > 0.5f ? cross(n, v(0, 1, 0)) : cross(n, v(1, 0, 0))), w = cross(n, u); return norm(add(add(mul(u, cosf(a) * s), mul(w, sinf(a) * s)), mul(n, sqrtf(1 - r2)))); }
 static V sunray(void) { return norm(add(SUN, mul(v(rnd() - 0.5f, rnd() - 0.5f, rnd() - 0.5f), 0.032f))); }
-static void nearest(V o, V d, Hit *h) { h->kind = 0; h->t = 60; lawnHit(o, d, 60, h, 0); float t = objHit(o, d, h->kind ? h->t : 60); if (t > 0) { h->t = t; h->kind = 3; } }
+static void nearest(V o, V d, Hit *h, int bare) { h->kind = 0; h->t = 60; if (!bare) lawnHit(o, d, 60, h, 0); float t = objHit(o, d, h->kind ? h->t : 60); if (t > 0) { h->t = t; h->kind = 3; } }
 static V bladeCol(const Hit *h, V *trans) { float r = h->seed, q = h->hue; V root = v(0.008f, 0.032f, 0.005f), tip = mix(v(0.042f, 0.180f, 0.018f), v(0.128f, 0.310f, 0.034f), sm(0.30f, 0.98f, r)); if (r > 0.975f) tip = v(0.30f, 0.32f, 0.12f); tip = mul(tip, 0.82f + 0.36f * q); V c = mix(root, tip, powf(cl(h->h, 0, 1), 0.95f)); *trans = had(c, v(1.12f, 1.14f, 0.45f)); return c; }
 // what one ray sees. first: whether this is the camera ray, which looks at the full-detail sky
-typedef struct { V c; float a; float s0, s1; } Look;
-static __thread int MIRROR = 0;
+typedef struct { V c; float a; } Look;
+static __thread int MIRROR = 0; static int SEE = 0;   // SEE: the sky is left out
 static V softsky(V d) { return d.y < 0 ? v(0.07f, 0.13f, 0.04f) : mul(mix(v(0.62f, 0.74f, 0.92f), v(0.40f, 0.56f, 0.90f), d.y), 0.92f); }
 static Look trace(V o, V d);
 static Look trace(V o, V d) {
-  Look out = {v(0, 0, 0), 0, 0, 0}; V thr = v(1, 1, 1), L = v(0, 0, 0); int primary = 1, owned = 0, soft = 0; float glassA = 0;
-  for (int b = 0; b < 6; b++) { Hit h; nearest(o, d, &h);
-    if (!h.kind) { if (primary && MIRROR) { L = add(L, had(thr, env(d))); break; } if (primary) { if (OBJ) { if (glassA > 0) { out.a = glassA; } out.c = v(0.75f, 0.95f, 0.85f); return out; } L = add(L, had(thr, sky(d, 2))); } else L = add(L, had(thr, soft ? softsky(d) : env(d))); break; }
+  Look out = {v(0, 0, 0), 0}; V thr = v(1, 1, 1), L = v(0, 0, 0); int primary = 1, owned = 0, soft = 0; float glassA = 0;
+  for (int b = 0; b < 6; b++) { Hit h; nearest(o, d, &h, OBJ && primary && !MIRROR);
+    if (!h.kind) { if (primary && MIRROR) { L = add(L, had(thr, env(d))); break; } if (primary) { if (SEE) return out; if (OBJ) { if (glassA > 0) { out.a = glassA; } out.c = v(0.75f, 0.95f, 0.85f); return out; } L = add(L, had(thr, sky(d, 2))); } else L = add(L, had(thr, soft ? softsky(d) : env(d))); break; }
     V p = add(o, mul(d, h.t));
     if (h.kind == 3) { Mat m; V n = objNormal(p); objMat(p, &m); if (m.glass) { float nv = fabsf(dot(n, d)), F = 0.07f + 0.93f * powf(1 - nv, 2.8f); if (rnd() < F) { soft = 0; if (primary) { out.a = 1; owned = 1; } primary = 0; if (dot(n, d) > 0) n = mul(n, -1); { V hv = norm(sub(SUN, d)); float sp = powf(Mf(dot(hv, n), 0), 900) * 18; L = add(L, mul(had(thr, SUNC), sp)); } d = sub(d, mul(n, 2 * dot(n, d))); o = add(p, mul(d, 0.006f)); continue; } thr = had(thr, m.c); if (primary) glassA = 1 - (1 - glassA) * 0.93f; o = add(p, mul(d, 0.006f)); b--; if (++h.kind, rnd() < 0.002f) break; continue; }
       if (primary) { out.a = 1; owned = 1; } primary = 0; if (dot(n, d) > 0) n = mul(n, -1); if (m.e.x + m.e.y + m.e.z > 0) { L = add(L, had(thr, m.e)); }
       float nv = Mf(0, -dot(n, d)), F = m.metal ? 1 : 0.045f + 0.955f * powf(1 - nv, 5); F = m.metal ? 1 : F * m.gloss; V s = sunray(); float nl = dot(n, s); int vis = nl > 0 && !lawnHit(add(p, mul(n, 0.004f)), s, 60, &(Hit){0}, 1); float ov = vis ? objShade(add(p, mul(n, 0.004f)), s) : 0;
       if (nl > 0 && ov > 0) { V hv = norm(sub(s, d)); float e = m.metal ? 260 : 60 + 700 * m.gloss, sp = powf(Mf(dot(hv, n), 0), e) * (e + 8) / 34 * (m.metal ? 0.55f : 0.06f * m.gloss); L = add(L, had(thr, mul(SUNC, ov * nl * sp))); if (!m.metal) L = add(L, had(thr, had(m.c, mul(SUNC, ov * nl * (1 - F) / PI)))); }
-      if (owned == 1 && !m.metal) { owned = 2; V r2 = norm(add(sub(d, mul(n, 2 * dot(n, d))), mul(v(rnd() - 0.5f, rnd() - 0.5f, rnd() - 0.5f), m.rough))); int keep = MIRROR; MIRROR = 1; V q = add(p, mul(n, 0.005f)); Look k = keep ? (Look){softsky(r2), 0, 0, 0} : trace(q, r2); MIRROR = keep; L = add(L, had(thr, mul(k.c, F))); thr = mul(thr, 1 - F); F = 0; }
+      if (owned == 1 && !m.metal) { owned = 2; V r2 = norm(add(sub(d, mul(n, 2 * dot(n, d))), mul(v(rnd() - 0.5f, rnd() - 0.5f, rnd() - 0.5f), m.rough))); int keep = MIRROR; MIRROR = 1; V q = add(p, mul(n, 0.005f)); Look k = keep ? (Look){softsky(r2), 0} : trace(q, r2); MIRROR = keep; L = add(L, had(thr, mul(k.c, F))); thr = mul(thr, 1 - F); F = 0; }
       if (rnd() < F) { V r = sub(d, mul(n, 2 * dot(n, d))); r = norm(add(r, mul(v(rnd() - 0.5f, rnd() - 0.5f, rnd() - 0.5f), m.rough))); if (m.metal) thr = had(thr, m.c); d = r; soft = 0; } else { thr = had(thr, m.c); d = about(n, rnd(), rnd()); soft = 1; } o = add(p, mul(n, 0.005f)); continue; }
-    if (primary && OBJ && !MIRROR) { // lawn next to an object: how much light does the object take away here?
-      out.a = glassA; if (dot(h.n, d) > 0) h.n = mul(h.n, -1); V q = add(p, mul(h.n, 0.0012f)); V s = sunray(); float nl = fabsf(dot(h.n, s)); float vis = lawnHit(add(p, mul(s, 0.002f)), s, 60, &(Hit){0}, 1) ? 0 : 1; float sunp = lum(SUNC) * nl * vis / PI; V bd = about(rnd() < 0.5f ? h.n : mul(h.n, -1), rnd(), rnd()); if (bd.y < 0) bd.y = -bd.y; float am = 0.42f; float hide = objHit(q, bd, 60) > 0 ? 0.30f : 1; out.s0 = (sunp + am) * thr.y; out.s1 = (sunp * (vis > 0 ? objShade(q, s) : 1) + am * hide) * thr.y; out.c = v(0.75f, 0.95f, 0.85f); return out; }
     V tr, c; if (h.kind == 2) { c = v(0.030f, 0.045f, 0.012f); tr = v(0, 0, 0); } else c = bladeCol(&h, &tr); if (dot(h.n, d) > 0) h.n = mul(h.n, -1); primary = 0;
     V s = sunray(); float nl = dot(h.n, s), an = fabsf(nl); float vis = lawnHit(add(p, mul(s, 0.002f)), s, 60, &(Hit){0}, 1) ? 0 : 1; if (vis > 0) vis = objShade(p, s) * (1 - 0.50f * sm(0.48f, 0.72f, n2(p.x * 0.16f + 3.7f, p.z * 0.30f + 1.2f)));
     if (vis > 0) { L = add(L, had(thr, had(nl > 0 ? c : tr, mul(SUNC, vis * an * 1.0f / PI * 1.25f)))); if (nl > 0 && h.kind == 1) { V hv = norm(sub(s, d)); L = add(L, mul(had(thr, SUNC), vis * nl * powf(Mf(dot(hv, h.n), 0), 30) * 0.075f)); } }
     int through = h.kind == 1 && rnd() < 0.42f; thr = had(thr, mul(through ? tr : c, 1.18f)); V nn = through ? mul(h.n, -1) : h.n; d = about(nn, rnd(), rnd()); soft = 0; o = add(p, mul(nn, 0.0012f)); if (lum(thr) < 0.004f) break; if (b >= 3) { L = add(L, had(thr, v(0.10f, 0.16f, 0.12f))); break; } }
-  if (owned && primary) out.a = 1; out.c = L; return out; }
+  if ((owned && primary) || SEE) out.a = 1; out.c = L; return out; }
 static V tone(V c) { c = mul(c, 1.0f); float l = lum(c); c = v(l + (c.x - l) * 1.10f, l + (c.y - l) * 1.10f, l + (c.z - l) * 1.10f); float *q = &c.x; for (int i = 0; i < 3; i++) { float x = Mf(0, q[i]); x = x < 0.60f ? x : 0.60f + 0.40f * (1 - expf(-(x - 0.60f) / 0.40f)); q[i] = x < 0.0031308f ? 12.92f * x : 1.055f * powf(x, 1 / 2.4f) - 0.055f; } return c; }
 static unsigned char b8(float x) { return (unsigned char)cl(255 * x + 0.5f, 0, 255); }
 
@@ -148,17 +150,18 @@ static void project(V p, float W, float H, float *x, float *y) { V q = sub(p, EY
 static void frame(int W, int H, int *x0, int *y0, int *x1, int *y1) { float a = 1e9f, b = 1e9f, c = -1e9f, d = -1e9f, k = PLACE[OBJ].k; for (int i = 0; i < 8; i++) { float x, y; project(add(OP, v(i & 1 ? 0.72f * k : -2.5f * k, i & 2 ? 1.32f * k : -0.1f, i & 4 ? 0.5f * k : -0.45f * k)), W, H, &x, &y); a = mf(a, x); c = Mf(c, x); b = mf(b, y); d = Mf(d, y); } *x0 = cl(a, 0, W); *x1 = cl(c + 1, 0, W); *y0 = cl(b, 0, H); *y1 = cl(d + 1, 0, H); }
 
 int main(int ac, char **av) {
-  int W = atoi(av[2]), H = atoi(av[3]), spp = atoi(av[4]); OBJ = ac > 5 ? atoi(av[5]) : 0; int x0 = 0, y0 = 0, x1 = W, y1 = H;   SUN = norm(v(0.80f, 0.56f, -0.40f)); lawn(); objSetup(); if (OBJ) frame(W, H, &x0, &y0, &x1, &y1);
+  int W = atoi(av[2]), H = atoi(av[3]), spp = atoi(av[4]); const char *what = ac > 5 ? av[5] : ""; OBJ = atoi(what); int lone = !strncmp(what, "cloud", 5); if (lone) ONLY = atoi(what + 5) - 1; if (!strcmp(what, "lawn")) SEE = 1; if (!strcmp(what, "sky")) NOCLOUD = 1; int x0 = 0, y0 = 0, x1 = W, y1 = H;   SUN = norm(v(0.80f, 0.56f, -0.40f)); lawn(); objSetup(); if (OBJ) frame(W, H, &x0, &y0, &x1, &y1);
   // the clouds, placed by hand: direction (x, y at one unit away), width, height, distance
   cloud(-0.52f, 0.070f, 0.62f, 0.215f, 160, 3); cloud(-0.16f, -0.075f, 0.56f, 0.140f, 260, 8); cloud(0.62f, 0.085f, 0.60f, 0.270f, 150, 5); cloud(0.36f, -0.080f, 0.62f, 0.135f, 280, 12); cloud(0.02f, 0.262f, 0.30f, 0.085f, 140, 21); cloud(0.40f, 0.385f, 0.30f, 0.070f, 130, 17); cloud(-0.62f, -0.075f, 0.56f, 0.120f, 290, 37);
+  if (lone) { cloud(0.0f, 0.170f, 0.34f, 0.110f, 170, 44); cloud(0.10f, -0.050f, 0.40f, 0.150f, 230, 29); }   // two more that only pass by
   bakeClouds(); ENV = malloc(EW * EH * sizeof(V));
   #pragma omp parallel for schedule(dynamic, 2)
   for (int j = 0; j < EH; j++) for (int i = 0; i < EW; i++) { float y = (j + 0.5f) / EH, a = ((i + 0.5f) / EW - 0.5f) * 2 * PI, r = sqrtf(1 - y * y); ENV[j * EW + i] = sky(v(sinf(a) * r, y, cosf(a) * r), 1); }
-  int w = x1 - x0, hh = y1 - y0, ch = OBJ ? 4 : 3; unsigned char *o = calloc(w * hh, ch); int side = (int)ceilf(sqrtf(spp));
+  int w = x1 - x0, hh = y1 - y0, ch = OBJ || SEE || lone ? 4 : 3; unsigned char *o = calloc(w * hh, ch); int side = (int)ceilf(sqrtf(spp));
   #pragma omp parallel for schedule(dynamic, 2)
   for (int j = 0; j < hh; j++) { R = 88172645463325252ull ^ ((unsigned long long)(j + y0 + 1) * 0x9E3779B97F4A7C15ull); for (int k = 0; k < 8; k++) rnd(); for (int i = 0; i < w; i++) {
-      V c = v(0, 0, 0); float a = 0, s0 = 0, s1 = 0; int n = 0; for (int q = 0; q < side; q++) for (int p = 0; p < side; p++) { float fx = (p + rnd()) / side, fy = (q + rnd()) / side; fx = fx * 1.3f - 0.15f; fy = fy * 1.3f - 0.15f; Look l = trace(EYE, camera(i + x0 + fx, j + y0 + fy, W, H)); float m = lum(l.c); if (m > 6) l.c = mul(l.c, 6 / m); if (OBJ) { c = add(c, mul(l.c, l.a)); a += l.a; s0 += l.s0; s1 += l.s1; } else c = add(c, l.c); n++; if (!OBJ && q == 1 && p == side - 1 && side > 4) { /* open sky needs few samples */ float yy = camera(i + x0, j + y0, W, H).y; if (yy > 0.045f) goto done; } }
-      done:; unsigned char *t = &o[(j * w + i) * ch]; if (!OBJ) { c = tone(mul(c, 1.0f / n)); t[0] = b8(c.x); t[1] = b8(c.y); t[2] = b8(c.z); }
-      else { float A = a / n, sh = s0 > 0 ? 1 - powf(cl(s1 / s0, 0, 1), 1 / 2.2f) : 0; if (sh < 0.012f) sh = 0; float cov = A + (1 - A) * sh; V k = a > 0 ? tone(mul(c, 1 / a)) : v(0, 0, 0); if (cov > 0) { float f = A / cov; t[0] = b8(k.x * f); t[1] = b8(k.y * f); t[2] = b8(k.z * f); t[3] = b8(cov); } } } }
-  if (OBJ) { float fx, fy; project(OP, W, H, &fx, &fy); printf("{\"x\":%d,\"y\":%d,\"w\":%d,\"h\":%d,\"fx\":%.1f,\"fy\":%.1f}\n", x0, y0, w, hh, fx, fy); }
+      V c = v(0, 0, 0); float a = 0, s0 = 0, s1 = 0; int n = 0; for (int q = 0; q < side; q++) for (int p = 0; p < side; p++) { float fx = (p + rnd()) / side, fy = (q + rnd()) / side; fx = fx * 1.3f - 0.15f; fy = fy * 1.3f - 0.15f; V dir = camera(i + x0 + fx, j + y0 + fy, W, H); Look l; if (lone || NOCLOUD) { l.c = sky(dir, 2); l.a = 1 - LEFT; if (NOCLOUD) l.a = 1; if (l.a > 0) l.c = mul(l.c, 1 / l.a); } else l = trace(EYE, dir); float m = lum(l.c); if (m > 6) l.c = mul(l.c, 6 / m); if (ch == 4) { c = add(c, mul(l.c, l.a)); a += l.a; } else c = add(c, l.c); n++; if (ch == 3 && q == 1 && p == side - 1 && side > 4) { /* open sky needs few samples */ float yy = camera(i + x0, j + y0, W, H).y; if (yy > 0.045f) goto done; } }
+      done:; unsigned char *t = &o[(j * w + i) * ch]; if (ch == 3) { c = tone(mul(c, 1.0f / n)); t[0] = b8(c.x); t[1] = b8(c.y); t[2] = b8(c.z); }
+      else if (a > 0) { V k = tone(mul(c, 1 / a)); t[0] = b8(k.x); t[1] = b8(k.y); t[2] = b8(k.z); t[3] = b8(a / n); } } }
+  if (OBJ) { float fx, fy; project(v(OP.x, ground(OP.x, OP.z) + 0.10f, OP.z), W, H, &fx, &fy); printf("{\"x\":%d,\"y\":%d,\"w\":%d,\"h\":%d,\"fx\":%.1f,\"fy\":%.1f}\n", x0, y0, w, hh, fx, fy); }
   FILE *f = fopen(av[1], "wb"); fwrite(o, ch, w * hh, f); fclose(f); return 0; }

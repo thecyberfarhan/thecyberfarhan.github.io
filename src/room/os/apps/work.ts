@@ -3,7 +3,6 @@ import { h, link, copy, store } from '../../ui';
 import { icon } from '../icons';
 import { sfx } from '../../audio';
 import { menubar, toolbar, tool, tsep, statusbar, btn, lnk, check, taskbox, say, type MenuItem } from '../kit';
-import { doc, early } from '../docs';
 import type { Os, Win } from '../shell';
 
 const copyBtn = (label: string, text: string) => { const b = btn(label, async () => { const ok = await copy(text); b.textContent = ok ? 'Copied' : text; setTimeout(() => { b.textContent = label; }, 1800); }); return b; };
@@ -13,40 +12,6 @@ export function welcome(w: Win, os: Os) {
   w.body.append(h('div.wel-b', null, h('div.wel-h', null, icon('user', 48), h('div', null, h('h2', null, `Hi, I'm ${D.name}.`), h('p', null, `${c ? c.title + '-certified ' : ''}${D.role.toLowerCase()}, ${D.focus}. This is an old computer with too much on it. Have a look around.`))),
     go('labs', 'Break into something', 'Six small hacking labs. The first takes about two minutes.', 'labs', 'parcel'), go('farhan', 'See my work', `Résumé, ${D.projects.length} projects and ${D.writeups.length} writeups.`, 'projects'), go('games', 'Just play', 'Mines, Solitaire, Pinball and two more.', 'pinball')),
   h('div.wel-f', null, check('Show this at startup', store.get('nowelcome') !== '1', (v) => store.set('nowelcome', v ? '0' : '1')), h('span', { style: 'flex:1' }), btn('Open résumé', () => { void w.close(); os.open('resume'); }, 'def'), btn('Close', () => void w.close()))); w.center();
-}
-
-const ruler = () => h('div.ruler', { 'aria-hidden': 'true' });
-export function resume(w: Win, os: Os) {
-  const D = os.D, job = D.timeline.filter((t) => t.now), wins = D.timeline.filter((t) => t.lane === 'ach'), edu = D.timeline.filter((t) => t.lane === 'edu'); let zoom = 1; const page = h('article.sheet.sel-ok', { tabindex: '0' }), z = h('span'); const setZoom = (v: number) => { zoom = Math.max(0.7, Math.min(1.6, v)); page.style.fontSize = `${zoom * 13}px`; z.textContent = Math.round(zoom * 100) + '%'; };
-  const sec = (t: string, ...k: Parameters<typeof h>[2][]) => h('section', null, h('h3', null, t), ...k), row = (a: string, b: string, c: string) => h('div.job', null, h('div', null, h('b', null, a), h('span', null, b)), h('p', null, c));
-  page.append(h('header', null, h('h1', null, D.name), h('p', null, `${D.role}, ${D.focus}`), h('p.dim', null, link(D.email, `mailto:${D.email}`), '  ·  ', link('LinkedIn', D.linkedin), '  ·  ', link('GitHub', D.github), '  ·  ', link('TryHackMe', D.tryhackme))),
-    sec('Summary', h('p', null, D.statement + ` Top ${D.thmRank}% on TryHackMe with ${D.rooms}+ rooms, and ${D.writeups.length} published writeups.`)), job.length ? sec('Now', job.map((j) => row(j.title, j.kicker, j.body))) : '', sec('Certification and results', wins.map((j) => row(j.title, j.kicker, j.body))),
-    sec('Tools', D.skills.map((s) => h('p.skill', null, h('b', null, s.phase), s.tools.join(', ')))), sec('Techniques', h('p', null, D.techniques.join(', ') + '.')), sec('Languages and systems', h('p', null, D.stack.join(', ') + '.')),
-    sec('Selected projects', D.projects.filter((p) => p.slug && D.top.includes(p.slug)).map((p) => row(p.name, p.language, p.tagline))), sec('Education', edu.map((j) => row(j.title, j.when + (j.planned ? ', planned' : ''), j.body))), sec('Practical', D.facts.map(([k, v]) => h('p.skill', null, h('b', null, k), v))));
-  const pdf = h('a.tbtn', { href: D.resume, download: '' }, icon('save', 24), h('span', null, 'Download PDF')); setZoom(1);
-  w.body.append(menubar(w, { File: () => [{ t: 'Download PDF', icon: 'save', run: () => pdf.click() }, { t: 'Open PDF', icon: 'pdf', run: () => window.open(D.resume, '_blank', 'noopener') }, '-', { t: 'Close', run: () => void w.close() }], View: () => [{ t: 'Zoom in', key: '+', run: () => setZoom(zoom + 0.1) }, { t: 'Zoom out', key: '-', run: () => setZoom(zoom - 0.1) }, { t: '100%', run: () => setZoom(1) }], Help: () => [{ t: 'About this document', run: () => void say(os, 'Résumé', 'Built from the same data as the site. The PDF has the full detail.', 'resume', w) }] }),
-    toolbar(pdf, tool('pdf', 'Open PDF', () => window.open(D.resume, '_blank', 'noopener')), tsep(), tool('contact', 'Get in touch', () => void os.open('contact')), tsep(), tool('search', 'Bigger', () => setZoom(zoom + 0.1))), ruler(), h('div.paper', null, page), statusbar('Built from the site\'s own data', 'Page 1 of 1', z));
-}
-
-// opens a page of this site inside a window: fetches it and shows only the article, so nothing is stored twice
-export function reader(w: Win, os: Os, arg = '') {
-  const [kind, slug] = arg.split('/'), D = os.D, url = `/${kind}/${slug}.html`; const it = kind === 'writeups' ? D.writeups.find((x) => x.slug === slug) : D.projects.find((x) => x.slug === slug);
-  if (!it) { w.body.append(h('p.pad', null, 'That file is not here.')); return; }
-  const isW = 'level' in it, title = isW ? it.title : it.name; w.title(`${title} - Writer`); const page = h('article.sheet.read.sel-ok', { tabindex: '0', 'data-focus': '' }, h('p.dim', null, 'Opening...')), info = h('span', null, 'Loading'); const L = kind === 'writeups' ? D.writeups.map((x) => x.slug) : D.projects.filter((p) => p.slug).map((p) => p.slug!), i = L.indexOf(slug); const step = (n: number) => { const s = L[(i + n + L.length) % L.length]; void w.close(); os.open('reader', `${kind}/${s}`); };
-  w.body.append(menubar(w, { File: () => [{ t: 'Open full page', icon: 'web', run: () => window.open(url, '_blank', 'noopener') }, '-', { t: 'Close', run: () => void w.close() }], Go: (): MenuItem[] => [{ t: 'Next', run: () => step(1) }, { t: 'Previous', run: () => step(-1) }] }),
-    toolbar(tool('back', 'Previous', () => step(-1), { text: false }), tool('fwd', 'Next', () => step(1), { text: false }), tsep(), h('a.tbtn', { href: url, target: '_blank', rel: 'noopener' }, icon('web', 24), h('span', null, 'Open full page')), !isW && it.href ? h('a.tbtn', { href: it.href, target: '_blank', rel: 'noopener' }, icon('code', 24), h('span', null, 'Code on GitHub')) : null), ruler(), h('div.paper', null, page), statusbar(info, isW ? `${it.platform}, ${it.level}` : it.group, isW ? it.date : it.language));
-  const get = async () => {
-    const late = h('div.ln', { hidden: true }, btn('Open it on the site', () => window.open(url, '_blank', 'noopener'))), box = h('div.opening', { role: 'status' }, icon('note', 48), h('div', null, h('p', null, `Opening ${title}...`), h('div.prog', null, h('i')), late)); page.replaceChildren(box); info.textContent = 'Opening'; const t = setTimeout(() => { late.hidden = false; box.querySelector('p')!.textContent = 'This is taking longer than usual. The connection may be slow.'; }, 6000);
-    try {
-      const src = await doc(`${kind}/${slug}`); if (!os.wins.includes(w)) return;
-      src.querySelectorAll('.finish, .pn, .end, script, style, button').forEach((x) => x.remove()); src.querySelectorAll('[style], [id], [data-scout], [data-reveal]').forEach((x) => { if (!x.closest('pre')) x.removeAttribute('style'); x.removeAttribute('data-reveal'); });
-      src.querySelectorAll('a[href]').forEach((a) => { const u = a.getAttribute('href')!; if (u.startsWith('#')) return; a.setAttribute('target', '_blank'); a.setAttribute('rel', 'noopener'); }); src.querySelectorAll('img').forEach((q) => q.setAttribute('loading', 'lazy'));
-      page.replaceChildren(h('h1', null, title), ...[...src.childNodes].map((n) => document.importNode(n, true))); info.textContent = `${(page.textContent ?? '').trim().split(/\s+/).length.toLocaleString('en')} words`;
-    } catch { info.textContent = 'Not loaded'; box.classList.add('failed'); box.querySelector('p')!.textContent = `${title} did not load. The connection may have dropped.`; late.hidden = false; late.prepend(btn('Try again', () => void get(), 'def')); } finally { clearTimeout(t); }
-  };
-  page.addEventListener('click', (e) => { const a = (e.target as Element).closest('a[href^="#"]'); if (a) { e.preventDefault(); page.querySelector(`[id="${CSS.escape(a.getAttribute('href')!.slice(1))}"]`)?.scrollIntoView(); } }); void get();
-  // the neighbours are what people open next
-  early(`${kind}/${L[(i + 1) % L.length]}`);
 }
 
 export function cert(w: Win, os: Os, arg = '0') {

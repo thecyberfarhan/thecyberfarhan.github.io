@@ -4,13 +4,13 @@ type Mod = Record<string, (w: Win, os: Os, arg?: string) => unknown>;
 export interface App { title: string; short?: string; icon: string; size: [number, number]; min?: [number, number]; many?: boolean; fixed?: boolean; fn: string; load: () => Promise<Mod> }
 // asking twice shares one download; a failed one is forgotten, so trying again really tries again
 const m = (f: () => Promise<unknown>) => { let p: Promise<Mod> | null = null; return () => (p ??= (f() as Promise<Mod>).catch((e: unknown) => { p = null; throw e; })); };
-const explorer = m(() => import('./apps/explorer')), work = m(() => import('./apps/work')), desk = m(() => import('./apps/accessories')), paint = m(() => import('./apps/paint')), system = m(() => import('./apps/system')), games = m(() => import('./apps/games')), cards = m(() => import('./apps/solitaire')), pin = m(() => import('./apps/pinball')), tools = m(() => import('./apps/tools')), net = m(() => import('./apps/browser')), term = m(() => import('./apps/terminal')), labs = m(() => import('./apps/labs')), admin = m(() => import('./apps/admin'));
+const explorer = m(() => import('./apps/explorer')), work = m(() => import('./apps/work')), write = m(() => import('./apps/writer')), desk = m(() => import('./apps/accessories')), paint = m(() => import('./apps/paint')), system = m(() => import('./apps/system')), games = m(() => import('./apps/games')), cards = m(() => import('./apps/solitaire')), pin = m(() => import('./apps/pinball')), tools = m(() => import('./apps/tools')), net = m(() => import('./apps/browser')), term = m(() => import('./apps/terminal')), labs = m(() => import('./apps/labs')), admin = m(() => import('./apps/admin'));
 const place = (title: string, icon: string, size: [number, number] = [680, 470]): App => ({ title, icon, size, fn: 'explorer', load: explorer });
 export const APPS = {
   // folders
   computer: place('My Computer', 'computer'), docs: place('My Documents', 'documents'), pics: place('My Pictures', 'pictures'), projects: place('Projects', 'projects', [720, 520]), writeups: place('Writeups', 'writeups', [760, 520]), certs: place('Certificates', 'certs', [660, 440]), games: place('Games', 'games', [600, 440]), hacker: place('Hacker Tools', 'hacker', [600, 440]), farhan: place("Farhan's Documents", 'folder'), admin: place('Admin Tools', 'shield', [560, 400]), bin: place('Recycle Bin', 'binfull', [620, 430]), files: { ...place('Explorer', 'folder'), many: true },
   // the portfolio
-  welcome: { title: 'Welcome to Meadow', icon: 'meadow', size: [500, 0], fixed: true, fn: 'welcome', load: work }, resume: { title: 'Résumé - Writer', short: 'Résumé', icon: 'resume', size: [700, 580], fn: 'resume', load: work }, reader: { title: 'Writer', icon: 'note', size: [740, 580], many: true, fn: 'reader', load: work }, cert: { title: 'Certificate', icon: 'certs', size: [520, 440], many: true, fn: 'cert', load: work }, contact: { title: 'New Message', short: 'Contact', icon: 'contact', size: [560, 460], fn: 'contact', load: work }, help: { title: 'Help and Support', icon: 'help', size: [680, 500], fn: 'help', load: work },
+  welcome: { title: 'Welcome to Meadow', icon: 'meadow', size: [500, 0], fixed: true, fn: 'welcome', load: work }, resume: { title: 'Résumé - Writer', short: 'Résumé', icon: 'resume', size: [740, 590], min: [320, 300], fn: 'resume', load: write }, reader: { title: 'Writer', icon: 'wri', size: [740, 590], min: [320, 300], many: true, fn: 'reader', load: write }, writer: { title: 'Document - Writer', short: 'Writer', icon: 'wri', size: [700, 520], min: [320, 300], many: true, fn: 'blank', load: write }, cert: { title: 'Certificate', icon: 'certs', size: [520, 440], many: true, fn: 'cert', load: work }, contact: { title: 'New Message', short: 'Contact', icon: 'contact', size: [560, 460], fn: 'contact', load: work }, help: { title: 'Help and Support', icon: 'help', size: [680, 500], fn: 'help', load: work },
   // accessories
   notepad: { title: 'Untitled - Notepad', short: 'Notepad', icon: 'notepad', size: [520, 380], many: true, fn: 'notepad', load: desk }, calc: { title: 'Calculator', icon: 'calc', size: [262, 0], fixed: true, fn: 'calc', load: desk }, clock: { title: 'Date and Time', icon: 'history', size: [420, 0], fixed: true, fn: 'clock', load: desk }, media: { title: 'Media Player', icon: 'media', size: [500, 400], min: [360, 300], fn: 'media', load: desk }, paint: { title: 'Untitled - Paint', short: 'Paint', icon: 'paint', size: [700, 520], min: [380, 320], many: true, fn: 'paint', load: paint }, cmd: { title: 'Command Prompt', icon: 'cmd', size: [620, 390], many: true, fn: 'terminal', load: term },
   // games
@@ -27,7 +27,7 @@ export type AppId = keyof typeof APPS;
 // waiting is nearly all round trips, so asking for several at once is what makes the difference
 let warmed = false; export async function warm() {
   if (warmed) return; warmed = true; const lean = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData; const idle = () => new Promise<void>((r) => { if ('requestIdleCallback' in window) requestIdleCallback(() => r(), { timeout: 900 }); else setTimeout(r, 120); });
-  for (const L of lean ? [[work, explorer]] : [[work, explorer, labs, net, desk], [system, tools, term, games, cards], [pin, paint, admin]]) { await idle(); await Promise.allSettled(L.map((f) => f())); /* one that failed is fetched again when somebody opens it */ }
+  for (const L of lean ? [[work, explorer, write]] : [[work, explorer, write, labs, net, desk], [system, tools, term, games, cards], [pin, paint, admin]]) { await idle(); await Promise.allSettled(L.map((f) => f())); /* one that failed is fetched again when somebody opens it */ }
 }
 // programs a guest is told about but not let into, and ones that make no sense without a document
 export const ADMIN: AppId[] = ['admin', 'remote', 'secure']; export const HIDDEN: AppId[] = ['reader', 'cert', 'files', ...ADMIN];
@@ -35,6 +35,6 @@ export const GROUPS: [string, string, AppId[]][] = [
   ["Farhan's Documents", 'folder', ['resume', 'projects', 'writeups', 'certs', 'contact']],
   ['Hacker Tools', 'hacker', ['request', 'codec', 'hash', 'token', 'scan', 'cmd', 'flaw']],
   ['Games', 'games', ['mines', 'cards', 'pinball', 'worm', 'lock']],
-  ['Accessories', 'folder', ['paint', 'notepad', 'calc', 'media', 'cmd', 'clock']],
+  ['Accessories', 'folder', ['paint', 'writer', 'notepad', 'calc', 'media', 'cmd', 'clock']],
   ['System Tools', 'system', ['control', 'display', 'sounds', 'access', 'taskmgr', 'sysinfo', 'found', 'bin']],
 ];

@@ -15,6 +15,6 @@ let urgent = 0, queue: string[] = [], busy = 0;
 export function doc(path: string, low = false): Promise<Element> { let p = got.get(path); if (!p) { p = load(path, low); got.set(path, p); p.catch(() => got.delete(path)); } if (!low && !ready.has(path)) { urgent++; for (const [k, c] of slow) if (k !== path) { queue.unshift(k); c.abort(); } p.catch(() => { /* handled by whoever asked */ }).finally(() => { urgent--; next(); }); } return p.then((e) => e.cloneNode(true) as Element); }
 export const has = (path: string) => ready.has(path);
 export const early = (path: string) => { if (!got.has(path)) doc(path, true).catch(() => { /* asked for again when it is opened */ }); };
-// everything else, three at a time. The latest folder somebody opened comes first in the queue
-const next = () => { while (!urgent && busy < 3 && queue.length) { const p = queue.shift()!; if (got.has(p)) continue; busy++; doc(p, true).catch(() => { /* later */ }).finally(() => { busy--; next(); }); } };
+// everything else, six at a time. The latest folder somebody opened comes first in the queue
+const next = () => { while (!urgent && busy < 6 && queue.length) { const p = queue.shift()!; if (got.has(p)) continue; busy++; doc(p, true).catch(() => { /* later */ }).finally(() => { busy--; next(); }); } };
 export function fill(paths: string[]) { if (lean()) return; const L = paths.filter((p) => !got.has(p)); queue = [...L, ...queue.filter((p) => !L.includes(p))]; next(); }

@@ -1,6 +1,6 @@
 // The visitor's own files (text from Notepad, pictures from Paint). They are kept in this browser only.
 import { store } from '../ui';
-export interface File_ { name: string; kind: 'txt' | 'png'; data: string; when: number }
+export interface File_ { name: string; kind: 'txt' | 'png' | 'doc'; data: string; when: number }
 const read = (k: string): File_[] => { try { return JSON.parse(store.get(k) ?? '[]') as File_[]; } catch { return []; } };
 const subs = new Set<() => void>(); const write = (k: string, v: File_[]) => { store.set(k, JSON.stringify(v)); subs.forEach((f) => f()); };
 export const files = {
