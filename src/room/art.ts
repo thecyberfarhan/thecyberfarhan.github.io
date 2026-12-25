@@ -129,6 +129,18 @@ for (let i = 0; i < 6; i++) draw[`card${i}` as ArtKey] = (g, w, h, D) => {
 const note = (bg: string, text: string, size: number) => (g: G, w: number, h: number) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, bg); gr.addColorStop(1, '#ffffff22'); g.fillStyle = bg; g.fillRect(0, 0, w, h); g.fillStyle = gr; g.fillRect(0, 0, w, h); g.fillStyle = '#23262b'; g.font = `600 ${size}px ${HAND}`; g.textAlign = 'center'; const l = text.split('|'); l.forEach((t, i) => g.fillText(t, w / 2, h / 2 + 10 + (i - (l.length - 1) / 2) * size * 0.88)); g.textAlign = 'left'; };
 draw.note0 = note('#e8c95c', 'click|me', 46); draw.note1 = note('#ff86c4', 'scope|first', 42);
 
+// codes from Vice City on the PC, written down by hand and nearly known by heart. Only words: nothing from the game is drawn here
+draw.cheats = (g, w, h) => {
+  g.fillStyle = '#efe8d3'; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(70,120,160,.25)'; g.lineWidth = 1.2; for (let y = 34; y < h; y += 30) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y + 1); g.stroke(); }
+  const line = (t: string, x: number, y: number, size: number, tilt = 0) => { g.save(); g.translate(x, y); g.rotate(tilt); g.font = `600 ${size}px ${HAND}`; g.fillText(t, 0, 0); const l = g.measureText(t).width; g.restore(); return l; }, pen = (p: [number, number][], width = 3) => { g.lineWidth = width; g.lineCap = g.lineJoin = 'round'; g.beginPath(); p.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); };
+  g.fillStyle = g.strokeStyle = '#1f3f8f'; line('THUGSTOOLS', 24, 62, 44, -0.02);
+  { const l = line('ASPRINE', 26, 116, 42, 0.01); pen([[20, 108], [30 + l * 0.5, 101], [32 + l, 105]]); pen([[24, 101], [30 + l, 112]], 2.4); } line('ASPIRINE', 128, 158, 44, -0.03);
+  line('PRECIOUSPROTECTION', 18, 236, 31, 0.012); g.fillStyle = g.strokeStyle = '#1b1e24'; { const l = line('LEAVEMEALONE', 18, 300, 45, -0.02); pen([[20, 311], [18 + l * 0.6, 306], [18 + l, 307]]); pen([[34, 318], [10 + l, 313]], 2.4); } g.fillStyle = '#1f3f8f'; line('PANZER', 40, 364, 46, 0.03); line('!!', 178, 368, 46, 0.12);
+  // where it was folded, and a thumb that had been eating
+  for (const [x0, y0, x1, y1] of [[w / 2, 0, w / 2, h], [0, h / 2, w, h / 2]]) { const f = x0 === x1 ? g.createLinearGradient(x0 - 9, 0, x0 + 9, 0) : g.createLinearGradient(0, y0 - 9, 0, y0 + 9); f.addColorStop(0, 'rgba(90,70,40,0)'); f.addColorStop(0.46, 'rgba(90,70,40,.22)'); f.addColorStop(0.54, 'rgba(255,255,245,.6)'); f.addColorStop(1, 'rgba(255,255,245,0)'); g.fillStyle = f; if (x0 === x1) g.fillRect(x0 - 9, 0, 18, h); else g.fillRect(0, y0 - 9, w, 18); }
+  { const f = g.createRadialGradient(262, 366, 4, 262, 366, 34); f.addColorStop(0, 'rgba(150,100,40,.28)'); f.addColorStop(1, 'rgba(150,100,40,0)'); g.fillStyle = f; g.fillRect(220, 320, 100, 80); }
+};
+
 export function paintArt(D: RoomData, size = ATLAS) {
   seed = 3; // the same specks and scratches every time
   const c = document.createElement('canvas'); c.width = size; c.height = Math.round((size * ATLAS_H) / ATLAS); const g = c.getContext('2d')!; g.scale(size / ATLAS, size / ATLAS); g.fillStyle = '#d9d2c2'; g.fillRect(0, 0, ATLAS, ATLAS_H);

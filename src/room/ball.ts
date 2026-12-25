@@ -12,7 +12,10 @@ const span = (x0: number, x1: number, z0: number, z1: number): Box => ({ x: (x0 
 const boxes: Box[] = [...legs, span(R.x0, -1.108, -0.685, 1.35), { x: -1.6, z: -1.07, w: 0.255, d: 0.205, a: 0.2 }, span(-0.7, 1.2, R.z0, -1.18)];
 // how far its drawers stand out: 0 to 1
 const cabinet = (out: number): Box => { const reach = 0.27 * out, a = -0.04, z0 = -0.272, z1 = 0.302 + reach, m = (z0 + z1) / 2; return { x: 1.42 + m * Math.sin(a), z: -1.04 + m * Math.cos(a), w: 0.236, d: (z1 - z0) / 2, a }; };
-const posts: Post[] = [{ x: -0.86, z: -0.42, r: 0.134 }, { x: -0.62, z: 0, r: 0.046 }, { x: CHAIR.p[0], z: CHAIR.p[2], r: 0.31 }];
+// the crumpled paper can be anywhere. Where it is not on the floor it is not in the way
+const paper: Post = { x: -0.62, z: 0, r: 0.046 };
+export function paperAt(x: number, y: number, z: number, ball: [number, number]) { paper.x = x; paper.z = z; paper.r = y > 0.14 ? -1 : Math.min(0.046, Math.max(0.001, Math.hypot(x - ball[0], z - ball[1]) - BALL.r - 0.002)); }
+const posts: Post[] = [{ x: -0.86, z: -0.42, r: 0.134 }, paper, { x: CHAIR.p[0], z: CHAIR.p[2], r: 0.31 }];
 // the rug is 8 mm high: the ball climbs its edge as a round thing does
 const RUG = { x: 0.02, z: 0.34, w: 0.997, d: 0.607, a: 0.03, h: 0.0085 };
 const into = (b: { x: number; z: number; a: number }, x: number, z: number) => { const c = Math.cos(b.a), s = Math.sin(b.a), dx = x - b.x, dz = z - b.z; return [dx * c - dz * s, dx * s + dz * c]; };
@@ -36,7 +39,7 @@ export function roll(x: number, z: number, vx: number, vz: number, open: boolean
     for (let k = 0; k < 4; k++) {
       const x0 = R.x0 + SKIRT + r, x1 = R.x1 - SKIRT - r, z0 = R.z0 + SKIRT + r, z1 = R.z1 - 0.03 - r; if (z < z0) push(0, 1, z0 - z); if (x < x0) push(1, 0, x0 - x); if (x > x1) push(-1, 0, x - x1); if (z > z1) push(0, -1, z - z1);
       for (const o of all) { const [u, w] = into(o, x, z), cu = Math.max(-o.w, Math.min(o.w, u)), cw = Math.max(-o.d, Math.min(o.d, w)); let nu = u - cu, nw = w - cw, l = Math.hypot(nu, nw), deep = r - l; if (l > r) continue; if (l < 1e-9) { const px = o.w - Math.abs(u), pz = o.d - Math.abs(w); if (px < pz) { nu = Math.sign(u) || 1; nw = 0; deep = px + r; } else { nu = 0; nw = Math.sign(w) || 1; deep = pz + r; } l = 1; } nu /= l; nw /= l; const C = Math.cos(o.a), S = Math.sin(o.a); push(nu * C + nw * S, -nu * S + nw * C, deep); }
-      for (const o of posts) { const dx = x - o.x, dz = z - o.z, l = Math.hypot(dx, dz) || 1e-9; if (l < o.r + r) push(dx / l, dz / l, o.r + r - l); }
+      for (const o of posts) { const dx = x - o.x, dz = z - o.z, l = Math.hypot(dx, dz) || 1e-9; if (o.r > 0 && l < o.r + r) push(dx / l, dz / l, o.r + r - l); }
     }
     const f = floorAt(x, z) + BALL.r; if (y < f) { y = f; vy = vy < -0.12 ? -vy * 0.55 : 0; }
     // it turns exactly as far as it rolls

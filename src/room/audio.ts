@@ -31,13 +31,13 @@ function hiss(t: number, len: number, vol: number, freq: number, type: BiquadFil
 // a struck bell (partials that do not line up, like metal) and a slow warm chord
 const chime = (f: number, t: number, len: number, vol: number) => { for (const [m, v, l] of [[1, 1, 1], [2.01, 0.42, 0.6], [2.99, 0.2, 0.42], [5.4, 0.07, 0.18]]) tone(f * m, t, len * l, vol * v); };
 const pad = (fs: number[], t: number, len: number, vol: number) => { for (const f of fs) for (const d of [0.997, 1.003]) tone(f * d, t, len, vol, { type: 'sawtooth', attack: len * 0.28, cut: 900 }); };
-type Sfx = 'menu' | 'nav' | 'ding' | 'warn' | 'balloon' | 'logon' | 'logoff' | 'recycle' | 'mini' | 'restore' | 'bump' | 'flip' | 'bell' | 'card' | 'click' | 'open' | 'close' | 'key' | 'quack' | 'lamp' | 'ring' | 'pin' | 'drop' | 'win' | 'lose' | 'paper' | 'drawer' | 'boot' | 'error' | 'eat' | 'print' | 'feed' | 'kick' | 'deck' | 'keys' | 'snap' | 'floppy';
+type Sfx = 'menu' | 'nav' | 'ding' | 'warn' | 'balloon' | 'logon' | 'logoff' | 'recycle' | 'mini' | 'restore' | 'bump' | 'flip' | 'bell' | 'card' | 'click' | 'open' | 'close' | 'key' | 'quack' | 'lamp' | 'ring' | 'pin' | 'drop' | 'win' | 'lose' | 'paper' | 'drawer' | 'boot' | 'error' | 'eat' | 'print' | 'feed' | 'kick' | 'pat' | 'inbin' | 'deck' | 'keys' | 'snap' | 'floppy';
 export function sfx(n: Sfx) {
   if (muted || !allowed()) return; const c = up(), t = c.currentTime + 0.005;
   switch (n) {
     case 'click': hiss(t, 0.012, 0.26, 3400, 'bandpass', fx, 2); hiss(t + 0.055, 0.01, 0.12, 2500, 'bandpass', fx, 2); break; case 'deck': hiss(t, 0.05, 0.3, 700, 'lowpass', fx); tone(130, t, 0.06, 0.16, { slide: 70 }); hiss(t + 0.13, 0.03, 0.26, 1900, 'bandpass', fx, 2); hiss(t + 0.16, 0.7, 0.035, 5200, 'highpass', fx); break; case 'key': hiss(t, 0.035, 0.16, 1700 + Math.random() * 900, 'bandpass', fx, 1.6); tone(170, t, 0.03, 0.06); break;
     case 'open': tone(330, t, 0.12, 0.07, { type: 'triangle' }); tone(494, t + 0.05, 0.16, 0.07, { type: 'triangle' }); break; case 'close': tone(440, t, 0.1, 0.06, { type: 'triangle' }); tone(294, t + 0.05, 0.14, 0.06, { type: 'triangle' }); break;
-    case 'lamp': hiss(t, 0.025, 0.3, 1500, 'bandpass', fx, 3); tone(1100, t, 0.02, 0.08, { type: 'square' }); break; case 'paper': hiss(t, 0.22, 0.12, 3200, 'highpass', fx); break;
+    case 'lamp': hiss(t, 0.025, 0.3, 1500, 'bandpass', fx, 3); tone(1100, t, 0.02, 0.08, { type: 'square' }); break; case 'pat': hiss(t, 0.045, 0.1, 1900, 'bandpass', fx, 1.2); break; case 'inbin': hiss(t, 0.16, 0.16, 2600, 'highpass', fx); tone(210, t + 0.03, 0.09, 0.12, { slide: 150 }); break; case 'paper': hiss(t, 0.22, 0.12, 3200, 'highpass', fx); break;
     case 'quack': for (const [d, f] of [[0, 520], [0.13, 480]]) { tone(f, t + d, 0.11, 0.16, { type: 'sawtooth', slide: f * 0.62, cut: 1500 }); } break;
     case 'ring': for (let i = 0; i < 12; i++) tone(i % 2 ? 1320 : 1660, t + i * 0.045, 0.06, 0.07, { type: 'triangle' }); break;
     case 'pin': hiss(t, 0.02, 0.35, 3800, 'bandpass', fx, 5); tone(2100, t, 0.05, 0.05); break; case 'drop': tone(420, t, 0.12, 0.09, { type: 'square', slide: 130, cut: 1200 }); break;

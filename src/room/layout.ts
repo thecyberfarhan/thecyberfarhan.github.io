@@ -12,7 +12,7 @@ export const ART = {
   now: [1110, 1210, 768, 512], scarf: [1110, 1728, 700, 68], pda: [1885, 1210, 100, 160], notebook: [1885, 1374, 120, 160], floppy0: [1885, 1538, 96, 96], floppy1: [1885, 1638, 96, 96],
   tape0: [650, 1804, 200, 126], tape1: [856, 1804, 200, 126], tape2: [1062, 1804, 200, 126], tape3: [1268, 1804, 200, 126], tape4: [1474, 1804, 200, 126], ball: [1700, 1804, 256, 128],
   brand: [1480, 1938, 180, 42], keys: [1170, 1938, 300, 50], listing: [650, 1936, 300, 108], panel: [956, 1936, 200, 50], prize: [956, 1990, 140, 54],
-  game1: [0, 2060, 440, 600], game2: [450, 2060, 800, 600], game3: [1260, 2060, 440, 600],
+  game1: [0, 2060, 440, 600], game2: [450, 2060, 800, 600], game3: [1260, 2060, 440, 600], cheats: [1714, 2066, 320, 400],
 } as const;
 export type ArtKey = keyof typeof ART;
 export const tex = (k: ArtKey): [number, number, number, number] => { const [x, y, w, h] = ART[k]; return [x / ATLAS, 1 - (y + h) / ATLAS_H, (x + w) / ATLAS, 1 - y / ATLAS_H]; };
@@ -26,6 +26,8 @@ export const MON = { pos: [-0.1, 0.75, -0.93] as P3, yaw: 0.1, scr: [0.372, 0.27
 export const TUBE = { bulge: (x: number, y: number) => 0.2 - 0.026 * ((x / MON.scr[0]) ** 2 + (y / MON.scr[1]) ** 2), hw: 0.1804, hh: 0.1353, r: 0.0046, bow: 0.004 };
 // the moulded lip round the glass, from the back (0) to the front (1): width, height, corner, depth. scene.ts builds the monitor from it
 export const LIP = (t: number) => ({ w: MON.scr[0] - 0.002 + 0.03 * t, h: MON.scr[1] - 0.002 + 0.03 * t, r: 0.014 + 0.006 * t, z: 0.186 + 0.023 * t });
+// a folded piece of paper, half under the right end of the keyboard: measured from the keyboard's own middle
+export const NOTE = { at: [-0.13, 0.754, -0.655] as P3, yaw: 0.06, off: [0.237, 0.0005, -0.056] as P3, tilt: 0.16, w: 0.088, h: 0.11 };
 export const SHELF = { x0: 0.72, x1: 1.98, y: [1.27, 1.61, 1.95], depth: 0.23, bx0: 0.8, bx1: 1.9 };
 // how far each drawer slides out, and which way
 export const PULL = { desk: [0, 0, 0.25] as P3, cabinet: [-0.0108, 0, 0.27] as P3 };

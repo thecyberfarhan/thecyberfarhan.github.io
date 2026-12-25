@@ -107,6 +107,8 @@ Everything in the room was made for this site: no copied models, textures, icons
 
 Coming closer (wheel, two fingers, plus and minus) is in `src/room/zoom.ts`: the eye walks along the line of sight and back the same way. `npm run room:test` sends 600 visitors through the room and fails if one of them gets too near to anything.
 
+The crumpled paper can be picked up, carried and thrown: `src/room/paper.ts` works that out against the real triangles of the room, and `npm run room:test` throws it 400 times and fails if it sinks into anything, passes through anything or never comes to rest. It leaves no shadow in the baked light, its shadow is drawn live. The note under the keyboard is `NOTE` in `src/room/layout.ts`, its handwriting `draw.cheats` in `src/room/art.ts`.
+
 The needle and the speakers of the cassette player: the room's own music is really measured. A song from Spotify cannot be, its sound never passes through the page. So they follow the place in the song that Spotify reports and the published tempo (`bpm` in `src/room/tapes.ts`, only where two sources agree). A song without `bpm` shows no beat.
 
 How the room stays quick, for whoever changes it:

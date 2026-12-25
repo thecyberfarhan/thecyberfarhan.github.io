@@ -1,7 +1,8 @@
 // The room itself: every object, built from the geometry kit. Units are metres.
+import { PAPER as CRUMPLED } from './paper.ts';
 import { Builder, curve, type P3 } from './geo.ts';
 import { toys } from './toys.ts';
-import { ROOM as R, WIN as W, DESK as D, MON, LIP, SHELF as S, BULB, SHADE, NECK, CHAIR, BACK, STRING, BULBS, PULL, tex, type ArtKey } from './layout.ts';
+import { ROOM as R, WIN as W, DESK as D, MON, LIP, SHELF as S, BULB, SHADE, NECK, CHAIR, BACK, STRING, BULBS, PULL, tex, type ArtKey, NOTE } from './layout.ts';
 import { TRAY, leftDrawer, rightDrawer } from './drawers.ts';
 
 // the palette: a teenager's room after sunset. Slate blue walls, dark walnut, ochre curtains, silver plastic, a yellow lamp
@@ -168,6 +169,11 @@ export function buildRoom(): Builder {
     for (const [z, ws] of rows) { let x = -0.214; ws.forEach((w, i) => { key(x + (w * u) / 2, z, w, z === -0.058 && i === 0 ? RED : (i === 0 || i === ws.length - 1 || z === -0.058) ? '#8d98a5' : '#e4e8eb'); x += w * u; }); }
     for (let r = 0; r < 5; r++) for (let c = 0; c < 4; c++) key(0.145 + c * u, -0.033 + r * u, 1, c === 3 || r === 0 ? '#8d98a5' : '#e4e8eb');
   }));
+  // folded twice, one corner torn off. Its light is worked out for where it is held up to be read
+  b.part('cheats', () => b.at(NOTE.at, NOTE.yaw, () => b.at(NOTE.off, NOTE.tilt, () => b.at([0, 0, 0], [-Math.PI / 2, 0, 0], () => b.inside([0.1, 0.16, 0.12], () => b.set({ color: '#ffffff', mat: 'art', gloss: 0.04, dens: 520 }, () => b.sheet(16, 20, NOTE.w, NOTE.h, (u, v) => {
+    const rough = (t: number, k: number) => 0.0011 * Math.sin(t * 31 + k) + 0.0007 * Math.sin(t * 83 + k * 3), x = (u - 0.5) * NOTE.w, y = (v - 0.5) * NOTE.h, out = Math.max(0, u - 0.52) / 0.48, torn = 0.016 * Math.max(0, u + v - 1.72) / 0.28;
+    return [x + (u === 1 ? rough(v, 1) : 0) - torn, y + (v === 0 ? rough(u, 2) : 0) - torn, 0.0004 * Math.abs(v - 0.5) * 2 + 0.006 * out * out + 0.0022 * out * Math.abs(v - 0.5) * 2];
+  }, { tex: tex('cheats') })))))), { loose: true });
   b.part('mouse', () => b.at([0.29, D.y + 0.004, -0.63], -0.18, () => {
     b.set({ color: '#ccd2d8', gloss: 0.35, dens: 380 }, () => b.sheet(18, 12, 0.13, 0.11, (u, v) => { const a = u * Math.PI * 2, t = v * Math.PI / 2, rx = 0.031 * Math.cos(t), rz = 0.053 * Math.cos(t); return [Math.sin(a) * rx * (1 + 0.05 * Math.cos(a)), 0.034 * Math.sin(t) ** 0.8 * (1 + 0.12 * Math.cos(a) * Math.cos(t)), Math.cos(a) * rz]; }));
     b.set({ color: '#6a7480', dens: 300 }, () => b.at([0, 0.0335, -0.022], 0, () => b.box(0.0016, 0.004, 0.05, 0, 'xXY')));
@@ -406,7 +412,7 @@ export function buildRoom(): Builder {
   }));
   // the paper in it: comes up out of the slot and leans back; it climbs while the printer works
   b.part('sheet', () => b.at([-1.6, 0.558, -1.07], 0.2, () => b.set({ color: '#ffffff', mat: 'art', gloss: 0.05, dens: 300 }, () => b.sheet(4, 12, 0.32, 0.2, (u, v) => { const t = v * 1.15; return [(u - 0.5) * 0.32, 0.1 + 0.155 * Math.sin(t * 1.15), -0.034 - 0.09 * (1 - Math.cos(t * 1.25))]; }, { tex: tex('listing') }))));
-  b.part('paper', () => b.set({ color: '#eef1f3', gloss: 0.05, dens: 200 }, () => b.at([-0.62, 0.0402, 0.0], 0.7, () => b.sheet(12, 8, 0.24, 0.12, (u, v) => { const a = u * Math.PI * 2, t = (v - 0.5) * Math.PI, k = 0.038 * (1 + 0.16 * Math.sin(a * 5 + t * 4) * Math.cos(t) + 0.1 * Math.sin(a * 3 - t * 7) * Math.cos(t)); return [Math.sin(a) * Math.cos(t) * k, Math.sin(t) * k, Math.cos(a) * Math.cos(t) * k]; }))));
+  b.part('paper', () => b.set({ color: '#eef1f3', gloss: 0.05, dens: 200 }, () => b.at(CRUMPLED.home, 0.7, () => b.sheet(12, 8, 0.24, 0.12, (u, v) => { const a = u * Math.PI * 2, t = (v - 0.5) * Math.PI, k = 0.038 * (1 + 0.16 * Math.sin(a * 5 + t * 4) * Math.cos(t) + 0.1 * Math.sin(a * 3 - t * 7) * Math.cos(t)); return [Math.sin(a) * Math.cos(t) * k, Math.sin(t) * k, Math.cos(a) * Math.cos(t) * k]; }))), { loose: true });
   b.part('cables', () => b.set({ color: '#1b1d20', gloss: 0.3, dens: 70 }, () => {
     b.tube(curve([[-0.12, 1.0, -1.2], [-0.16, 0.86, -1.3], [-0.2, 0.7, -1.33], [-0.1, 0.3, -1.3], [0.2, 0.06, -1.24], [0.7, 0.03, -1.2], [1.16, 0.05, -1.22]], 40), 0.0045, 6);
     b.tube(curve([[-0.7, 0.77, -1.2], [-0.72, 0.72, -1.33], [-0.66, 0.4, -1.31], [-0.5, 0.05, -1.26], [-0.1, 0.02, -1.22], [0.3, 0.02, -1.26]], 36), 0.0035, 6);
