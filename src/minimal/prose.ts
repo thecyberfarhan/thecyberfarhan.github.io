@@ -37,7 +37,7 @@ export async function prose(html: string) {
 // "(~10 mins)" under a heading moves up beside it
 export function splitTime(html: string) {
   const m = /^\s*<p class="aside">\(([^<()]{1,40})\)<\/p>/.exec(html);
-  return m ? { time: m[1].replace(/^~\s*/, 'about ').replace(/\bmins?\b/, 'min'), html: html.slice(m[0].length) } : { time: '', html };
+  return m ? { time: m[1].replace(/^~\s*/, 'about ').replace(/\bmins?\b/, 'min').replace(/^about 0 min\b.*$/, 'at the start'), html: html.slice(m[0].length) } : { time: '', html };
 }
 
 export function roman(n: number) {

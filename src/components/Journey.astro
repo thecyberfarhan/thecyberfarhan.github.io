@@ -511,7 +511,7 @@ const lane = (cards: JCard[], k: string) => cards.filter((c) => c.lane === k);
     read.y += (read.goal - read.y) * 0.2;
     if (Math.abs(read.goal - read.y) < 0.5) read.y = read.goal;
     const Y = read.y;
-    maskRect.setAttribute('height', (Y + 400).toFixed(1));
+    maskRect.setAttribute('height', Math.max(0, Y + 400).toFixed(1)); // above the section Y is far below zero
     // marks: cards, rings, years, the lane names
     for (const m of marks) {
       const on = Y >= m.y;

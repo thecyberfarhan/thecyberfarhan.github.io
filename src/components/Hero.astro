@@ -132,6 +132,12 @@ const NOTES = [
   .creds dd { font: 400 clamp(2.2rem, 4.2vw, 3.3rem)/1 var(--serif); }
   .creds dt { margin-top: 8px; font-size: 13.5px; color: var(--muted); }
 
+  /* the narrowest windows that still get the notes: the copy stays clear of the two cards on its side */
+  @media (min-width: 981px) and (max-width: 1120px) {
+    .lead { max-width: 30ch; }
+    .status { max-width: 31ch; }
+    .status i { flex: none; }
+  }
   /* tablets and half-screen windows: still side by side, but the photo joins the grid at a smaller size
      instead of floating over the copy, and the callout notes step aside */
   @media (max-width: 980px) {
