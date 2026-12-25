@@ -120,11 +120,16 @@ export function createOs(root: HTMLElement, D: RoomData, hooks: Hooks) {
   function startMenu(on: boolean) { if (on === !menu.hidden) return; closeMenus(); menu.hidden = !on; startBtn.setAttribute('aria-expanded', String(on)); startBtn.classList.toggle('on', on); if (on) { paintMenu(); sfx('menu'); menu.querySelector<HTMLElement>('.smi')?.focus({ preventScroll: true }); } }
   startBtn.addEventListener('click', () => startMenu(menu.hidden));
   startBtn.addEventListener('contextmenu', (e) => { e.preventDefault(); e.stopPropagation(); startMenu(false); const p = at(e); popup(root, [{ t: 'Open', bold: true, run: () => startMenu(true) }, { t: 'Explore', run: () => open('computer') }, { t: 'Search...', icon: 'search', run: () => open('search') }, '-', { t: 'Properties', run: () => open('display') }], p[0], p[1]); });
-  // arrows walk down a column and across to the other one; a letter jumps to the next entry that starts with it
+  // typing in the open start menu searches; letters typed before the Search window is ready are kept for it
+  function typed(t: string) {
+    startMenu(false); const w = open('search', t) as (Win & { late?: string }) | null; if (!w) return; const stop = () => { clearTimeout(end); document.removeEventListener('keydown', more, true); }, end = window.setTimeout(stop, 4000);
+    const more = (e: KeyboardEvent) => { if ((document.activeElement as HTMLElement | null)?.matches('input, textarea') || e.key.length !== 1 || e.ctrlKey || e.altKey || e.metaKey) { stop(); return; } e.preventDefault(); e.stopPropagation(); t += e.key; if (w.goto) w.goto(t); else w.late = t; }; document.addEventListener('keydown', more, true);
+  }
+  // arrows walk down a column and across to the other one
   menu.addEventListener('keydown', (e) => {
     const cols = [left, side, menu.lastElementChild!].map((c) => [...c.querySelectorAll<HTMLElement>('button')]), f = document.activeElement as HTMLElement, c = cols.findIndex((x) => x.includes(f)); if (c < 0) return; const i = cols[c].indexOf(f), go = (el?: HTMLElement) => { if (el) { e.preventDefault(); el.focus({ preventScroll: true }); el.scrollIntoView({ block: 'nearest' }); } };
     if (e.key === 'ArrowDown') go(cols[c][i + 1] ?? cols[c === 2 ? 0 : 2][0]); else if (e.key === 'ArrowUp') go(cols[c][i - 1] ?? cols[c === 2 ? 0 : 2].at(-1)); else if (e.key === 'ArrowRight' && f === allBtn) { e.preventDefault(); showAll(true); } else if (e.key === 'ArrowRight' && f === recent) { e.preventDefault(); showRecent(true); } else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { if (c === 2) go(cols[2][i ? 0 : 1]); else { const y = f.offsetTop; go([...cols[1 - c]].sort((a, b) => Math.abs(a.offsetTop - y) - Math.abs(b.offsetTop - y))[0]); } }
-    else if (e.key.length === 1 && /\S/.test(e.key) && !e.ctrlKey && !e.altKey) { const all = cols.flat(), k = all.indexOf(f); go([...all.slice(k + 1), ...all.slice(0, k)].find((x) => (x.textContent ?? '').trim().toLowerCase().startsWith(e.key.toLowerCase()))); }
+    else if (e.key.length === 1 && /\S/.test(e.key) && !e.ctrlKey && !e.altKey && !e.metaKey) { e.preventDefault(); e.stopPropagation(); typed(e.key); }
   });
   root.addEventListener('pointerdown', (e) => { const t = e.target as Element; if (!t.closest('.pop') && !t.closest('.mb') && menuOpen()) closeMenus(); if (!menu.hidden && !t.closest('.sm, .start, .pop')) startMenu(false); }, true);
 
