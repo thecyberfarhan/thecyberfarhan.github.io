@@ -9,6 +9,9 @@ import { SITE, STATS } from '../../data/site';
 
 // Compass shows pages of this site in a frame
 Astro.csp?.insertDirective("frame-src 'self'");
+// the song clips and album covers of the cassettes, and nothing else from outside
+Astro.csp?.insertDirective("media-src 'self' blob: https://audio-ssl.itunes.apple.com");
+Astro.csp?.insertDirective("img-src 'self' data: blob: https://is1-ssl.mzstatic.com");
 const D = roomData();
 const title = 'The room | Farhan Hussain';
 const description = `Walk into Farhan Hussain's room: a 3D desk at dusk with a working old computer on it. Six hacking labs to solve in the browser, games, ${STATS.writeups} writeups, projects and résumé.`;
