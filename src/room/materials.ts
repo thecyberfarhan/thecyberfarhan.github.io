@@ -68,7 +68,7 @@ export function roomMaterial(maps: Record<'sun' | 'sky' | 'strip' | 'crt' | 'doo
           float seen = clamp(dot(L, vec3(0.4)) * 5.0 + 0.12, 0.0, 1.0);
           outc += sp * F * seen * mix(0.55 + 0.45 * gloss, 1.35, metal);
         }
-        if (vM.w > 0.0) { float on = m == 6 ? 1.0 : 0.0; vec3 g = vC * vM.w; outc = vC.g > 0.9 && vM.w > 0.9 ? cLamp * 60.0 + 0.02 : vC.g > 0.9 ? cStrip * 0.03 + 0.03 : g * 1.6; }
+        if (vM.w > 0.0) { float on = m == 6 ? 1.0 : 0.0; vec3 g = vC * vM.w; outc = vC.g > 0.9 && vM.w > 0.9 ? cLamp * 60.0 + 0.02 : vC.g > 0.9 && vM.w < 0.7 ? cStrip * 0.55 + vec3(0.05, 0.035, 0.02) : vC.g > 0.9 ? cStrip * 0.02 + 0.01 : g * 1.6; }
         float hov = max(uHover, vPick);
         if (hov > 0.0) { float rim = pow(1.0 - max(dot(N, V), 0.0), 2.0); outc += hov * (col * 0.10 + vec3(1.0, 0.72, 0.5) * (0.035 + 0.30 * rim)); }
         gl_FragColor = vec4(outc, 1.0);

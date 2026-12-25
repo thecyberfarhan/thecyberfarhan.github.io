@@ -1,4 +1,4 @@
-// The FarhanOS wallpaper: dunes of the Cholistan desert with a many-towered mud-brick fort on the skyline.
+// The second wallpaper: dunes of the Cholistan desert with a many-towered mud-brick fort on the skyline.
 // Fully computed, no photo. Usage: dunes out.raw width height mode(0 dusk, 1 night, 2 day)
 #include <stdio.h>
 #include <stdlib.h>

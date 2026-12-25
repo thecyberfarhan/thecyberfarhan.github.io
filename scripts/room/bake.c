@@ -74,9 +74,11 @@ static inline float rf(uint32_t *s) { return (rn(s) >> 8) * (1.0f / 16777216.0f)
 static V cosdir(V n, float a, float b) { float r = sqrtf(a), p = 6.2831853f * b; V t = fabsf(n.x) > 0.5f ? v3(0, 1, 0) : v3(1, 0, 0); V u = norm(cross(t, n)), w = cross(n, u); return norm(add(add(mul(u, r * cosf(p)), mul(w, r * sinf(p))), mul(n, sqrtf(fmaxf(0, 1 - a))))); }
 
 typedef struct { V c, u, v, n; } Rect;
-static V sun, bulb; static float bulbR, wx, wy0, wy1, wz0, wz1; static int nR; static Rect Rs[16];   // shelf strips first, then the doorway, then the monitor
+static V sun, bulb; static float bulbR, wx, wy0, wy1, wz0, wz1; static int nR; static Rect Rs[64];   // shelf strips first, then the doorway, then the monitor
 enum { L = 8, M = 5 };   // sun, sky, strips, monitor, doorway (grey), then lamp r g b
 static inline float rectL(V p, V n, Rect *r, float a, float b) {
+  // no width: a tiny round bulb, as strong as its n.x says
+  if (dot(r->u, r->u) == 0) { V q = add(r->c, v3((a - 0.5f) * 0.016f, (b - 0.5f) * 0.016f, 0)), d = sub(q, p); float d2 = dot(d, d), l = sqrtf(d2); d = mul(d, 1 / l); float c = dot(n, d); Hit h; if (c <= 0 || trace(p, d, l - 0.012f, 1, &h)) return 0; return r->n.x * c / fmaxf(d2, 0.0045f); }
   V q = add(r->c, add(mul(r->u, a), mul(r->v, b))), d = sub(q, p); float d2 = dot(d, d), l = sqrtf(d2); d = mul(d, 1 / l);
   float c = dot(n, d), e = -dot(r->n, d); if (c <= 0 || e <= 0) return 0; Hit h; if (trace(p, d, l - 0.004f, 1, &h)) return 0;
   V cr = cross(r->u, r->v); return sqrtf(dot(cr, cr)) * c * e / (3.14159f * fmaxf(d2, 1e-4f));

@@ -1,11 +1,12 @@
-// Takes the still pictures of the room used by the home page, the loading screen and link previews.
+// Takes the picture of the desktop that the monitor shows, then the still pictures of the room used by the home page,
+// the loading screen and link previews.
 // Run it with the site already served (npm run dev or npm run preview): npm run room:stills -- http://localhost:4321
 import { spawn } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import sharp from 'sharp';
-const base = process.argv[2] ?? 'http://localhost:4321', out = new URL('../../public/room/', import.meta.url).pathname, dir = mkdtempSync(join(tmpdir(), 'stills-')), port = 9700 + Math.floor(Math.random() * 200), sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const base = process.argv[2] ?? 'http://localhost:4321', only = process.argv[3], out = new URL('../../public/room/', import.meta.url).pathname, dir = mkdtempSync(join(tmpdir(), 'stills-')), port = 9700 + Math.floor(Math.random() * 200), sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const chrome = spawn(process.env.CHROME ?? 'chromium', ['--headless=new', '--no-sandbox', '--hide-scrollbars', '--enable-unsafe-swiftshader', '--enable-webgl', '--ignore-gpu-blocklist', `--user-data-dir=${dir}`, `--remote-debugging-port=${port}`, 'about:blank'], { stdio: 'ignore' });
 let ws; for (let i = 0; i < 60 && !ws; i++) { await sleep(200); try { const p = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find((x) => x.type === 'page'); if (p) ws = new WebSocket(p.webSocketDebuggerUrl); } catch { /* not up yet */ } }
 await new Promise((r) => ws.addEventListener('open', r)); let id = 0; const wait = new Map(); ws.addEventListener('message', (m) => { const d = JSON.parse(m.data); wait.get(d.id)?.(d.result); wait.delete(d.id); });
@@ -16,7 +17,13 @@ const shot = async (w, h, pose) => {
   await js(`document.head.append(Object.assign(document.createElement('style'), { textContent: 'body > :not(#view), astro-dev-toolbar { display: none !important }' })); ${pose ? `E.snapTo(${JSON.stringify(pose)});` : ''} 0`); await sleep(2500);
   return Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64');
 };
-const wide = await shot(1600, 747, { p: [0.45, 1.5, 2.05], l: [0.0, 1.16, -0.9], fov: 39 }); for (const w of [700, 1200]) await sharp(wide).resize(w).webp({ quality: 80 }).toFile(join(out, `still-${w}.webp`));
+// the desktop: any program link opens the computer, then its window is closed again
+if (only !== 'room') {
+  await send('Emulation.setDeviceMetricsOverride', { width: 1024, height: 900, deviceScaleFactor: 1, mobile: false }); await send('Page.navigate', { url: `${base}/room/?dev&flat&open=calc` }); for (let i = 0; i < 150 && !(await js('document.body?.dataset.mode === "desk" && !!window.os?.wins.length')); i++) await sleep(200);
+  await js(`document.head.append(Object.assign(document.createElement('style'), { textContent: 'astro-dev-toolbar, #hud, #b-back { display: none !important } #screen { position: fixed !important; inset: 0 auto auto 0 !important; width: 1024px !important; height: 768px !important }' })); os.wins.slice().forEach((w) => w.close()); dispatchEvent(new Event('resize')); 0`); await sleep(1500);
+  await sharp(Buffer.from((await send('Page.captureScreenshot', { format: 'png', clip: { x: 0, y: 0, width: 1024, height: 768, scale: 1 } })).data, 'base64')).webp({ quality: 82 }).toFile(join(out, 'screen.webp'));
+}
+const wide = await shot(1600, 747, { p: [0.2, 1.42, 1.75], l: [-0.62, 0.86, -0.9], fov: 39 }); for (const w of [700, 1200]) await sharp(wide).resize(w).webp({ quality: 80 }).toFile(join(out, `still-${w}.webp`));
 await sharp(await shot(1600, 900)).webp({ quality: 74 }).toFile(join(out, 'still.webp'));
 await sharp(await shot(1200, 630, { p: [0.42, 1.44, 1.75], l: [-0.02, 1.13, -0.9], fov: 41 })).jpeg({ quality: 84, mozjpeg: true }).toFile(join(out, 'og.jpg'));
 ws.close(); chrome.kill(); await sleep(300); rmSync(dir, { recursive: true, force: true }); console.log('stills written to public/room/');

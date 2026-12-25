@@ -21,3 +21,8 @@ export const SHELF = { x0: 0.72, x1: 1.98, y: [1.27, 1.61, 1.95], depth: 0.23, b
 export const BULB: P3 = [-0.475, 1.222, -0.845];
 export const SUN_DIR: P3 = [0.905, -0.2, -0.375];   // the way the light travels
 export const DOOR = { x0: 0.25, x1: 1.2, h: 2.05 };   // behind the visitor: the light from the hall
+// the string of small bulbs along the back wall: hooks, and a slack stretch between each pair
+const HOOKS: [number, number][] = [[-1.98, 2.3], [-1.28, 2.36], [-0.58, 2.31], [0.1, 2.37], [0.74, 2.31], [1.42, 2.36], [2.1, 2.29]];
+const swag = (i: number, t: number): P3 => { const [a, b] = [HOOKS[i], HOOKS[i + 1]]; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - 0.085 * 4 * t * (1 - t), ROOM.z0 + 0.035]; };
+export const STRING: P3[] = Array.from({ length: 6 * 8 + 1 }, (_, k) => swag(Math.min(5, Math.floor(k / 8)), k === 48 ? 1 : (k % 8) / 8));
+export const BULBS: P3[] = Array.from({ length: 24 }, (_, k) => { const [x, y, z] = swag(Math.floor(k / 4), ((k % 4) + 0.5) / 4); return [x, y - 0.024, z + 0.004]; });

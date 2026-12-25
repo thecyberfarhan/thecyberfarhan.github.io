@@ -83,12 +83,20 @@ A 3D room with a working old computer, built from the site's own data. Page: `sr
 | Projects, writeups, certificates, contact, method | nothing here, the room reads `src/data/` | nothing |
 | Words on posters, notes and cards | `src/room/art.ts` | nothing |
 | What an object says or does | the `things` list in `src/room/main.ts` | nothing |
-| FarhanOS windows | `src/room/os/registry.ts` and `src/room/os/apps/` | nothing |
+| A program on the computer | `src/room/os/registry.ts` (list) and `src/room/os/apps/` (one file per group) | nothing |
+| How windows, the taskbar or the Start menu look | `src/room/os/os.css`; inside the programs: `src/room/os/apps.css` | nothing |
+| The hacking labs | texts: `src/room/os/lab/desk.ts`; the sites and their holes: `src/room/os/lab/sites.ts` | nothing |
+| Small icons | `src/room/os/icons.ts` (drawn as SVG in code) | nothing |
 | Shape or place of an object | `src/room/scene.ts`, `src/room/layout.ts` | `npm run room:bake`, then `npm run room:stills` |
-| The desktop wallpaper | `scripts/room/dunes.c` | `npm run room:wallpaper` |
+| The lawn wallpaper and the big desktop objects | `scripts/room/meadow.c`, `scripts/room/meadow-objects.h` | `npm run room:wallpaper` (about 20 minutes; add names to redo only some) |
+| The dunes wallpaper | `scripts/room/dunes.c` | `npm run room:wallpaper -- dunes` |
 
-How the light works: the browser does not light the room. `scripts/room/bake.c` is a small path tracer that works out how much light every surface gets from each source (sun, sky, desk lamp, shelf strips, monitor, hall door) and saves one small picture per source. The page adds up the ones that are switched on, which is why the lamp and the time of day can change instantly, even on a phone. A bake needs a C compiler with OpenMP and takes 10 to 15 minutes; `npm run room:bake -- 8 1024` gives a rough one in under a minute. If surfaces are added or removed without a new bake, the page falls back to the plain desktop.
+How the light works: the browser does not light the room. `scripts/room/bake.c` is a small path tracer that works out how much light every surface gets from each source (sun, sky, desk lamp, string and shelf lights, monitor, hall door) and saves one small picture per source. The page adds up the ones that are switched on, which is why the lamp and the time of day can change instantly, even on a phone. A bake needs a C compiler with OpenMP and takes 10 to 15 minutes; `npm run room:bake -- 8 1024` gives a rough one in under a minute. If surfaces are added or removed without a new bake, the page falls back to the plain desktop.
 
-Handy links: `/room/?open=resume` (or `projects`, `writeups`, `contact`, `terminal`, `writeups/<slug>`) opens a window straight away, and `/room/?sky=night` picks the time of day.
+The computer is called Meadow. It looks like a desktop from 2001 but shares nothing with a real product: every icon, picture, sound and game was made for it. It is plain HTML on top of the 3D glass, so text stays sharp and works with a keyboard and a screen reader. Each program loads the first time it is opened.
 
-Everything in the room was made for this site: no copied models, textures, icons or sounds. Third party: three.js (MIT); fonts Inter, Instrument Serif, JetBrains Mono and Caveat (SIL OFL 1.1). The idea of a portfolio inside an old computer in a 3D room comes from [Kayzee XP](https://github.com/lefotugrapher/kayzee-xp) by Kshitiz Mittal; none of its code or art is used.
+The labs run entirely inside the page. `src/room/os/lab/net.ts` holds the made-up network: a request goes to a function and the answer comes back, and nothing is ever sent. Other addresses are refused. Lab pages are rebuilt tag by tag from an allowed list (`render.ts`), and scripts a visitor writes are never given to the browser; `script.ts` reads a few harmless statements itself. Flags differ per browser.
+
+Handy links: `/room/?open=labs` or `/room/?open=labs/parcel` (also `library`, `bakery`, `badge`, `guestbook`, `studio`) opens the labs. `?open=` also takes `resume`, `projects`, `writeups`, `contact`, `writeups/<slug>` and any program name from the registry. `/room/?sky=night` picks the time of day.
+
+Everything in the room was made for this site: no copied models, textures, icons or sounds. Third party: three.js (MIT); Caveat (SIL OFL 1.1); small subsets of DejaVu Sans Condensed and DejaVu Sans Mono in `src/room/fonts/` (free licence, included there), used only where Tahoma is missing. The idea of a portfolio inside an old computer in a 3D room comes from [Kayzee XP](https://github.com/lefotugrapher/kayzee-xp) by Kshitiz Mittal; none of its code or art is used.

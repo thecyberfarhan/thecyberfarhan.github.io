@@ -1,27 +1,29 @@
-// Every FarhanOS window. The code of a window is only fetched the first time it is opened.
+// Every program on the computer. The code of a program is only fetched the first time it is opened.
 import type { Os, Win } from './shell';
 type Mod = Record<string, (w: Win, os: Os, arg?: string) => unknown>;
-export interface App { title: string; short?: string; icon: string; size: [number, number]; many?: boolean; fn: string; load: () => Promise<Mod> }
-const pages = () => import('./apps/pages') as unknown as Promise<Mod>, extras = () => import('./apps/extras') as unknown as Promise<Mod>, games = () => import('./apps/games') as unknown as Promise<Mod>, term = () => import('./apps/terminal') as unknown as Promise<Mod>;
+export interface App { title: string; short?: string; icon: string; size: [number, number]; min?: [number, number]; many?: boolean; fixed?: boolean; fn: string; load: () => Promise<Mod> }
+const m = (f: () => Promise<unknown>) => f as () => Promise<Mod>;
+const explorer = m(() => import('./apps/explorer')), work = m(() => import('./apps/work')), desk = m(() => import('./apps/accessories')), paint = m(() => import('./apps/paint')), system = m(() => import('./apps/system')), games = m(() => import('./apps/games')), cards = m(() => import('./apps/solitaire')), pin = m(() => import('./apps/pinball')), tools = m(() => import('./apps/tools')), net = m(() => import('./apps/browser')), term = m(() => import('./apps/terminal')), labs = m(() => import('./apps/labs'));
+const place = (title: string, icon: string, size: [number, number] = [680, 470]): App => ({ title, icon, size, fn: 'explorer', load: explorer });
 export const APPS = {
-  about: { title: 'Start here', icon: 'start', size: [600, 430], fn: 'about', load: pages },
-  resume: { title: 'Résumé', icon: 'resume', size: [720, 600], fn: 'resume', load: pages },
-  projects: { title: 'Projects', icon: 'projects', size: [800, 560], fn: 'projects', load: pages },
-  writeups: { title: 'Writeups', icon: 'writeups', size: [800, 570], fn: 'writeups', load: pages },
-  reader: { title: 'Reader', icon: 'file', size: [760, 610], many: true, fn: 'reader', load: pages },
-  certs: { title: 'Certificates', icon: 'certs', size: [640, 480], fn: 'certs', load: pages },
-  contact: { title: 'Contact', icon: 'contact', size: [580, 480], fn: 'contact', load: pages },
-  method: { title: 'How I test', icon: 'method', size: [620, 480], fn: 'method', load: pages },
-  ai: { title: 'AI workbench', icon: 'ai', size: [560, 420], fn: 'ai', load: pages },
-  terminal: { title: 'Terminal', icon: 'terminal', size: [660, 430], fn: 'terminal', load: term },
-  flaw: { title: 'Find the flaw', icon: 'flaw', size: [700, 540], fn: 'flaw', load: games },
-  lock: { title: 'Pin & tumbler', icon: 'lock', size: [600, 480], fn: 'lock', load: games },
-  honey: { title: 'Honeypots', icon: 'honey', size: [440, 560], fn: 'honey', load: games },
-  worm: { title: 'Worm', icon: 'worm', size: [500, 560], fn: 'worm', load: games },
-  tape: { title: 'Tape deck', icon: 'tape', size: [420, 330], fn: 'tape', load: extras },
-  notes: { title: 'Notes', icon: 'notes', size: [460, 380], fn: 'notes', load: extras },
-  found: { title: 'Recon log', icon: 'found', size: [460, 500], fn: 'found', load: extras },
-  settings: { title: 'Settings', icon: 'settings', size: [460, 460], fn: 'settings', load: extras },
-  trash: { title: 'Trash', icon: 'trash', size: [520, 380], fn: 'trash', load: extras },
+  // folders
+  computer: place('My Computer', 'computer'), docs: place('My Documents', 'documents'), pics: place('My Pictures', 'pictures'), projects: place('Projects', 'projects', [720, 520]), writeups: place('Writeups', 'writeups', [760, 520]), certs: place('Certificates', 'certs', [660, 440]), games: place('Games', 'games', [600, 440]), hacker: place('Hacker Tools', 'hacker', [600, 440]), farhan: place("Farhan's Documents", 'folder'), bin: place('Recycle Bin', 'binfull', [620, 430]), files: { ...place('Explorer', 'folder'), many: true },
+  // the portfolio
+  welcome: { title: 'Welcome to Meadow', icon: 'meadow', size: [500, 0], fixed: true, fn: 'welcome', load: work }, resume: { title: 'Résumé - Writer', short: 'Résumé', icon: 'resume', size: [700, 580], fn: 'resume', load: work }, reader: { title: 'Writer', icon: 'note', size: [740, 580], many: true, fn: 'reader', load: work }, cert: { title: 'Certificate', icon: 'certs', size: [520, 440], many: true, fn: 'cert', load: work }, contact: { title: 'New Message', short: 'Contact', icon: 'contact', size: [560, 460], fn: 'contact', load: work }, help: { title: 'Help and Support', icon: 'help', size: [680, 500], fn: 'help', load: work },
+  // accessories
+  notepad: { title: 'Untitled - Notepad', short: 'Notepad', icon: 'notepad', size: [520, 380], many: true, fn: 'notepad', load: desk }, calc: { title: 'Calculator', icon: 'calc', size: [262, 0], fixed: true, fn: 'calc', load: desk }, clock: { title: 'Date and Time', icon: 'history', size: [420, 0], fixed: true, fn: 'clock', load: desk }, media: { title: 'Media Player', icon: 'media', size: [500, 400], min: [360, 300], fn: 'media', load: desk }, paint: { title: 'Untitled - Paint', short: 'Paint', icon: 'paint', size: [700, 520], min: [380, 320], many: true, fn: 'paint', load: paint }, cmd: { title: 'Command Prompt', icon: 'cmd', size: [620, 390], many: true, fn: 'terminal', load: term },
+  // games
+  mines: { title: 'Mines', icon: 'mines', size: [200, 0], fixed: true, fn: 'mines', load: games }, worm: { title: 'Worm', icon: 'worm', size: [420, 500], min: [280, 340], fn: 'worm', load: games }, lock: { title: 'Pin and Tumbler', icon: 'lock', size: [560, 450], min: [320, 320], fn: 'lock', load: games }, cards: { title: 'Solitaire', icon: 'cards', size: [640, 500], min: [330, 340], fn: 'solitaire', load: cards }, pinball: { title: 'Pinball', icon: 'pinball', size: [520, 600], min: [300, 380], fn: 'pinball', load: pin },
+  // system
+  control: { title: 'Control Panel', icon: 'control', size: [640, 420], fn: 'explorer', load: explorer }, display: { title: 'Display Properties', icon: 'display', size: [410, 0], fixed: true, fn: 'display', load: system }, sounds: { title: 'Sounds', icon: 'sound', size: [360, 0], fixed: true, fn: 'sounds', load: system }, access: { title: 'Accessibility Options', icon: 'user', size: [380, 0], fixed: true, fn: 'access', load: system }, sysinfo: { title: 'System Properties', icon: 'computer', size: [410, 0], fixed: true, fn: 'sysinfo', load: system }, taskmgr: { title: 'Task Manager', icon: 'taskmgr', size: [420, 440], min: [300, 300], fn: 'taskmgr', load: system }, run: { title: 'Run', icon: 'run', size: [350, 0], fixed: true, fn: 'run', load: system }, search: { title: 'Search', icon: 'search', size: [600, 420], fn: 'search', load: system }, found: { title: 'Room Checklist', icon: 'room', size: [420, 440], fn: 'found', load: system },
+  // hacker tools and labs
+  labs: { title: 'Hacking Labs', icon: 'labs', size: [660, 500], min: [330, 300], fn: 'labs', load: labs }, web: { title: 'Compass', icon: 'web', size: [720, 520], min: [330, 280], fn: 'browser', load: net }, request: { title: 'Request Desk', icon: 'request', size: [720, 500], min: [330, 320], fn: 'request', load: tools }, codec: { title: 'Codec', icon: 'codec', size: [520, 440], min: [320, 320], fn: 'codec', load: tools }, hash: { title: 'Hash Lab', icon: 'hash', size: [520, 430], min: [320, 320], fn: 'hash', load: tools }, token: { title: 'Token Viewer', icon: 'token', size: [600, 500], min: [330, 340], fn: 'token', load: tools }, scan: { title: 'Port Scanner', icon: 'scan', size: [560, 420], min: [320, 300], fn: 'scan', load: tools }, flaw: { title: 'Spot the Flaw', icon: 'flaw', size: [640, 480], min: [330, 320], fn: 'flaw', load: tools },
 } satisfies Record<string, App>;
 export type AppId = keyof typeof APPS;
+export const GROUPS: [string, string, AppId[]][] = [
+  ["Farhan's Documents", 'folder', ['resume', 'projects', 'writeups', 'certs', 'contact']],
+  ['Hacker Tools', 'hacker', ['request', 'codec', 'hash', 'token', 'scan', 'cmd', 'flaw']],
+  ['Games', 'games', ['mines', 'cards', 'pinball', 'worm', 'lock']],
+  ['Accessories', 'folder', ['paint', 'notepad', 'calc', 'media', 'cmd', 'clock']],
+  ['System Tools', 'system', ['control', 'display', 'sounds', 'access', 'taskmgr', 'sysinfo', 'found', 'bin']],
+];

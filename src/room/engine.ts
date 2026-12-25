@@ -13,9 +13,9 @@ export type Sky = 'dusk' | 'night' | 'day';
 export interface Pick { id: string; book: number }
 type Look = { sun: string; sunK: number; sky: string; skyK: number; low: string; mid: string; high: string; far: string; near: string; lit: number; stars: number; expo: number; door: number };
 const SKIES: Record<Sky, Look> = {
-  dusk: { sun: '#ff8a4c', sunK: 2.1, sky: '#b3a6d6', skyK: 3.4, low: '#ff9a5e', mid: '#c77b94', high: '#4b5a92', far: '#4a3a55', near: '#17141f', lit: 0.55, stars: 0.1, expo: 1.25, door: 8.5 },
-  night: { sun: '#8fa8e8', sunK: 0.22, sky: '#5c78c8', skyK: 1.0, low: '#2b3a66', mid: '#18234a', high: '#080d22', far: '#0c1229', near: '#04060d', lit: 1, stars: 1, expo: 1.3, door: 3.4 },
-  day: { sun: '#fff0d6', sunK: 3.4, sky: '#d6e4f8', skyK: 9, low: '#e9f1f4', mid: '#a9cdea', high: '#5c98d4', far: '#a8a79a', near: '#5e5a50', lit: 0, stars: 0, expo: 1.15, door: 8 },
+  dusk: { sun: '#ff7a38', sunK: 1.5, sky: '#c08a9c', skyK: 1.6, low: '#ffb066', mid: '#e07f6a', high: '#5a4a86', far: '#5a3550', near: '#1d1424', lit: 0.7, stars: 0.12, expo: 1.35, door: 2.4 },
+  night: { sun: '#8fa8e8', sunK: 0.16, sky: '#5c78c8', skyK: 0.45, low: '#2b3a66', mid: '#18234a', high: '#080d22', far: '#0c1229', near: '#04060d', lit: 1, stars: 1, expo: 1.2, door: 0.25 },
+  day: { sun: '#fff0d6', sunK: 3.2, sky: '#d6e4f8', skyK: 7, low: '#e9f1f4', mid: '#a9cdea', high: '#5c98d4', far: '#a8a79a', near: '#5e5a50', lit: 0, stars: 0, expo: 1.1, door: 4 },
 };
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
@@ -158,7 +158,7 @@ export async function createEngine(canvas: HTMLCanvasElement, D: RoomData, o: En
     for (const [key, u] of skyCols) { cA.set(T[key]); u.value.lerp(cA, k); } sunC.lerp(cA.set(T.sun), k); skyC.lerp(cB.set(T.sky), k);
     cur.sunK = go(cur.sunK, T.sunK, k); cur.skyK = go(cur.skyK, T.skyK, k); cur.lit = go(cur.lit, T.lit, k); cur.stars = go(cur.stars, T.stars, k); cur.door = go(cur.door, T.door, k); cur.expo = go(cur.expo, T.expo, k);
     now.lamp = go(now.lamp, level.lamp, k2); now.strip = go(now.strip, level.strip, k2); now.crt = go(now.crt, level.crt, k2);
-    lights.sun.copy(sunC).multiplyScalar(cur.sunK); lights.sky.copy(skyC).multiplyScalar(cur.skyK); lights.lamp.setRGB(1, 0.62, 0.31).multiplyScalar(now.lamp * 0.24); lights.strip.setRGB(1, 0.66, 0.36).multiplyScalar(now.strip * 62); lights.door.setRGB(1, 0.74, 0.5).multiplyScalar(cur.door); lights.crt.setRGB(0.62, 0.78, 1).multiplyScalar(now.crt * 3);
+    lights.sun.copy(sunC).multiplyScalar(cur.sunK); lights.sky.copy(skyC).multiplyScalar(cur.skyK); lights.lamp.setRGB(1, 0.66, 0.34).multiplyScalar(now.lamp * 0.3); lights.strip.setRGB(1, 0.56, 0.22).multiplyScalar(now.strip * 62); lights.door.setRGB(1, 0.74, 0.5).multiplyScalar(cur.door); lights.crt.setRGB(0.42, 0.72, 1).multiplyScalar(now.crt * 6);
     U.uLit.value = cur.lit; U.uStars.value = cur.stars; dustU.uC.value.copy(lights.sun).multiplyScalar(0.5); fin.uniforms.expo.value = cur.expo * level.expo; crtMat.uniforms.uOn.value = now.crt;
     if (moved > 1e-4) { dirty = 2; envAge = 0; } else if (envAge === 0) envAge = 1;
   }

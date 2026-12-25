@@ -1,0 +1,37 @@
+// Compass, the browser. It only reaches the lab network, which is a set of functions in this page.
+import { h } from '../../ui';
+import { sfx } from '../../audio';
+import { icon } from '../icons';
+import { menubar, toolbar, tool, tsep, statusbar, ask, btn, type MenuItem } from '../kit';
+import { cookies, esc, hosts, NetError, parseUrl, send, type Exchange } from '../lab/net';
+import { pageTitle, render } from '../lab/render';
+import { attach, handIn } from '../lab/desk';
+import type { Os, Win } from '../shell';
+
+const HOME = 'http://start.lab/';
+export function browser(w: Win, os: Os, arg?: string) {
+  attach(os); const addr = h('input.inp', { type: 'text', 'aria-label': 'Address', spellcheck: 'false', autocapitalize: 'off', autocomplete: 'off' }), view = h('div.web', { tabindex: '0', 'data-focus': '' }), st = h('span', { role: 'status' }, 'Done'), spin = h('i.globe', { 'aria-hidden': 'true' }, icon('web', 24)); const past: string[] = [], next: string[] = []; let cur = '', shown: Exchange | null = null, n = 0;
+  const alertBox = (host: string) => (t: string) => { void ask(os, { title: `${host} says`, icon: 'info', text: t || ' ' }, w); };
+  const fail = (url: string, why: string) => { shown = null; w.title('Cannot show the page - Compass'); st.textContent = 'Done, with errors'; view.replaceChildren(h('div.webpage.werr', null, h('div', null, icon('info', 32), h('h2', null, 'The page cannot be displayed')), h('p', null, why + '.'), h('hr'), h('p', null, 'You can try this:'), h('ul', null, h('li', null, 'Check the spelling of the address.'), h('li', null, 'Compass only reaches the lab network. ', h('button.lnk', { type: 'button', onclick: () => void go(HOME) }, 'See the sites that exist'), '.')), h('p.dim', null, url))); };
+  async function go(raw: string, method = 'GET', body = '', move: 'new' | 'back' | 'keep' = 'new') {
+    let url: string; try { url = parseUrl(raw.trim() || HOME).href; } catch (e) { addr.value = raw; fail(raw, (e as Error).message); return; } const me = ++n; st.textContent = `Opening ${url}`; addr.value = url; spin.classList.add('on'); await new Promise((r) => setTimeout(r, 90)); if (me !== n) return; spin.classList.remove('on');
+    try { let e = send(url, { method, body }), k = 0; while (e.res.status === 302 && k++ < 6) { const to = e.res.headers.find(([q]) => q === 'Location')?.[1] ?? '/'; e = send(parseUrl(to, e.url).href); } if (move === 'new' && cur && cur !== e.url) { past.push(cur); next.length = 0; } cur = e.url; addr.value = cur; shown = e; const host = new URL(cur).hostname; sfx('nav');
+      if (e.res.type.startsWith('text/plain')) { view.replaceChildren(render(`<pre>${esc(e.res.body)}</pre>`, cur, hooks(host), false)); view.firstElementChild!.classList.add('raw'); w.title(`${cur.replace('http://', '')} - Compass`); } else { view.replaceChildren(render(e.res.body, cur, hooks(host))); w.title(`${pageTitle(e.res.body) || host} - Compass`); } view.scrollTop = 0; st.textContent = e.res.status >= 400 ? `Done, the server answered ${e.res.status}` : 'Done';
+    } catch (e) { if (move === 'new' && cur) past.push(cur); cur = url; fail(url, e instanceof NetError ? e.message : 'The page is broken'); }
+  }
+  const hooks = (host: string) => ({ go: (u: string, m?: string, b?: string) => void go(u, m, b), alert: alertBox(host), log: (t: string) => { st.textContent = t; }, flag: (t: string) => handIn(os, t) });
+  const back = () => { const u = past.pop(); if (!u) return; next.push(cur); void go(u, 'GET', '', 'back'); }, fwd = () => { const u = next.pop(); if (!u) return; past.push(cur); void go(u, 'GET', '', 'back'); }, again = () => void go(cur || addr.value, 'GET', '', 'keep');
+  const source = () => { if (shown) os.open('notepad', `src:${new URL(cur).hostname}.html\n${shown.res.body}`); }, jar = () => cookieBox(os, cur ? new URL(cur).hostname : 'parcels.lab', () => { if (cur) st.textContent = 'Cookies changed. Refresh to use them'; });
+  const favs = (): MenuItem[] => [...hosts.values()].map((x) => ({ t: `${x.name}   ${x.about}`, icon: x.name === 'start.lab' ? 'home' : 'web', run: () => void go(`http://${x.name}/`) }));
+  w.body.append(menubar(w, { File: () => [{ t: 'New Notepad', run: () => void os.open('notepad') }, '-', { t: 'Close', run: () => void w.close() }], View: () => [{ t: 'Refresh', key: 'F5', run: again }, { t: 'Page source', icon: 'code', off: !shown, run: source }], Favorites: favs, Tools: () => [{ t: 'Cookies...', icon: 'lock', run: jar }, { t: 'Request Desk', icon: 'request', run: () => void os.open('request') }, { t: 'Token Viewer', icon: 'token', run: () => void os.open('token') }], Help: () => [{ t: 'Solving labs', run: () => void os.open('help', 'labs') }] }),
+    toolbar(tool('back', 'Back', back), tool('fwd', 'Forward', fwd, { text: false }), tool('refresh', 'Refresh', again, { text: false }), tool('home', 'Home', () => void go(HOME), { text: false }), tsep(), tool('code', 'Source', source, { title: 'View page source' }), tool('lock', 'Cookies', jar), h('span', { style: 'flex:1' }), spin),
+    h('form.addr', { onsubmit: (e: Event) => { e.preventDefault(); void go(addr.value); } }, h('label', null, 'Address'), h('div.ad', null, icon('web'), addr), h('button.gob', { type: 'submit' }, icon('go'), 'Go')), view, statusbar(st, h('span', null, icon('shield'), 'Lab network')));
+  w.el.addEventListener('keydown', (e) => { if (e.key === 'F5') { e.preventDefault(); again(); } if (e.altKey && e.key === 'ArrowLeft') { e.preventDefault(); back(); } }); addr.addEventListener('focus', () => addr.select()); void go(arg ?? HOME); return (a: string) => void go(a);
+}
+
+export function cookieBox(os: Os, host: string, changed: () => void) {
+  const id = 'cookies'; os.wins.find((x) => x.id === id)?.close(); const w = os.window({ app: 'dialog', title: 'Cookies', icon: 'lock', size: [460, 0], id, resizable: false }); const pick = h('select.inp', { 'aria-label': 'Site', onchange: () => { host = pick.value; paint(); } }, [...hosts.keys()].map((n) => h('option', { value: n }, n))), list = h('div.ck');
+  const paint = () => { pick.value = host; const L = [...cookies.of(host)]; list.replaceChildren(...(L.length ? L.map(([k, v]) => { const i = h('textarea.inp', { rows: v.value.length > 44 ? '3' : '1', spellcheck: 'false', 'aria-label': `Value of ${k}`, oninput: () => { cookies.set(host, k, i.value.replace(/\n/g, ''), v.httpOnly); changed(); } }); i.value = v.value; return h('div', null, h('b', null, k, v.httpOnly ? h('small', null, 'hidden from scripts') : null), i, btn('Delete', () => { cookies.del(host, k); changed(); paint(); })); }) : [h('p.dim', null, `No cookies from ${host} yet. Open the site first.`)])); if (list.isConnected) w.center(); };
+  const n = h('input.inp', { type: 'text', placeholder: 'name', 'aria-label': 'New cookie name', spellcheck: 'false' }), v = h('input.inp', { type: 'text', placeholder: 'value', 'aria-label': 'New cookie value', spellcheck: 'false' });
+  w.body.append(h('div.face', null, h('p', null, 'Cookies are stored by the browser, so you may read and change every one of them.'), h('div.ln', null, 'Site:', pick), list, h('div.ln', null, n, v, btn('Add', () => { if (n.value.trim()) { cookies.set(host, n.value.trim(), v.value); n.value = v.value = ''; changed(); paint(); } }))), h('div.mrow.right', null, btn('Token Viewer', () => { const t = [...cookies.of(host).values()].find((x) => x.value.split('.').length === 3); os.open('token', t?.value); }), btn('OK', () => void w.close(), 'def'))); paint(); w.center(); w.focus();
+}

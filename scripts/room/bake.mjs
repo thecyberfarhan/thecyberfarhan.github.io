@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import sharp from 'sharp';
 import { buildRoom } from '../../src/room/scene.ts';
 import { pack, MAT } from '../../src/room/geo.ts';
-import { LM, SUN_DIR, WIN, BULB, SHELF as S, ROOM, MON, DOOR } from '../../src/room/layout.ts';
+import { LM, SUN_DIR, WIN, BULB, SHELF as S, ROOM, MON, DOOR, BULBS } from '../../src/room/layout.ts';
 
 const spp = Number(process.argv[2] ?? 160), size = Number(process.argv[3] ?? LM), scale = size / LM;
 const here = new URL('.', import.meta.url).pathname, out = new URL('../../public/room/', import.meta.url).pathname;
@@ -48,11 +48,11 @@ b.charts.forEach((c, ci) => {
     }
   }
 });
-// area lights: a strip under each upper shelf, the open door behind the visitor, then the monitor glass
+// area lights: a strip under each upper shelf and the string of bulbs, the open door behind the visitor, then the monitor glass
 const strip = (y) => [S.x0 + 0.06, y - 0.033, ROOM.z0 + S.depth - 0.036, S.x1 - S.x0 - 0.12, 0, 0, 0, 0, 0.012, 0, -1, 0];
 const cs = Math.cos(MON.yaw), sn = Math.sin(MON.yaw), [sw, sh] = MON.scr, at = (x, y, z) => [MON.pos[0] + x * cs + z * sn, MON.pos[1] + y, MON.pos[2] - x * sn + z * cs];
 const c0 = at(-sw / 2, MON.cy - sh / 2, MON.cz + 0.004);
-const rectsL = [strip(S.y[1]), strip(S.y[2]), [DOOR.x0, 0.02, ROOM.z1 - 0.01, DOOR.x1 - DOOR.x0, 0, 0, 0, DOOR.h, 0, 0, 0, -1], [...c0, sw * cs, 0, -sw * sn, 0, sh, 0, sn, 0, cs]];
+const rectsL = [strip(S.y[1]), strip(S.y[2]), ...BULBS.map((p) => [...p, 0, 0, 0, 0, 0, 0, 0.00045, 0, 0]), [DOOR.x0, 0.02, ROOM.z1 - 0.01, DOOR.x1 - DOOR.x0, 0, 0, 0, DOOR.h, 0, 0, 0, -1], [...c0, sw * cs, 0, -sw * sn, 0, sh, 0, sn, 0, cs]];
 const l = Math.hypot(...SUN_DIR);
 const f32 = (a) => Buffer.from(new Float32Array(a).buffer), i32 = (a) => Buffer.from(new Int32Array(a).buffer);
 const dir = mkdtempSync(join(tmpdir(), 'room-bake-'));
