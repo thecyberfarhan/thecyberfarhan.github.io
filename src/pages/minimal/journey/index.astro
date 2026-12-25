@@ -1,0 +1,43 @@
+---
+import Minimal from '../../../layouts/Minimal.astro';
+import Title from '../../../minimal/Title.astro';
+import { JOURNEY, JOURNEY_FIELDS, JOURNEY_START } from '../../../data/site';
+---
+<Minimal title="Journey | Farhan Hussain | Minimal" description="How Farhan Hussain got into penetration testing: school, five other fields, labs and CTFs, the CPENT and a first security role." section="journey" full="/#journey">
+  <Title title="Journey" icon="banner">
+    <p class="lede">How I got here, oldest first.</p>
+  </Title>
+  <section class="leaf">
+    <div class="edge"><h2>{JOURNEY_START.when}</h2></div>
+    <div class="text"><h3 class="stop">{JOURNEY_START.title}</h3><p class="after">{JOURNEY_START.body}</p></div>
+  </section>
+  {JOURNEY.map((row) => (
+    <section class="leaf">
+      <div class="edge"><h2>{row.when.replace(' – ', ' to ')}</h2></div>
+      <div class="text">
+        {row.cards.map((c) => (
+          <div class="card">
+            <h3 class="stop">{c.fix ? <>{c.title.replace(c.fix[0], '').trim()} <del>{c.fix[0]}</del> {c.fix[1]}</> : c.title}</h3>
+            {c.kicker !== c.title && c.kicker !== row.when && <p class="quiet after">{c.now && 'Currently · '}{c.kicker}</p>}
+            <p class="after">{c.body}</p>
+            {c.links && <p class="after">{c.links.map(([label, href, kind, id], i) => <>{i > 0 && ', '}<a href={href} download={kind === 'file' ? '' : undefined}>{label}{kind === 'file' && ' (PDF)'}</a>{id && <> with ID <code class="nb">{id}</code></>}</>)}</p>}
+          </div>
+        ))}
+        {row.fields && (
+          <dl class="facts fields">
+            {JOURNEY_FIELDS.map((f) => <><dt>{f.name}</dt><dd>{f.body} <span class="quiet">{f.tools.join(', ')}</span></dd></>)}
+          </dl>
+        )}
+      </div>
+    </section>
+  ))}
+</Minimal>
+
+<style is:global>
+  .mn .stop { font: 700 19px/1.4 var(--text); }
+  .mn .card + .card { margin-top: 28px; }
+  .mn .after { margin-top: 4px; }
+  .mn .fields { padding-top: 6px; }
+  .mn .fields dd { margin-bottom: 8px !important; }
+  .mn del { color: var(--quiet); text-decoration-thickness: 2px; }
+</style>

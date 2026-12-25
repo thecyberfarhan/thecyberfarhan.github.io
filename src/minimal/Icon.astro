@@ -1,0 +1,9 @@
+---
+import { iconRows, pixels, type IconName } from './icons';
+interface Props { name: IconName }
+// empty rows above and below the drawing are left out, so every icon sits right on its heading
+const rows = iconRows(Astro.props.name);
+while (!/[#+]/.test(rows[0])) rows.shift();
+while (!/[#+]/.test(rows[rows.length - 1])) rows.pop();
+---
+<svg class="icon" viewBox={`0 0 20 ${rows.length}`} shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path d={pixels(rows, '#')} /><path d={pixels(rows, '+')} style="fill:var(--two,currentColor)" /></svg>

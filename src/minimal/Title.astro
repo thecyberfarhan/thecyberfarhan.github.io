@@ -1,0 +1,10 @@
+---
+import Icon from './Icon.astro';
+import type { IconName } from './icons';
+interface Props { title: string; icon: IconName }
+const { title, icon } = Astro.props;
+---
+<header class="leaf title">
+  <div class="edge"><Icon name={icon} /></div>
+  <div class="text"><h1>{title}</h1><slot /></div>
+</header>

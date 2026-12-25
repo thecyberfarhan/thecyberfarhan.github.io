@@ -1,0 +1,114 @@
+---
+import Minimal from '../../../layouts/Minimal.astro';
+import Title from '../../../minimal/Title.astro';
+import WriteupRow from '../../../minimal/WriteupRow.astro';
+import Rank from '../../../minimal/Rank.astro';
+import { writeups, SITE, DIFFICULTY_ORDER, type Writeup } from '../../../data/site';
+
+const key = (s?: string | null) => (s ?? '').toLowerCase().replace(/[^a-z]+/g, '-');
+const count = (f: (w: Writeup) => boolean) => writeups.filter(f).length;
+const platforms = [...new Set(writeups.map((w) => w.platform))].map((p) => ({ name: p, key: key(p), n: count((w) => w.platform === p) }));
+const levels = DIFFICULTY_ORDER.map((d) => ({ name: d, key: key(d), n: count((w) => w.difficulty === d) })).filter((l) => l.n);
+
+const monthOf = (w: Writeup) => (w.date ?? '').slice(0, 7);
+const months = [...new Set(writeups.map(monthOf))].map((m) => ({
+  key: m,
+  label: m ? new Date(m + '-01T00:00:00Z').toLocaleDateString('en-GB', { month: 'long', timeZone: 'UTC' }) : 'Undated',
+  year: m.slice(0, 4),
+  items: writeups.filter((w) => monthOf(w) === m),
+}));
+
+// The filters are CSS, so they work with JavaScript off. For every platform and difficulty: hide the
+// rows that do not match, the months left empty, and show the "nothing here" line when nothing is left.
+const css: string[] = [];
+for (const p of [null, ...platforms]) for (const l of [null, ...levels]) {
+  if (!p && !l) continue;
+  const on = `.mn main${p ? `:has(#p-${p.key}:checked)` : ':has(#p-all:checked)'}${l ? `:has(#l-${l.key}:checked)` : ':has(#l-all:checked)'}`;
+  const hit = (w: Writeup) => (!p || w.platform === p.name) && (!l || w.difficulty === l.name);
+  if (p) css.push(`${on} .list>li:not([data-p="${p.key}"]){display:none}`);
+  if (l) css.push(`${on} .list>li:not([data-l="${l.key}"]){display:none}`);
+  const empty = months.filter((m) => !m.items.some(hit));
+  if (empty.length === months.length) css.push(`${on} .none{display:grid}`);
+  if (empty.length) css.push(`${empty.map((m) => `${on} #m-${m.key}`).join(',')}{display:none}`);
+}
+---
+<Minimal
+  title="Writeups | Farhan Hussain | Minimal"
+  description={`All ${writeups.length} writeups by Farhan Hussain from TryHackMe and Hack The Box, newest first, with filters for platform and difficulty.`}
+  section="writeups" full="/writeups/" mirror
+>
+  <Title title="Writeups" icon="sword">
+    <p class="lede">{writeups.length} machines from {platforms.map((p) => p.name).join(' and ')}, written up step by step: how I got in, what did not work, and how to fix the holes.</p>
+    <form class="filters" id="filters">
+      <fieldset>
+        <legend class="sr">Platform</legend><span class="what" aria-hidden="true">Platform</span>
+        <div>
+        <label class="opt"><input type="radio" name="p" id="p-all" checked />All <small>{writeups.length}</small></label>
+        {platforms.map((p) => <label class="opt"><input type="radio" name="p" id={`p-${p.key}`} />{p.name} <small>{p.n}</small></label>)}
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend class="sr">Difficulty</legend><span class="what" aria-hidden="true">Difficulty</span>
+        <div>
+        <label class="opt"><input type="radio" name="l" id="l-all" checked />All <small>{writeups.length}</small></label>
+        {levels.map((l) => <label class="opt"><input type="radio" name="l" id={`l-${l.key}`} />{l.name} <small>{l.n}</small></label>)}
+        </div>
+      </fieldset>
+      <label class="find" hidden><span class="what">Search</span><input type="search" id="q" placeholder="name, tool or technique" autocomplete="off" spellcheck="false" maxlength="80" /></label>
+    </form>
+    <p class="quiet" id="count" role="status" hidden></p>
+  </Title>
+
+  {months.map((m) => (
+    <section class="leaf month" id={`m-${m.key}`}>
+      <div class="edge"><h2>{m.label}</h2><span class="sub">{m.year}</span></div>
+      <div class="text"><ul class="list">{m.items.map((w) => <WriteupRow w={w} />)}</ul></div>
+    </section>
+  ))}
+  <div class="leaf none" id="none"><div class="edge"></div><div class="text"><p>No writeups match that yet.</p></div></div>
+
+  <div class="leaf">
+    <div class="edge"></div>
+    <div class="text">
+      <p class="key"><span class="quiet">Shields:</span> {['Easy', 'Medium', 'Hard', 'Insane'].map((l) => <Rank level={l} />)}</p>
+      <p class="quiet">The originals live in the <a href={SITE.writeupsRepo}>CTF-Writeups</a> repository. New ones also arrive by <a href="/writeups/feed.xml">RSS</a>.</p>
+    </div>
+  </div>
+</Minimal>
+
+<style is:inline set:html={css.join('\n')}></style>
+<style is:global>
+  .mn .month .edge h2 { font-size: 28px; }
+  .mn .month .text { padding-bottom: 30px !important; }
+  .mn .key { display: flex; flex-wrap: wrap; gap: 6px 22px; }
+  @media (max-width: 760px) { .mn .month > .edge { align-items: baseline !important; gap: 10px !important; } .mn .month > .text { padding-bottom: 0 !important; } }
+</style>
+
+<script>
+  // on top of the CSS filters: a search box and a running count
+  const form = document.getElementById('filters') as HTMLFormElement;
+  const q = document.getElementById('q') as HTMLInputElement;
+  const count = document.getElementById('count')!;
+  const none = document.getElementById('none')!;
+  const rows = [...document.querySelectorAll<HTMLElement>('.month .list > li')];
+  const months = [...document.querySelectorAll<HTMLElement>('.month')];
+  q.closest<HTMLElement>('.find')!.hidden = false;
+  count.hidden = false;
+  const picked = (name: string) => form.querySelector<HTMLInputElement>(`input[name=${name}]:checked`)!.id.slice(2);
+  const update = () => {
+    const p = picked('p'), l = picked('l'), words = q.value.toLowerCase().split(/\s+/).filter(Boolean);
+    let n = 0;
+    for (const row of rows) {
+      const ok = (p === 'all' || row.dataset.p === p) && (l === 'all' || row.dataset.l === l) && words.every((w) => row.dataset.q!.includes(w));
+      row.toggleAttribute('data-off', !ok);
+      if (ok) n++;
+    }
+    months.forEach((m) => m.toggleAttribute('data-off', !m.querySelector('.list > li:not([data-off])')));
+    none.style.display = n ? 'none' : 'grid';
+    count.textContent = n === rows.length ? `Showing all ${n}` : `Showing ${n} of ${rows.length}`;
+  };
+  form.addEventListener('input', update);
+  form.addEventListener('submit', (e) => e.preventDefault());
+  addEventListener('pageshow', update);
+  update();
+</script>

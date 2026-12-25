@@ -1,0 +1,90 @@
+---
+import Minimal from '../../../layouts/Minimal.astro';
+import Title from '../../../minimal/Title.astro';
+import Leaf from '../../../minimal/Leaf.astro';
+import { MODELS, DRIVERS, LOGGED, CHECKS, FINDINGS, RIG, RUN_NOTES, HEAVY, HARNESSES, CLAUDE_MODELS, PROMPTING, FLOWS, VERDICT_LABEL, VRAM, sizeGB, type Model } from '../../../data/ai';
+
+const heavy = MODELS.find((m) => m.verdict === 'escalation');
+const inUse = [...DRIVERS, ...(heavy ? [heavy] : [])];
+const benched = MODELS.filter((m) => m.verdict === 'benched');
+const checks = (m: Model) => CHECKS.filter(([k]) => k !== 'daily' && m.checks?.[k]).map(([k, label]) => {
+  const { ok, detail } = m.checks![k]!;
+  return { ok, text: detail.startsWith(label) ? detail : `${label}: ${detail}` };
+});
+const gb = (m: Model) => (m.params ? `${sizeGB(m).toFixed(sizeGB(m) < 10 ? 1 : 0)} GB` : '');
+---
+<Minimal title="AI workbench | Farhan Hussain | Minimal" description={`How Farhan Hussain runs open AI models on his own machine: ${MODELS.length} models tested, ${DRIVERS.length} in daily use, and what the tests showed.`} section="ai" full="/ai/" mirror>
+  <Title title="AI workbench" icon="helm">
+    <p class="lede">I run open models on my own machine, so prompts never leave it. I have tested {MODELS.length} of them. {DRIVERS.length} are in daily use, plus one as the heavy tier.</p>
+  </Title>
+
+  <Leaf title="In use">
+    <ul class="list">
+      {inUse.map((m) => (
+        <li><div><strong>{m.name}</strong><span class="line">{m.file}</span></div><div class="side"><span>{VERDICT_LABEL[m.verdict]}</span><span>{[m.quant, gb(m)].filter(Boolean).join(', ')}</span></div></li>
+      ))}
+    </ul>
+  </Leaf>
+
+  <Leaf title="The stack">
+    <dl class="facts">{RIG.map((r) => <><dt>{r.name}</dt><dd>{r.body} <span class="quiet">{r.tools.join(', ')}</span></dd></>)}</dl>
+  </Leaf>
+
+  <Leaf title="Settings">
+    <dl class="facts stack">{RUN_NOTES.map((n) => <><dt><code>{n.v}</code></dt><dd>{n.body}</dd></>)}</dl>
+  </Leaf>
+
+  <Leaf title="Test log">
+    <ul class="list">
+      {LOGGED.map((m) => (
+        <li>
+          <div>
+            <strong>{m.name}</strong>
+            {m.outcome !== VERDICT_LABEL[m.verdict] && <span class="line">{m.outcome}</span>}
+            {checks(m).map((c) => <span class="line"><b class={c.ok ? 'pass' : 'fail'}>{c.ok ? 'Pass' : 'Fail'}</b> {c.text}</span>)}
+          </div>
+          <div class="side"><span>{VERDICT_LABEL[m.verdict]}</span><span>{[m.quant, gb(m)].filter(Boolean).join(', ')}</span></div>
+        </li>
+      ))}
+    </ul>
+    <p class="quiet">Sizes are measured where I have the number and estimated from the quant otherwise. The card is an AMD Radeon RX 6800 with {VRAM} GB.</p>
+  </Leaf>
+
+  <Leaf title="What it taught me">
+    {FINDINGS.map((f) => <p><strong>{f.head}.</strong> {f.body}</p>)}
+  </Leaf>
+
+  <Leaf title="The heavy one">
+    <dl class="facts"><dt>Model</dt><dd>{HEAVY.name}</dd>{HEAVY.facts.map(([k, v]) => <><dt>{k}</dt><dd>{v}</dd></>)}</dl>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Setup</th><th>Context</th><th>Speed</th><th>VRAM left</th></tr></thead>
+        <tbody>{HEAVY.configs.map((c) => <tr><td>{c.pick ? <strong>{c.name}, my pick</strong> : c.name}</td><td>{c.ctx}</td><td>{c.speed}</td><td>{c.free.replace('~', 'about ')}</td></tr>)}</tbody>
+      </table>
+    </div>
+    <p>{HEAVY.why}</p>
+  </Leaf>
+
+  <Leaf title="Harnesses">
+    <p>The apps that let a model plan, call tools and edit files, in my words.</p>
+    {HARNESSES.map((h) => <p><strong>{h.name}.</strong> <span class="quiet">{h.role}{h.pick && `. ${h.pick}`}.</span> {h.take}</p>)}
+  </Leaf>
+
+  <Leaf title="Claude models">
+    <dl class="facts">{CLAUDE_MODELS.map((m) => <><dt>{m.name}</dt><dd>{m.role}. {m.why}</dd></>)}</dl>
+    <p><strong>{PROMPTING.head}.</strong> {PROMPTING.body}</p>
+  </Leaf>
+
+  <Leaf title="Workflows">
+    {FLOWS.map((f) => (
+      <div>
+        <p><strong>{f.name}.</strong> {f.what}{f.note && ` ${f.note}`}</p>
+        <p class="quiet">Steps: {f.steps.join(', ').toLowerCase()}. Built with {f.stack.join(', ')}.</p>
+      </div>
+    ))}
+  </Leaf>
+
+  <Leaf title="Benched">
+    <p>Good, but not good enough for me to keep using: {benched.map((m) => m.name).join(', ')}.</p>
+  </Leaf>
+</Minimal>

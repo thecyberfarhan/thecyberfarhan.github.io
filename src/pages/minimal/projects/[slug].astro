@@ -1,0 +1,62 @@
+---
+import Minimal from '../../../layouts/Minimal.astro';
+import Icon from '../../../minimal/Icon.astro';
+import Contents from '../../../minimal/Contents.astro';
+import { prose, roman } from '../../../minimal/prose';
+import { syncedProjects, KIND_LABEL, fmtDate, type SyncedProject } from '../../../data/site';
+
+export function getStaticPaths() {
+  return syncedProjects.map((p, i) => ({ params: { slug: p.slug }, props: { p, before: syncedProjects[i - 1] ?? null, after: syncedProjects[i + 1] ?? null } }));
+}
+interface Props { p: SyncedProject; before: SyncedProject | null; after: SyncedProject | null }
+const { p, before, after } = Astro.props;
+
+const sections = await Promise.all(p.sections.map(async (s, i) => ({ id: s.id, label: s.label, n: roman(i + 1), html: await prose(s.html) })));
+const st = p.stats ?? { fixes: 0, additions: 0, tests: null };
+const many = (n: number, one: string, more = one + 's') => `${n} ${n === 1 ? one : more}`;
+const work = [st.fixes && `${many(st.fixes, 'bug')} fixed`, st.additions && many(st.additions, 'addition'), st.tests && many(st.tests, 'automated test')].filter(Boolean).join(', ');
+const facts = ([
+  ['Kind', KIND_LABEL[p.kind] ?? p.kind],
+  ['Language', p.language],
+  ['Needs', p.requires],
+  ['Skill', p.skillArea],
+  ['Upstream', p.upstream && p.upstream + (p.upstreamStars ? `, ${p.upstreamStars.toLocaleString('en-GB')} stars` : '')],
+  ['Work done', work],
+  ['Scope', p.scope],
+  ['License', p.license],
+  ['Updated', p.pushedAt && fmtDate(p.pushedAt)],
+] as [string, string | null][]).filter(([, v]) => v);
+---
+<Minimal title={`${p.name} | Farhan Hussain | Minimal`} description={p.tagline} section="projects" full={`/projects/${p.slug}.html`} mirror ogImage={`/og/projects/${p.slug}.jpg`}>
+  <article>
+    <header class="leaf title">
+      <div class="edge"><Icon name="anvil" /></div>
+      <div class="text">
+        <h1>{p.name}</h1>
+        <p class="lede">{p.tagline}</p>
+        <dl class="facts">
+          {facts.map(([k, v]) => <><dt>{k}</dt><dd>{v}</dd></>)}
+          {p.ci?.conclusion === 'success' && <><dt>Checks</dt><dd><a href={p.ci.url}>Passing on GitHub</a></dd></>}
+          <dt>Source</dt><dd><a href={p.href}>{p.href.replace('https://', '')}</a></dd>
+        </dl>
+      </div>
+    </header>
+    <div class="leaf">
+      <div class="edge"><Contents items={sections} /></div>
+      <div class="text">
+        <div class="prose">
+          {sections.map((s) => (
+            <section id={s.id}>
+              <h2><span class="n" aria-hidden="true">{s.n}</span>{s.label}</h2>
+              <Fragment set:html={s.html} />
+            </section>
+          ))}
+        </div>
+        <nav class="turn" aria-label="More projects">
+          {before && <a href={`/minimal/projects/${before.slug}.html`}><span>Previous</span><b>{before.name}</b></a>}
+          {after && <a href={`/minimal/projects/${after.slug}.html`}><span>Next</span><b>{after.name}</b></a>}
+        </nav>
+      </div>
+    </div>
+  </article>
+</Minimal>

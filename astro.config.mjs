@@ -56,7 +56,8 @@ export default defineConfig({
   },
   integrations: [
     sitemap({
-      filter: (page) => !/\/vault\/?$/.test(page),
+      // /minimal/ repeats the main pages in plain text and points its canonical links at them
+      filter: (page) => !/\/vault\/?$/.test(page) && !/\/minimal(\/|$)/.test(page),
       // with format 'preserve' the sitemap drops ".html" and index slashes; write each URL
       // the way the page's canonical link does, so search engines see one address per page
       serialize(item) {

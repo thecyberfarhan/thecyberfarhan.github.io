@@ -10,7 +10,7 @@ const index = writeups.map((w) => [w.slug, w.title]);
     <h1 id="nf-title">This page isn't on the map.</h1>
     <p id="nf-body">The link may be old, or the page moved when the site was rebuilt.</p>
     <ul class="near" id="nf-near" hidden></ul>
-    <div class="cta"><a class="btn solid" href="/">Back to the homepage</a><a class="btn line" href="/writeups/">Browse writeups</a></div>
+    <div class="cta"><a class="btn solid" href="/">Back to the homepage</a><a class="btn line" href="/writeups/">Browse writeups</a><a class="btn line" href="/minimal/" id="nf-minimal" hidden>Back to the minimal site</a></div>
   </section>
 </Base>
 
@@ -21,10 +21,13 @@ const index = writeups.map((w) => [w.slug, w.title]);
   .near { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; }
   .near :global(a) { display: inline-block; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--rule-strong); background: var(--card); text-decoration: none; font-size: 14.5px; }
   .near :global(a:hover) { border-color: var(--ink); }
+  .cta [hidden] { display: none; }
   .cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 30px; }
 </style>
 
 <script>
+  // someone who came from the minimal site gets a way back to it
+  if (location.pathname.startsWith('/minimal/')) document.getElementById('nf-minimal')!.hidden = false;
   // a dead writeup link gets its own message and the nearest real writeups
   const m = location.pathname.match(/^\/writeups\/([^/]+?)(?:\.html)?\/?$/);
   if (m) {

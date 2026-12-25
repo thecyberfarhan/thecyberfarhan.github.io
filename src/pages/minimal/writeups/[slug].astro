@@ -1,0 +1,63 @@
+---
+import Minimal from '../../../layouts/Minimal.astro';
+import Icon from '../../../minimal/Icon.astro';
+import Rank from '../../../minimal/Rank.astro';
+import Contents from '../../../minimal/Contents.astro';
+import { prose, splitTime, roman } from '../../../minimal/prose';
+import { keepCodeTogether } from '../../../lib/inline-code';
+import { writeups, fmtDate, toolName, type Writeup } from '../../../data/site';
+
+export function getStaticPaths() {
+  return writeups.map((w, i) => ({ params: { slug: w.slug }, props: { w, newer: writeups[i - 1] ?? null, older: writeups[i + 1] ?? null } }));
+}
+interface Props { w: Writeup; newer: Writeup | null; older: Writeup | null }
+const { w, newer, older } = Astro.props;
+
+const words = [w.tldrHtml, ...w.sections.map((s) => s.html), w.takeawayHtml, w.againHtml].join(' ').replace(/<[^>]+>/g, ' ').split(/\s+/).length;
+const minutes = Math.max(2, Math.round(words / 220));
+const all = [
+  ...w.sections,
+  ...(w.takeawayHtml ? [{ id: 'takeaway', label: 'Key takeaway', html: `<p>${w.takeawayHtml}</p>` }] : []),
+  ...(w.againHtml ? [{ id: 'again', label: 'If I did it again', html: w.againHtml }] : []),
+];
+const sections = await Promise.all(all.map(async (s, i) => {
+  const { time, html } = splitTime(s.html);
+  return { id: s.id, label: s.label, time, n: roman(i + 1), html: await prose(html) };
+}));
+---
+<Minimal title={`${w.title}, ${w.platform} writeup | Farhan Hussain | Minimal`} description={w.summary} section="writeups" full={`/writeups/${w.slug}.html`} mirror ogImage={`/og/writeups/${w.slug}.jpg`}>
+  <article>
+    <header class="leaf title">
+      <div class="edge"><Icon name="sword" /></div>
+      <div class="text">
+        <h1>{w.title}</h1>
+        <dl class="facts">
+          <dt>Platform</dt><dd>{w.platform}</dd>
+          {w.difficulty && <><dt>Difficulty</dt><dd><Rank level={w.difficulty} /></dd></>}
+          {w.date && <><dt>Written</dt><dd><time datetime={w.date}>{fmtDate(w.date)}</time>, {minutes} minute read</dd></>}
+          {w.tools.length > 0 && <><dt>Tools</dt><dd>{w.tools.map(toolName).join(', ')}</dd></>}
+        </dl>
+        {w.tldrHtml && <p class="versal" set:html={keepCodeTogether(w.tldrHtml)} />}
+      </div>
+    </header>
+    <div class="leaf">
+      <div class="edge"><Contents items={sections} /></div>
+      <div class="text">
+        <div class="prose">
+          {sections.length === 0 && <p>This one did not convert. The original is on <a href={w.github}>GitHub</a>.</p>}
+          {sections.map((s) => (
+            <section id={s.id}>
+              <h2><span class="n" aria-hidden="true">{s.n}</span>{s.label}{s.time && <span class="t">{s.time}</span>}</h2>
+              <Fragment set:html={s.html} />
+            </section>
+          ))}
+        </div>
+        <p class="quiet"><a href={w.github}>The original on GitHub</a></p>
+        <nav class="turn" aria-label="More writeups">
+          {older && <a href={`/minimal/writeups/${older.slug}.html`}><span>Older</span><b>{older.title}</b><Rank level={older.difficulty} /></a>}
+          {newer && <a href={`/minimal/writeups/${newer.slug}.html`}><span>Newer</span><b>{newer.title}</b><Rank level={newer.difficulty} /></a>}
+        </nav>
+      </div>
+    </div>
+  </article>
+</Minimal>

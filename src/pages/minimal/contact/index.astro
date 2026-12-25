@@ -1,0 +1,31 @@
+---
+import Minimal from '../../../layouts/Minimal.astro';
+import Title from '../../../minimal/Title.astro';
+import Leaf from '../../../minimal/Leaf.astro';
+import { SITE, CONTACT_FACTS, JOURNEY } from '../../../data/site';
+const open = JOURNEY.flatMap((r) => r.cards).find((c) => c.title === 'Open to work');
+const bare = (u: string) => u.replace(/^https:\/\/(www\.)?/, '').replace(/\/$/, '');
+---
+<Minimal title="Contact | Farhan Hussain | Minimal" description="Email, profiles and résumé of Farhan Hussain, CPENT-certified web and API penetration tester, open to junior penetration testing roles." section="contact" full="/#contact">
+  <Title title="Contact" icon="letter">
+    <p class="lede">{open?.body}</p>
+    <div class="btns"><a class="btn" href={`mailto:${SITE.email}`}>{SITE.email}</a></div>
+  </Title>
+  <Leaf title="Hiring">
+    <dl class="facts">{CONTACT_FACTS.map(([k, v]) => <><dt>{k}</dt><dd>{v}</dd></>)}</dl>
+  </Leaf>
+  <Leaf title="Profiles">
+    <dl class="facts">
+      <dt>LinkedIn</dt><dd><a href={SITE.linkedin}>{bare(SITE.linkedin)}</a></dd>
+      <dt>GitHub</dt><dd><a href={SITE.github}>{bare(SITE.github)}</a></dd>
+      <dt>TryHackMe</dt><dd><a href={SITE.tryhackme}>{bare(SITE.tryhackme)}</a></dd>
+    </dl>
+  </Leaf>
+  <Leaf title="Papers">
+    <dl class="facts">
+      <dt>Résumé</dt><dd><a href={SITE.resume}>PDF, two pages</a></dd>
+      <dt>Sample report</dt><dd><a href={SITE.report}>For managers (PDF)</a>, <a href={SITE.appendix}>technical appendix (PDF)</a></dd>
+      <dt>Certificates</dt><dd><a href="/minimal/certificates/">Download or verify</a></dd>
+    </dl>
+  </Leaf>
+</Minimal>

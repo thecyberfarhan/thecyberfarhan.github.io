@@ -100,3 +100,19 @@ The labs run entirely inside the page. `src/room/os/lab/net.ts` holds the made-u
 Handy links: `/room/?open=labs` or `/room/?open=labs/parcel` (also `library`, `bakery`, `badge`, `guestbook`, `studio`) opens the labs. `?open=` also takes `resume`, `projects`, `writeups`, `contact`, `writeups/<slug>` and any program name from the registry. `/room/?sky=night` picks the time of day.
 
 Everything in the room was made for this site: no copied models, textures, icons or sounds. Third party: three.js (MIT); Caveat (SIL OFL 1.1); small subsets of DejaVu Sans Condensed and DejaVu Sans Mono in `src/room/fonts/` (free licence, included there), used only where Tahoma is missing. The idea of a portfolio inside an old computer in a 3D room comes from [Kayzee XP](https://github.com/lefotugrapher/kayzee-xp) by Kshitiz Mittal; none of its code or art is used.
+
+# The minimal site
+
+`/minimal/` is a second version of the site on plain pages: no animation, almost no JavaScript, dark ("iron and gold") and light ("old manuscript"). It reads the same files in `src/data/` as the main site, so new writeups, projects, certificates and journey stops appear there by themselves.
+
+| To change | Edit |
+| --- | --- |
+| Colours, spacing, type | `src/minimal/minimal.css` (all of it is nested under `.mn`, so nothing reaches the main site) |
+| Header, footer, theme switch, copy buttons | `src/layouts/Minimal.astro` |
+| Icons and difficulty shields | the grids in `src/minimal/icons.ts`, one character per pixel |
+| The castle | `src/minimal/art.ts`; `«` and `»` mark the gold parts |
+| How writeup and README HTML is shown | `src/minimal/prose.ts` |
+| The one-line descriptions in the lists | `src/minimal/gist.ts` |
+| Wax seal and tab icon | `python3 scripts/minimal/seal.py`, which writes `public/minimal/` |
+
+Pages that also exist on the main site point search engines there with a canonical link; the others are `noindex`. None of them are in the sitemap. The fonts (Pirata One, Courier Prime, Courier Prime Code) are under the SIL Open Font License; the licences sit next to them in `src/minimal/fonts/`.

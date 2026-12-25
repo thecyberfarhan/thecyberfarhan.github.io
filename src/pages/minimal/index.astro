@@ -1,0 +1,105 @@
+---
+import Minimal from '../../layouts/Minimal.astro';
+import Leaf from '../../minimal/Leaf.astro';
+import WriteupRow from '../../minimal/WriteupRow.astro';
+import { CASTLE_WIDE, CASTLE_NARROW } from '../../minimal/art';
+import { SITE, STATS, ABOUT, METHOD, CERTS, CONTACT_FACTS, JOURNEY, TOOL_PHASES, TECHNIQUES, FEATURED_PROJECT, writeups, syncedProjects, manualProjects } from '../../data/site';
+import { DRIVERS, MODELS } from '../../data/ai';
+
+const draw = (rows: string[]) => rows.map((r) => r.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/«/g, '<b>').replace(/»/g, '</b>')).join('\n');
+const fact = (k: string) => CONTACT_FACTS.find(([name]) => name === k)?.[1];
+const cards = JOURNEY.flatMap((r) => r.cards);
+const now = cards.find((c) => c.now);
+const open = cards.find((c) => c.title === 'Open to work');
+const cpent = CERTS[0];
+const win = CERTS.find((c) => c.result === '1st place');
+// the featured tool first, then the newest
+const featured = [...syncedProjects.filter((p) => p.kind !== 'Personal')]
+  .sort((a, b) => Number(b.slug === FEATURED_PROJECT) - Number(a.slug === FEATURED_PROJECT) || (b.pushedAt ?? '').localeCompare(a.pushedAt ?? ''))
+  .slice(0, 4);
+const projectCount = syncedProjects.length + manualProjects.length;
+---
+<Minimal
+  title="Farhan Hussain, penetration tester | Minimal"
+  description={`Farhan Hussain, CPENT-certified web and API penetration tester. ${STATS.writeups} writeups, ${projectCount} projects, certificates and contact, on plain pages.`}
+  section="home" full="/" mirror
+>
+  <div class="cover">
+    <pre class="castle wide" aria-hidden="true" set:html={draw(CASTLE_WIDE)} />
+    <pre class="castle narrow" aria-hidden="true" set:html={draw(CASTLE_NARROW)} />
+    <h1>{SITE.name}</h1>
+    <p class="what">Web and API penetration tester, CPENT certified</p>
+    <p class="say">{ABOUT.statement}</p>
+    <div class="btns">
+      <a class="btn" href={`mailto:${SITE.email}`}>Email me</a>
+      <a class="btn" href={SITE.resume}>Résumé (PDF)</a>
+    </div>
+  </div>
+
+  <Leaf title="At a glance" icon="castle">
+    <dl class="facts">
+      {now && <><dt>Now</dt><dd>{now.title}. {now.short}</dd></>}
+      {open && <><dt>Looking for</dt><dd>{open.short}</dd></>}
+      <dt>Certified</dt><dd>{cpent.title}, {cpent.detail}, {cpent.issuer}, {cpent.when}</dd>
+      {win && <><dt>Won</dt><dd>{win.result} at {win.title}. {win.detail}</dd></>}
+      <dt>TryHackMe</dt><dd><a href={SITE.tryhackme}>Top {STATS.thmRank}%</a>, {STATS.rooms}+ rooms</dd>
+      <dt>Available</dt><dd>{fact('Availability')}</dd>
+      <dt>Where</dt><dd>{fact('Location')}</dd>
+      <dt>Languages</dt><dd>{fact('Languages')}</dd>
+      <dt>Email</dt><dd><a href={`mailto:${SITE.email}`}>{SITE.email}</a></dd>
+    </dl>
+  </Leaf>
+
+  <Leaf title="Writeups" icon="sword">
+    <ul class="list">{writeups.slice(0, 5).map((w) => <WriteupRow w={w} />)}</ul>
+    <p class="more"><a href="/minimal/writeups/">All {STATS.writeups} writeups</a></p>
+  </Leaf>
+
+  <Leaf title="Projects" icon="anvil">
+    <ul class="list">
+      {featured.map((p) => (
+        <li>
+          <div><a class="name" href={`/minimal/projects/${p.slug}.html`}>{p.name}</a><span class="line">{p.tagline}</span></div>
+          <div class="side"><span>{p.language}</span>{p.stats?.tests && <span>{p.stats.tests} tests</span>}</div>
+        </li>
+      ))}
+    </ul>
+    <p class="more"><a href="/minimal/projects/">All {projectCount} projects</a></p>
+  </Leaf>
+
+  <Leaf title="Certificates" icon="shield">
+    <ul class="list">
+      {CERTS.map((c) => (
+        <li><div><strong>{c.title}</strong><span class="line">{c.detail}</span></div><div class="side"><span>{c.result}</span><span>{c.when}</span></div></li>
+      ))}
+    </ul>
+    <p class="more"><a href="/minimal/certificates/">Download or verify them</a></p>
+  </Leaf>
+
+  <Leaf title="How I test" icon="key">
+    <ol class="steps">{METHOD.map((m) => <li><strong>{m.title}.</strong> {m.body}</li>)}</ol>
+    <p>What you get at the end: <a href={SITE.report}>a sample report</a> written for managers and <a href={SITE.appendix}>its technical appendix</a> for the IT team. Both are PDFs about a fictional company.</p>
+  </Leaf>
+
+  <Leaf title="Tools" icon="axe">
+    <dl class="facts">
+      {TOOL_PHASES.map((p) => <><dt>{p.phase}</dt><dd>{p.tools.map(([name, note]) => (/basics/.test(note) ? `${name} (basics, in labs)` : name)).join(', ')}</dd></>)}
+      <dt>Techniques</dt><dd>{TECHNIQUES.join(', ')}</dd>
+    </dl>
+  </Leaf>
+
+  <Leaf title="Journey" icon="banner">
+    <p>{cards.find((c) => c.kicker === 'The one that stuck')?.body}</p>
+    <p class="more"><a href="/minimal/journey/">The whole road, from 2023 to now</a></p>
+  </Leaf>
+
+  <Leaf title="AI" icon="helm">
+    <p>{ABOUT.columns.find((c) => c.title === 'What I build')?.body}</p>
+    <p class="more"><a href="/minimal/ai/">{MODELS.length} local models tested, {DRIVERS.length} in daily use</a></p>
+  </Leaf>
+
+  <Leaf title="Contact" icon="letter">
+    <p>{open?.body}</p>
+    <p class="more"><a href={`mailto:${SITE.email}`}>{SITE.email}</a></p>
+  </Leaf>
+</Minimal>

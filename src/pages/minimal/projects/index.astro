@@ -1,0 +1,50 @@
+---
+import Minimal from '../../../layouts/Minimal.astro';
+import Title from '../../../minimal/Title.astro';
+import { syncedProjects, manualProjects, KIND_LABEL, FEATURED_PROJECT } from '../../../data/site';
+
+const kinds = ['Original', 'Fork', 'Field note', 'Personal'];
+const groups = kinds
+  .map((kind) => ({
+    kind,
+    synced: syncedProjects.filter((p) => p.kind === kind).sort((a, b) => Number(b.slug === FEATURED_PROJECT) - Number(a.slug === FEATURED_PROJECT)),
+    manual: manualProjects.filter((p) => p.kind === kind),
+  }))
+  .filter((g) => g.synced.length + g.manual.length);
+const total = syncedProjects.length + manualProjects.length;
+const many = (n: number, one: string, more = one + 's') => `${n} ${n === 1 ? one : more}`;
+---
+<Minimal
+  title="Projects | Farhan Hussain | Minimal"
+  description={`${total} projects by Farhan Hussain: security tools, repaired forks of known tools, lab reports and personal work.`}
+  section="projects" full="/projects/" mirror
+>
+  <Title title="Projects" icon="anvil">
+    <p class="lede">Tools I built, tools by other people that I repaired, and reports from my own lab. {total} so far, and every public one has its source on GitHub.</p>
+  </Title>
+  {groups.map((g) => (
+    <section class="leaf">
+      <div class="edge"><h2>{KIND_LABEL[g.kind] ?? g.kind}</h2></div>
+      <div class="text">
+        <ul class="list">
+          {g.synced.map((p) => (
+            <li>
+              <div><a class="name" href={`/minimal/projects/${p.slug}.html`}>{p.name}</a><span class="line">{p.tagline}</span></div>
+              <div class="side">
+                {p.language && <span>{p.language}</span>}
+                {p.stats?.fixes ? <span>{many(p.stats.fixes, 'bug')} fixed</span> : null}
+                {p.stats?.tests ? <span>{many(p.stats.tests, 'test')}</span> : null}
+              </div>
+            </li>
+          ))}
+          {g.manual.map((p) => (
+            <li>
+              <div><strong class="name">{p.name}</strong><span class="line">{p.tagline}</span></div>
+              <div class="side">{p.language && <span>{p.language}</span>}<span>{p.status}</span></div>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  ))}
+</Minimal>

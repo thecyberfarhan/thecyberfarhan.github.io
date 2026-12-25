@@ -1,0 +1,13 @@
+---
+import Rank from './Rank.astro';
+import { gist } from './gist';
+import type { Writeup } from '../data/site';
+interface Props { w: Writeup; tag?: string }
+const { w } = Astro.props;
+const day = w.date ? new Date(w.date + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }) : '';
+const key = (s?: string | null) => (s ?? '').toLowerCase().replace(/[^a-z]+/g, '-');
+---
+<li data-p={key(w.platform)} data-l={key(w.difficulty)} data-q={`${w.title} ${w.slug} ${w.tldrHtml.replace(/<[^>]+>/g, '')} ${w.tools.join(' ')}`.toLowerCase()}>
+  <div><a class="name" href={`/minimal/writeups/${w.slug}.html`}>{w.title}</a><span class="line">{gist(w)}</span></div>
+  <div class="side"><Rank level={w.difficulty} /><span>{w.platform}{day && <>, <time datetime={w.date}>{day}</time></>}</span></div>
+</li>
