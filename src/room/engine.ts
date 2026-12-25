@@ -7,6 +7,7 @@ import { ROOM, WIN, DESK, MON, SHELF as S, SUN_DIR, TUBE, LIP, CHAIR, ATLAS, ATL
 import { detailTexture, roomMaterial, skyMaterial, skyUniforms, crtMaterial, lights, squeeze, OPEN } from './materials';
 import { loadFonts, paintArt, paintSpine, paintCover } from './art';
 import { paintTown } from './town';
+import { createZoom } from './zoom';
 import bake from './bake.json';
 import type { RoomData } from './types';
 
@@ -90,7 +91,7 @@ export async function createEngine(canvas: HTMLCanvasElement, D: RoomData, o: En
   const detail = detailTexture(); await pause(); const town = paintTown(o.phone); await fonts; await pause();
   // a drawing is only needed until the graphics card has it
   const drawing = (c: HTMLCanvasElement) => { const x = new THREE.CanvasTexture(c); x.colorSpace = THREE.SRGBColorSpace; x.anisotropy = 8; x.onUpdate = () => { c.width = c.height = 1; }; return x; };
-  const artTex = drawing(paintArt(D, o.phone ? 2048 : Math.min(4096, Math.floor((renderer.capabilities.maxTextureSize * ATLAS) / ATLAS_H)))); did(0.07); await pause(); renderer.initTexture(artTex); await pause();
+  let artTex = drawing(paintArt(D, o.phone ? 2048 : Math.min(4096, Math.floor((renderer.capabilities.maxTextureSize * ATLAS) / ATLAS_H)))); did(0.07); await pause(); renderer.initTexture(artTex); await pause();
   const cube = new THREE.WebGLCubeRenderTarget(128, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
   const cubeCam = new THREE.CubeCamera(0.05, 30, cube); cubeCam.position.set(0.05, 1.28, -0.1); scene.add(cubeCam);
   base.uniforms.uDetail.value = detail; base.uniforms.uArt.value = artTex; base.uniforms.uEnv.value = cube.texture; base.uniforms.uEnvOn.value = 1;
@@ -231,8 +232,12 @@ export async function createEngine(canvas: HTMLCanvasElement, D: RoomData, o: En
   const portrait = () => W / H < 0.85;
   const home = (): Pose => portrait() ? { p: [0.12, 1.44, 2.5], l: [-0.08, 1.12, -0.95], fov: 60 } : { p: [0.52, 1.8, 2.62], l: [-0.05 + Math.max(0, 1.5 - W / H) * 0.05, 0.78, -0.9], fov: W / H < 1.35 ? 56 : 50 };
   const pose = { p: new THREE.Vector3(), l: new THREE.Vector3(), fov: 43 }; const set = (q: Pose) => { pose.p.set(...q.p); pose.l.set(...q.l); pose.fov = q.fov; };
+  // how close the visitor has come (zoom.ts). stand() is the view he has chosen: the starting view, or closer. Everything that flies away comes back there
+  const look0 = () => { const q = home(); return [q.l[0] - q.p[0], q.l[1] - q.p[1], q.l[2] - q.p[2]] as P3; }, eyeRay = new THREE.Raycaster(), eyeA = new THREE.Vector3(), eyeD = new THREE.Vector3(), box3 = new THREE.Box3();
+  const zoom = createZoom((a, d, far) => { eyeRay.set(eyeA.set(...a), eyeD.set(...d)); eyeRay.far = far; const h = eyeRay.intersectObjects(hit, false)[0]; return h ? { at: h.point.toArray() as P3, far: h.distance } : null; }, () => home().p, () => [...meshes].flatMap(([id, m]) => { if (id === 'books' || !m.visible) return []; const g = m.geometry; if (!g.boundingBox) g.computeBoundingBox(); box3.copy(g.boundingBox!).applyMatrix4(m.matrixWorld); const s = box3.getSize(eyeD); return Math.max(s.x, s.y, s.z) < 0.62 ? [[box3.min.toArray(), box3.max.toArray()] as [P3, P3]] : []; }));
+  const stand = (): Pose & { base: true } => { const q = home(), p = zoom.eye(), d = look0(); return { p, l: [p[0] + d[0], p[1] + d[1], p[2] + d[2]], fov: q.fov, base: true }; }; let atBase = true;
   let tween: { a: Pose; b: Pose; t: number; d: number; done: () => void } | null = null; const snap = (): Pose => ({ p: pose.p.toArray() as P3, l: pose.l.toArray() as P3, fov: pose.fov });
-  const fly = (b2: Pose, d = 1.4) => new Promise<void>((done) => { tween?.done(); if (o.calm) { set(b2); dirty = 2; done(); return; } tween = { a: snap(), b: b2, t: 0, d, done }; });
+  const fly = (b2: Pose, d = 1.4) => new Promise<void>((done) => { tween?.done(); atBase = 'base' in b2; if (o.calm) { set(b2); dirty = 2; done(); return; } tween = { a: snap(), b: b2, t: 0, d, done }; });
   // straight in front of the glass, as close as the window's shape allows
   const FOV = 34, tan = Math.tan((FOV * Math.PI) / 360), reach = () => Math.max(TUBE.hh / (tan * (portrait() ? 1 : 0.8)), TUBE.hw / (tan * (W / H) * (portrait() ? 1 : 0.94)));
   // a little lower than the middle of the picture, so the buttons under it can be seen
@@ -250,9 +255,10 @@ export async function createEngine(canvas: HTMLCanvasElement, D: RoomData, o: En
   const drift = { x: 0, y: 0, tx: 0, ty: 0, pan: 0, tpan: 0, tilt: 0, ttilt: 0 }; let still = false;
   function moveCamera(dt: number, t: number, real: number) {
     if (tween) { tween.t = Math.min(1, tween.t + real / tween.d); const k = ease(tween.t), { a, b: c } = tween; pose.p.set(lerp(a.p[0], c.p[0], k), lerp(a.p[1], c.p[1], k), lerp(a.p[2], c.p[2], k)); pose.l.set(lerp(a.l[0], c.l[0], k), lerp(a.l[1], c.l[1], k), lerp(a.l[2], c.l[2], k)); pose.fov = lerp(a.fov, c.fov, k); dirty = 2; if (tween.t >= 1) { const d = tween.done; tween = null; d(); } }
+    if (!tween && atBase && zoom.step(dt, o.calm)) { set(stand()); dirty = 2; if (!zoom.to && !zoom.s) drift.tpan = drift.ttilt = 0; api.onzoom?.(); }
     const f = 1 - Math.exp(-dt * 3.2); drift.x += (drift.tx - drift.x) * f; drift.y += (drift.ty - drift.y) * f; { const q = 1 - Math.exp(-dt * 8); drift.pan += (drift.tpan - drift.pan) * q; drift.tilt += (drift.ttilt - drift.tilt) * q; }
     if (Math.abs(drift.tpan - drift.pan) + Math.abs(drift.ttilt - drift.tilt) > 5e-4) dirty = 2;
-    const amp = still || o.calm ? 0 : 1, far = Math.min(1, pose.p.distanceTo(pose.l) / 3); camera.position.copy(pose.p); camera.position.x += amp * far * (drift.x * 0.16 + Math.sin(t * 0.23) * 0.012); camera.position.y += amp * far * (-drift.y * 0.07 + Math.sin(t * 0.31) * 0.008);
+    const amp = still || o.calm ? 0 : 1 - 0.9 * (atBase ? zoom.near : 0), far = Math.min(1, pose.p.distanceTo(pose.l) / 3); camera.position.copy(pose.p); camera.position.x += amp * far * (drift.x * 0.16 + Math.sin(t * 0.23) * 0.012); camera.position.y += amp * far * (-drift.y * 0.07 + Math.sin(t * 0.31) * 0.008);
     const L = pose.l.clone(); L.x += drift.pan * far; L.y += drift.tilt * far; camera.lookAt(L); if (camera.fov !== pose.fov) { camera.fov = pose.fov; } camera.updateProjectionMatrix();
     { const u = crtMat.uniforms, d = camera.position.distanceTo(glass.position), r0 = reach() * 1.12; u.uNear.value = level.crt ? 1 - THREE.MathUtils.smoothstep(d, r0, Math.max(r0 + 0.5, 1.7)) : 0; u.uExpo.value = fin.uniforms.expo.value; fin.uniforms.glow.value = 0.085 * (1 - u.uNear.value * 0.96); u.uRes.value.set(main.width, main.height); }
   }
@@ -263,6 +269,15 @@ export async function createEngine(canvas: HTMLCanvasElement, D: RoomData, o: En
     v2.set((x / W) * 2 - 1, 1 - (y / H) * 2); ray.setFromCamera(v2, camera); const h = ray.intersectObjects(hit, false)[0]; 
     if (!h) return { id: 'window', book: -1 }; const id = h.object.name; return { id, book: id === 'books' && h.face ? books.ids[h.face.a] : -1 };
   }
+  // a phone starts with drawings of half the size, which is plenty from across the room. Once somebody comes close they are drawn again, finer
+  let sharp = false, finer = 0; const sharpen = () => { if (zoom.to < 0.9) return; sharp = true; const old = artTex; artTex = drawing(paintArt(D, 3072)); renderer.initTexture(artTex); base.uniforms.uArt.value = artTex; for (const m of tuned.values()) m.uniforms.uArt.value = artTex; old.dispose(); dirty = 2; };
+  // closer to what is under this place of the window, or back out. The panes of the window are as far as anybody can go in that direction
+  function closer(x: number, y: number, amount: number) {
+    if (!atBase) return false; v2.set((x / W) * 2 - 1, 1 - (y / H) * 2); ray.setFromCamera(v2, camera); const h = amount > 0 ? ray.intersectObjects(hit, false)[0] : undefined, d = ray.ray.direction, a = ray.ray.origin, pane = !h && d.x < -0.05 ? (WIN.x - a.x) / d.x : 0;
+    const to = h ? h.point : pane > 0 ? a.clone().addScaledVector(d, pane) : null, fine = Math.min(1.7, Math.max(1, (H * Math.min(2, devicePixelRatio || 1)) / 1000)); if (o.phone && !sharp && renderer.capabilities.maxTextureSize >= 4096) { clearTimeout(finer); finer = window.setTimeout(sharpen, 450); } const went = zoom.by(amount, to && (to.toArray() as P3), o.phone ? 0.6 : 0.36 * Math.sqrt(fine)); if (went) dirty = 2; return went;
+  }
+  // where a thing is on the page, for somebody who comes closer without a pointer
+  const where = (id: string) => { const m = meshes.get(id); if (!m) return null; m.geometry.boundingBox ?? m.geometry.computeBoundingBox(); const c = m.geometry.boundingBox!.getCenter(new THREE.Vector3()).applyMatrix4(m.matrixWorld).project(camera); return Math.abs(c.x) < 0.98 && Math.abs(c.y) < 0.98 && c.z < 1 ? [((c.x + 1) / 2) * W, ((1 - c.y) / 2) * H] as const : null; };
   // a drawer that is open gets a little more light than it really would, so there is something to see
   const boost = new Map<string, number>(), boosted = new Map<string, number>();
   let lit: string[] = []; const glowNow = new Map<string, number>();
@@ -349,17 +364,17 @@ export async function createEngine(canvas: HTMLCanvasElement, D: RoomData, o: En
   }
   ready.push(renderer.compileAsync(scene, camera)); await Promise.all(ready); did(0.05); await pause();
   resize(); set(home()); const start = home(); if (!o.calm) { pose.p.set(start.p[0] + 0.12, start.p[1] + 0.05, 2.62); pose.fov = start.fov + 5; } relight(10); now.lamp = 0;
-  addEventListener('resize', () => { resize(); api.onresize?.(); });
+  addEventListener('resize', () => { resize(); zoom.again(); api.onresize?.(); });
   const api = {
-    begin() { last = performance.now(); calmSpell(2500); requestAnimationFrame(tick); return fly(home(), 2.6); },
-    get tier() { return tier; }, get size() { return `${main.width}x${main.height}`; }, get fx() { return { edge, squeeze, fin, resize, main, set(n: number) { tier = n; resize(); } }; }, get calm() { return o.calm; }, fly, home, parked, screenRect, portrait, pick, hover, act, resize, meshes, stats, screenDirty() { scrTex.needsUpdate = true; dirty = 2; }, clockDirty() { lcdTex.needsUpdate = true; dirty = 2; },
+    begin() { last = performance.now(); calmSpell(2500); requestAnimationFrame(tick); return fly(stand(), 2.6); },
+    get tier() { return tier; }, get size() { return `${main.width}x${main.height}`; }, get fx() { return { edge, squeeze, fin, resize, main, set(n: number) { tier = n; resize(); } }; }, get calm() { return o.calm; }, fly, home, stand, closer, where, get near() { return atBase ? zoom.near : 0; }, get atBase() { return atBase; }, parked, screenRect, portrait, pick, hover, act, resize, meshes, stats, screenDirty() { scrTex.needsUpdate = true; dirty = 2; }, clockDirty() { lcdTex.needsUpdate = true; dirty = 2; },
     showBook: hero.show, hideBook: hero.hide, get bookShown() { return hero.at; }, light(ids: string[], v: number) { for (const id of ids) if (meshes.has(id)) boost.set(id, v); dirty = 2; },
     setRain(on: boolean) { level.rain = on ? 1 : 0; envAge = 0; }, get rain() { return level.rain > 0; }, setQuiet(on: boolean) { level.quiet = on ? 1 : 0; envAge = 0; }, get quiet() { return level.quiet > 0; },
     // the 3D glasses: 0 the room, 1 only its light, 2 only its lines
     see(m: 0 | 1 | 2) { base.uniforms.uMode.value = m; for (const x of mats) x.wireframe = m === 2; base.wireframe = m === 2; outside.visible = kite.visible = m !== 2; envAge = 0; dirty = 2; }, get seeing() { return base.uniforms.uMode.value as number; },
     setSky(s: Sky) { level.sky = s; envAge = 0; }, get sky() { return level.sky; }, setLamp(on: boolean) { level.lamp = on ? 1 : 0; envAge = 0; }, get lamp() { return level.lamp > 0; }, setStrip(on: boolean) { level.strip = on ? 1 : 0; envAge = 0; }, get strip() { return level.strip > 0; }, stripTint(c: [number, number, number]) { stripC = c; relight(0); envAge = 0; dirty = 2; }, setCrt(k: number) { level.crt = k; },
-    point(x: number, y: number) { drift.tx = x; drift.ty = y; beam.tx = x; beam.ty = y; if (beam.on) dirty = 2; }, aimTorch(x: number, y: number) { beam.tx = x; beam.ty = y; dirty = 2; }, torch(on: boolean, weak = false) { beam.on = on ? 1 : 0; beam.weak = weak; dirty = 2; }, get torchOn() { return beam.on > 0; }, pan(dx: number, dy = 0) { drift.tpan = Math.max(-0.95, Math.min(2.3, drift.tpan + dx)); drift.ttilt = Math.max(-1.7, Math.min(0.5, drift.ttilt + dy)); }, get panX() { return drift.tpan; }, unpan() { drift.tpan = drift.ttilt = 0; }, still(on: boolean) { still = on; dirty = 2; },
-    pause() { running = false; }, resume() { if (running) return; running = true; last = performance.now(); dirty = 2; calmSpell(800); requestAnimationFrame(tick); }, set level01(f: () => number) { level01 = f; }, onresize: null as null | (() => void), snapTo(q: Pose) { tween = null; set(q); dirty = 2; },
+    point(x: number, y: number) { drift.tx = x; drift.ty = y; beam.tx = x; beam.ty = y; if (beam.on) dirty = 2; }, aimTorch(x: number, y: number) { beam.tx = x; beam.ty = y; dirty = 2; }, torch(on: boolean, weak = false) { beam.on = on ? 1 : 0; beam.weak = weak; dirty = 2; }, get torchOn() { return beam.on > 0; }, pan(dx: number, dy = 0) { drift.tpan = Math.max(-0.95, Math.min(2.3, drift.tpan + dx)); drift.ttilt = Math.max(-1.7, Math.min(0.5, drift.ttilt + dy)); }, get panned(): [number, number] { return [drift.tpan, drift.ttilt]; }, panTo(p: [number, number]) { [drift.tpan, drift.ttilt] = p; }, unpan() { drift.tpan = drift.ttilt = 0; }, still(on: boolean) { still = on; dirty = 2; },
+    pause() { running = false; }, resume() { if (running) return; running = true; last = performance.now(); dirty = 2; calmSpell(800); requestAnimationFrame(tick); }, set level01(f: () => number) { level01 = f; }, onresize: null as null | (() => void), onzoom: null as null | (() => void), snapTo(q: Pose) { tween = null; atBase = 'base' in q; set(q); dirty = 2; },
   };
   // the first pictures cost the most. They are drawn while the loading screen is still up, so it opens onto a room that already moves
   moveCamera(0, 0, 0); relight(0); reflections(); envAge = 2; await pause(); render(); dirty = 2; await pause(); o.onProgress(1);

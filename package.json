@@ -12,7 +12,7 @@
     "room:wallpaper": "node scripts/room/wallpaper.mjs",
     "room:stills": "node scripts/room/stills.mjs",
     "room:resume": "node scripts/room/resume.mjs",
-    "room:test": "node --test scripts/room/scout.test.mjs scripts/room/clear.test.mjs scripts/room/labs.test.mjs",
+    "room:test": "node --test scripts/room/scout.test.mjs scripts/room/clear.test.mjs scripts/room/labs.test.mjs scripts/room/zoom.test.mjs",
     "lint:readmes": "node scripts/lint-readmes.mjs"
   },
   "dependencies": {

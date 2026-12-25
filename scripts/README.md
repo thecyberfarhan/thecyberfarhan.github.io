@@ -105,6 +105,8 @@ Handy links: `/room/?open=labs` or `/room/?open=labs/parcel` (also `library`, `b
 
 Everything in the room was made for this site: no copied models, textures, icons or sounds. Third party: three.js (MIT); Caveat (SIL OFL 1.1); small subsets of DejaVu Sans Condensed and DejaVu Sans Mono in `src/room/fonts/` (free licence, included there), used only where Tahoma is missing. The idea of a portfolio inside an old computer in a 3D room comes from [Kayzee XP](https://github.com/lefotugrapher/kayzee-xp) by Kshitiz Mittal; none of its code or art is used.
 
+Coming closer (wheel, two fingers, plus and minus) is in `src/room/zoom.ts`: the eye walks along the line of sight and back the same way. `npm run room:test` sends 600 visitors through the room and fails if one of them gets too near to anything.
+
 How the room stays quick, for whoever changes it:
 
 - The page shows the room only after the graphics card has prepared its programs, and that happens while files load and the furniture is built (`prepare` in `engine.ts`). A new kind of material adds to that time, so use the room's one material where possible.

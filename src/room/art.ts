@@ -130,6 +130,7 @@ const note = (bg: string, text: string, size: number) => (g: G, w: number, h: nu
 draw.note0 = note('#e8c95c', 'click|me', 46); draw.note1 = note('#ff86c4', 'scope|first', 42);
 
 export function paintArt(D: RoomData, size = ATLAS) {
+  seed = 3; // the same specks and scratches every time
   const c = document.createElement('canvas'); c.width = size; c.height = Math.round((size * ATLAS_H) / ATLAS); const g = c.getContext('2d')!; g.scale(size / ATLAS, size / ATLAS); g.fillStyle = '#d9d2c2'; g.fillRect(0, 0, ATLAS, ATLAS_H);
   for (const [k, fn] of Object.entries(draw)) { const [x, y, w, h] = ART[k as ArtKey]; g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.translate(x, y); fn!(g, w, h, D); g.restore(); }
   return c;
