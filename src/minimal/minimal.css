@@ -66,8 +66,8 @@
   & .hero div p { color: var(--dim); }
   & .links { display: flex; flex-wrap: wrap; gap: 0 18px; }
   & .links a { padding: 4px 0; }
-  & .hero .links { padding-top: 12px; }
-  & .hero .links a { color: var(--ink); }
+  /* the colour sits on the line, not on its links: a colour on the links would beat the one they get on the marker */
+  & .hero .links { padding-top: 12px; color: var(--ink); }
 
   /* ---- sections: the name on the left stays in view while its lines go by ---- */
   & .page { font-size: 77px; padding: 56px 0 44px; }
