@@ -1,21 +1,20 @@
 ---
 import { JOURNEY, JOURNEY_FIELDS, JOURNEY_START, type JCard } from '../data/site';
 const LANES = [['edu', 'Education'], ['work', 'Work'], ['ach', 'Achievements']] as const;
-const DEPTH = { 3: 'Went deep', 2: 'Some work', 1: 'Barely started' } as const;
 const lane = (cards: JCard[], k: string) => cards.filter((c) => c.lane === k);
 ---
 <section class="block journey" id="journey" aria-labelledby="journey-title">
   <div class="wrap">
     <div class="sec-head" data-reveal>
       <div><p class="label accent">Journey</p><h2 id="journey-title">How I got <em>here.</em></h2></div>
-      <p>One line from school. In intermediate it split three ways: what I studied, the work I did, and what it earned.</p>
+      <p>I finished school in 2023 and tried five kinds of work alongside college. Hacking is the one I kept.</p>
     </div>
 
     <div class="jmap" id="journey-map" data-scout="journey">
       <svg class="lines" aria-hidden="true">
         <defs><mask id="jm-ink" maskUnits="userSpaceOnUse"><rect x="-400" y="-400" width="8000" height="0" fill="#fff" /></mask></defs>
         <g class="trk"></g>
-        <g class="ink" mask="url(#jm-ink)"></g>
+        <g class="ink" mask="url(#jm-ink)"><g class="l"></g><g class="s"></g></g>
         <g class="fx"></g>
         <g class="heads"></g>
       </svg>
@@ -29,7 +28,6 @@ const lane = (cards: JCard[], k: string) => cards.filter((c) => c.lane === k);
         <p class="when">{JOURNEY_START.when}</p>
         <div class="start-cell">
           <article class="jc l-trunk" data-lane="trunk">
-            <p class="k">Start</p>
             <h3>{JOURNEY_START.title}</h3>
             <p class="body">{JOURNEY_START.body}</p>
           </article>
@@ -43,25 +41,11 @@ const lane = (cards: JCard[], k: string) => cards.filter((c) => c.lane === k);
             <div class={`lane l-${k}`} data-col={k}>
               {lane(row.cards, k).map((c) => (
                 <article class:list={['jc', `l-${k}`, { now: c.now, planned: c.planned }]} data-lane={k} data-merge={c.fix ? '' : undefined}>
-                  {c.short ? (
-                    <details class="more">
-                      <summary>
-                        <span class="k"><span class="sr-only">{name}: </span>{c.kicker}{c.now && <span class="cur-badge">Currently</span>}</span>
-                        <h3>{c.title}</h3>
-                        <span class="short">{c.short}</span>
-                        <span class="chev" aria-hidden="true"></span>
-                      </summary>
-                      <div class="detail"><p class="body">{c.body}</p></div>
-                    </details>
-                  ) : (
-                    <Fragment>
-                      <p class="k"><span class="sr-only">{name}: </span>{c.kicker}{c.now && <span class="cur-badge">Currently</span>}</p>
-                      {c.fix
-                        ? <h3 class="typed" aria-label={`${c.title.replace(c.fix[0], c.fix[0].replace(/\.$/, ''))}, I mean ${c.fix[1]}`}><span class="ta">{c.title.slice(0, c.title.indexOf(c.fix[0]))}</span><s class="tb struck">{c.fix[0]}</s><ins class="tc">{' ' + c.fix[1]}</ins><span class="caret" aria-hidden="true"></span></h3>
-                        : <h3>{c.title}</h3>}
-                      <p class="body">{c.body}</p>
-                    </Fragment>
-                  )}
+                  {c.fix
+                    ? <h3 class="typed" aria-label={`${c.title.replace(c.fix[0], c.fix[0].replace(/\.$/, ''))}, I mean ${c.fix[1]}`}><span class="ta">{c.title.slice(0, c.title.indexOf(c.fix[0]))}</span><s class="tb struck">{c.fix[0]}</s><ins class="tc">{' ' + c.fix[1]}</ins><span class="caret" aria-hidden="true"></span></h3>
+                    : <h3><span class="sr-only">{name}: </span>{c.title}</h3>}
+                  {(c.meta || c.now) && <p class="k">{c.meta}{c.now && <span class="cur-badge">Currently</span>}</p>}
+                  <p class="body">{c.body}</p>
                   {c.links && (
                     <p class="links">
                       {c.links.map(([label, href, kind, id], j) =>
@@ -80,15 +64,10 @@ const lane = (cards: JCard[], k: string) => cards.filter((c) => c.lane === k);
                       <details class="more">
                         <summary>
                           <h3>{f.name}</h3>
-                          <span class="depth" title={DEPTH[f.depth]}><span class="bars" aria-hidden="true"><i></i><i></i><i></i></span><span class="dw">{DEPTH[f.depth]}</span></span>
-                          <span class="chev" aria-hidden="true"></span>
+                          <span class="note">{f.note}</span>
+                          <span class="pm" aria-hidden="true"></span>
                         </summary>
-                        <div class="detail">
-                          <p class="body">{f.body}</p>
-                          {f.path
-                            ? <ol class="tools path" aria-label="Editors, in the order I used them">{f.tools.map((t, j) => <li style={`--i:${j}`} class:list={{ fav: j === f.tools.length - 1 }}>{t}</li>)}</ol>
-                            : <ul class="tools">{f.tools.map((t, j) => <li style={`--i:${j}`}>{t}</li>)}</ul>}
-                        </div>
+                        <div class="detail"><p class="body">{f.body}</p></div>
                       </details>
                     </li>
                   ))}
@@ -113,10 +92,11 @@ const lane = (cards: JCard[], k: string) => cards.filter((c) => c.lane === k);
   .l-fe { --c: var(--fe); } .l-mk { --c: var(--mk); } .l-ve { --c: var(--ve); } .l-gd { --c: var(--gd); } .l-gm { --c: var(--gm); }
 
   .journey h2 em { color: var(--accent); }
-  .jmap { position: relative; --when: 72px; --gap: 24px; --pad: 40px; }
+  .jmap { position: relative; --when: 104px; --gap: 24px; --pad: 40px; }
   .lines { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: 0; }
   .lines :global(path) { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
   .lines :global(circle) { fill: currentColor; stroke: var(--paper); stroke-width: 3; }
+  .lines :global(.knot) { stroke-width: 0; }
   .lines :global(.trk) { opacity: 0.09; }
   .lines :global(.c-trunk) { color: var(--trunk); } .lines :global(.c-edu) { color: var(--edu); } .lines :global(.c-work) { color: var(--work); }
   .lines :global(.c-ach) { color: var(--ach); } .lines :global(.c-plan) { color: var(--plan); }
@@ -142,27 +122,31 @@ const lane = (cards: JCard[], k: string) => cards.filter((c) => c.lane === k);
   .lines :global(.head.on) { opacity: 1; }
   .lines :global(.head .o) { fill: none; stroke: currentColor; stroke-width: 1.5; opacity: 0.4; }
 
-  .lanes, .jrow { position: relative; display: grid; grid-template-columns: var(--when) minmax(0, 1fr) minmax(0, 1.9fr) minmax(0, 1fr); column-gap: var(--gap); }
-  .lanes { list-style: none; margin-bottom: 18px; font: 600 11px var(--mono); letter-spacing: 0.14em; text-transform: uppercase; }
+  .lanes, .jrow { position: relative; display: grid; grid-template-columns: var(--when) minmax(0, 1fr) minmax(0, 1.8fr) minmax(0, 1.15fr); column-gap: var(--gap); }
+  .lanes { list-style: none; margin-bottom: 18px; font-size: 14px; font-weight: 600; }
   .lanes li { padding-left: var(--pad); color: var(--c); }
-  .jrow { padding: 14px 0; z-index: 1; }
-  .jrow.start { padding-bottom: 72px; }
+  .jrow { padding: 22px 0; z-index: 1; }
+  .jrow.start { padding: 0 0 72px; }
   .start-cell { grid-column: 2 / -1; display: flex; justify-content: center; }
-  .start-cell .jc { width: min(420px, 100%); text-align: center; }
-  .when { font: 600 12px var(--mono); color: var(--muted); padding-top: 16px; line-height: 1.5; transition: color 0.4s; }
+  .start-cell .jc { width: min(420px, 100%); text-align: center; padding-bottom: 14px; }
+  .when { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--muted); padding-top: 12px; line-height: 1.5; transition: color 0.4s; }
   .when.cur { color: var(--ok); }
-  .lane { display: flex; flex-direction: column; gap: 12px; padding-left: var(--pad); min-width: 0; }
+  .lane { display: flex; flex-direction: column; gap: 30px; padding-left: var(--pad); min-width: 0; }
 
-  .jc { position: relative; background: var(--card); border: 1px solid var(--rule); border-top: 2px solid var(--c); border-radius: 12px; padding: 15px 18px 17px; }
-  .jc.planned { border-style: dashed; border-top-style: solid; }
-  .jc .k { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 6px; font: 600 10.5px var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--c); }
-  .jc h3 { font-size: 1.45rem; line-height: 1.12; margin-bottom: 6px; }
-  .jc .body { color: var(--soft); font-size: 14.5px; line-height: 1.55; }
-  .cur-badge { display: inline-flex; align-items: center; gap: 6px; color: var(--ok); }
+  /* an entry is text set beside its line. No boxes: the line already says what belongs together */
+  .jc { position: relative; padding: 8px 0; }
+  .jc .k { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; margin: -3px 0 7px; font-size: 14px; color: var(--muted); }
+  .jc h3 { font-size: 1.6rem; line-height: 1.14; margin-bottom: 8px; }
+  .jc .body { color: var(--soft); font-size: 15.5px; line-height: 1.6; max-width: 54ch; }
+  .start-cell .body { margin-inline: auto; }
+  /* the turning point is the one entry set larger than the rest */
+  .jc[data-merge] { padding-block: 14px 18px; }
+  .jc[data-merge] h3 { font-size: clamp(1.9rem, 3vw, 2.5rem); line-height: 1.08; margin-bottom: 12px; }
+  .cur-badge { display: inline-flex; align-items: center; gap: 7px; font-weight: 600; color: var(--ok); }
   .cur-badge::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
-  .links { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 10px; font-size: 13.5px; }
+  .links { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 10px; font-size: 14px; }
   .links a { color: var(--accent-ink); }
-  .hint { margin-top: 8px; font: 500 11px var(--mono); color: var(--muted); }
+  .hint { margin-top: 8px; font-size: 13px; color: var(--muted); }
 
   /* the hacking card's title: "hacking." gets struck out and corrected */
   .typed s { text-decoration: none; background: linear-gradient(currentColor, currentColor) no-repeat 0 58% / 0% 2px; transition: background-size 0.3s var(--ease-out), color 0.3s; }
@@ -172,44 +156,25 @@ const lane = (cards: JCard[], k: string) => cards.filter((c) => c.lane === k);
   .caret.on { display: inline-block; }
   @keyframes j-caret { 50% { opacity: 0; } }
 
-  /* the fields: one card per thread, in the order I went deepest */
-  /* a card shows its one line; tap it and it opens in place. The chevron says it can. */
-  .journey { interpolate-size: allow-keywords; }
-  .more > summary { display: block; position: relative; padding-right: 26px; cursor: pointer; list-style: none; border-radius: 8px; }
+  /* the fields: a plain list, one row per thread, with the fact beside the name. A row opens in place;
+     the script below moves the height, so without it the row simply opens */
+  .fields { list-style: none; margin-top: -8px; }
+  .field { padding: 0; border-top: 1px solid var(--rule); }
+  .field:last-child { border-bottom: 1px solid var(--rule); }
+  .more > summary { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 2px 18px; padding: 13px 34px 13px 0; cursor: pointer; list-style: none; }
   .more > summary::-webkit-details-marker { display: none; }
-  .more > summary:focus-visible { outline: 2px solid var(--c); outline-offset: 6px; }
-  .more > summary h3 { transition: color 0.2s; }
-  .more > summary:hover h3 { color: var(--c); }
-  .short { display: block; color: var(--soft); font-size: 14.5px; line-height: 1.5; }
-  .more[open] .short { display: none; }
-  .chev { position: absolute; right: 2px; top: 4px; width: 9px; height: 9px; border-right: 1.6px solid var(--muted); border-bottom: 1.6px solid var(--muted); rotate: 45deg; transition: rotate 0.3s var(--ease-out), border-color 0.2s; }
-  .more > summary:hover .chev { border-color: var(--c); }
-  .more[open] > summary .chev { rotate: 225deg; translate: 0 4px; }
-  .more::details-content { block-size: 0; overflow: clip; transition: block-size 0.34s var(--ease-out), content-visibility 0.34s allow-discrete; }
-  .more[open]::details-content { block-size: auto; }
-  .detail { padding-top: 2px; }
-  .more[open] .detail { animation: j-open 0.4s var(--ease-out); }
-  @keyframes j-open { from { opacity: 0; translate: 0 -4px; } }
-  @media (prefers-reduced-motion: reduce) { .more::details-content { transition: none; } .more[open] .detail { animation: none; } }
-
-  /* the fields: one compact row per thread, deepest first; open one for the story and the tools */
-  .fields { list-style: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
-  .field { padding: 11px 15px; }
-  .field .more > summary { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; padding-right: 24px; }
-  .field .chev { top: 50%; margin-top: -6px; }
-  .field .more[open] > summary .chev { margin-top: -2px; }
-  .field h3 { font-size: 1.16rem; margin: 0; }
-  .field .body { font-size: 13.8px; margin-top: 8px; }
-  .depth { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); letter-spacing: 0.08em; }
-  .bars { display: inline-flex; gap: 2px; }
-  .bars i { width: 4px; height: 9px; border-radius: 1px; background: var(--rule-strong); transform-origin: 50% 100%; }
-  .d3 .bars i, .d2 .bars i:nth-child(-n + 2), .d1 .bars i:first-child { background: var(--c); }
-  .tools { list-style: none; display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 10px; }
-  .tools li { font: 500 10.5px var(--mono); padding: 3px 7px; border-radius: 6px; border: 1px solid var(--rule); color: var(--muted); }
-  /* the editors in the order I used them, ending on the one I kept */
-  .path li { position: relative; border: 0; padding: 3px 0; }
-  .path li:not(:last-child)::after { content: '→'; margin-left: 7px; color: var(--rule-strong); font-family: var(--sans); }
-  .path li.fav { padding: 3px 8px; border: 1px solid var(--c); border-radius: 6px; color: var(--ink); background: color-mix(in srgb, var(--c) 14%, transparent); }
+  .more > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+  .field h3 { font-size: 1.22rem; margin: 0; transition: color 0.2s; }
+  .more > summary:hover h3 { color: var(--accent); }
+  .note { font-size: 14px; color: var(--muted); }
+  /* plus, and minus while the row is open */
+  .pm { position: absolute; right: 6px; top: 50%; width: 13px; height: 13px; margin-top: -6.5px; color: var(--muted); }
+  .pm::before, .pm::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 1.5px; margin-top: -0.75px; background: currentColor; transition: rotate 0.45s cubic-bezier(0.45, 0, 0.15, 1); }
+  .pm::after { rotate: 90deg; }
+  .more[open]:not([data-closing]) > summary .pm::before { rotate: 180deg; }
+  .more[open]:not([data-closing]) > summary .pm::after { rotate: 180deg; }
+  .more > summary:hover .pm { color: var(--accent); }
+  .detail .body { padding: 0 34px 17px 0; }
 
   /* ---------- motion on ---------- */
   /* a card is invisible until its line reaches it; then it is hung on the line (see hang() below) */
@@ -220,12 +185,8 @@ const lane = (cards: JCard[], k: string) => cards.filter((c) => c.lane === k);
   .alive .when.hit:not(.cur) { color: var(--ink); }
   .alive .lanes li { transition: opacity 0.5s var(--ease-out), letter-spacing 0.6s var(--ease-out); }
   .alive .lanes li:not(.hit) { opacity: 0; letter-spacing: 0.4em; }
-  /* inside a card: tools, depth bars and links follow it, one after another */
-  .alive .jc .tools li, .alive .jc .links a { transition: opacity 0.3s var(--ease-out), translate 0.3s var(--ease-out); transition-delay: calc(380ms + var(--i, 0) * 80ms); }
-  .alive .jc:not(.hit) .tools li, .alive .jc:not(.hit) .links a { opacity: 0; translate: 0 5px; transition-delay: 0s; }
-  .alive .bars i { transition: scale 0.3s cubic-bezier(0.3, 1.6, 0.5, 1); transition-delay: 0.45s; }
-  .alive .bars i:nth-child(2) { transition-delay: 0.55s; } .alive .bars i:nth-child(3) { transition-delay: 0.65s; }
-  .alive .jc:not(.hit) .bars i { scale: 1 0; transition-delay: 0s; }
+  .alive .jc .links a { transition: opacity 0.3s var(--ease-out), translate 0.3s var(--ease-out); transition-delay: calc(380ms + var(--i, 0) * 80ms); }
+  .alive .jc:not(.hit) .links a { opacity: 0; translate: 0 5px; transition-delay: 0s; }
   .alive .jc[data-merge] .body { transition: opacity 0.5s var(--ease-out), translate 0.5s var(--ease-out); }
   .alive .jc[data-merge]:not(.told) .body { opacity: 0; translate: 0 8px; }
 
@@ -242,16 +203,13 @@ const lane = (cards: JCard[], k: string) => cards.filter((c) => c.lane === k);
     .start-cell { grid-column: 1; justify-content: flex-start; }
     .start-cell .jc { width: 100%; text-align: left; }
     .alive .jc.l-trunk { transform-origin: 0 20px; }
-    .when { padding-top: 6px; }
+    .when { padding-top: 0; }
     .lane:empty { display: none; }
-    .jc h3 { font-size: 1.35rem; }
+    .lane { gap: 24px; }
     .alive .jc[data-lane] { transform-origin: 0 20px; }
   }
-  /* phones: the bars carry the depth; the words stay for screen readers */
-  @media (max-width: 520px) {
-    .depth .dw { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-    .field h3 { font-size: 1.1rem; }
-  }
+  /* phones: the fact goes under the name */
+  @media (max-width: 520px) { .more > summary { grid-template-columns: minmax(0, 1fr); } }
 </style>
 
 <script>
@@ -266,7 +224,7 @@ const lane = (cards: JCard[], k: string) => cards.filter((c) => c.lane === k);
   const map = root.querySelector<HTMLElement>('#journey-map')!;
   const svg = map.querySelector<SVGSVGElement>('svg.lines')!;
   const trk = svg.querySelector<SVGGElement>('.trk')!;
-  const ink = svg.querySelector<SVGGElement>('.ink')!;
+  const inkL = svg.querySelector<SVGGElement>('.ink .l')!, inkS = svg.querySelector<SVGGElement>('.ink .s')!;
   const fxG = svg.querySelector<SVGGElement>('.fx')!;
   const headsG = svg.querySelector<SVGGElement>('.heads')!;
   const maskRect = svg.querySelector<SVGRectElement>('mask rect')!;
@@ -283,7 +241,8 @@ const lane = (cards: JCard[], k: string) => cards.filter((c) => c.lane === k);
 
   type Box = { x: number; y: number; w: number; h: number };
   type Str = { id: string; c: string; w: number; dash?: string; cls?: string; y0: number; y1: number; x: (y: number) => number; fine?: number };
-  type Mark = { y: number; on: boolean; enter: () => void; leave?: () => void };
+  type Mark = { id: string; y: number; on: boolean; enter: () => void; leave?: () => void };
+  type Shape = { tag: string; cls?: string; at: Record<string, string | number>; kids?: Shape[] };
   let strs: Str[] = [];
   let marks: Mark[] = [];
   const pathEl = new Map<string, SVGPathElement>();
@@ -323,19 +282,20 @@ const lane = (cards: JCard[], k: string) => cards.filter((c) => c.lane === k);
 
   // the lines are measured from where the cards actually sit, so they fit any width or text length
   function build() {
-    const b = map.getBoundingClientRect();
-    const rel = (el: Element): Box => { const r = el.getBoundingClientRect(); return { x: r.left - b.left, y: r.top - b.top, w: r.width, h: r.height }; };
+    const was = new Map(marks.map((m) => [m.id, m.on]));
+    const rel = (el: HTMLElement): Box => { const r = measure(el); return { ...r, y: r.y + (shift.get(el) ?? 0) }; };
     const narrow = matchMedia('(max-width: 900px)').matches;
     const of = (k: string) => cards.filter((c) => c.dataset.lane === k);
     const pinY = (r: Box) => r.y + (narrow ? 20 : 24);
     const X: Record<string, number> = narrow ? { edu: 10, work: 26, ach: 42 } : Object.fromEntries(laneHeads.map((li) => [li.dataset.col!, rel(li).x + 13]));
     const cardX = narrow ? 54 : 0;
-    H = map.offsetHeight;
+    H = seen ? seenH : map.offsetHeight;
     strs = [];
     marks = [];
-    let stat = '', fx = '';
-    const pin = (x: number, y: number, c: string, r = 6) => { stat += `<circle class="c-${c}" cx="${x}" cy="${y}" r="${r}"/>`; };
-    const dots = (x1: number, x2: number, y: number, c: string) => { if (x2 - x1 > 10) stat += `<path class="c-${c}" d="M${x1 + 6} ${y} L${x2 - 6} ${y}" stroke-width="1.4" stroke-dasharray="1 5"/>`; };
+    const stat: Shape[] = [], fx: Shape[] = [];
+    const pin = (x: number, y: number, c: string, r = 6) => { stat.push({ tag: 'circle', cls: `c-${c}`, at: { cx: x.toFixed(1), cy: y.toFixed(1), r } }); };
+    const step = (x1: number, x2: number, y: number, c: string) => { stat.push({ tag: 'path', cls: `c-${c}`, at: { d: x2 - x1 > 14 ? `M${(x1 + 6).toFixed(1)} ${y.toFixed(1)} L${(x2 - 8).toFixed(1)} ${y.toFixed(1)}` : 'M0 0', 'stroke-width': 1.4, 'stroke-dasharray': '1 5' } }); };
+    const ring = (cls: string, x: number, y: number, r: number) => { fx.push({ tag: 'circle', cls, at: { cx: x.toFixed(1), cy: y.toFixed(1), r, 'data-y': y } }); };
 
     // the start: one string out of Matric, splitting three ways
     const startEl = of('trunk')[0], start = rel(startEl);
@@ -385,9 +345,9 @@ const lane = (cards: JCard[], k: string) => cards.filter((c) => c.lane === k);
       const w = depth === 3 ? 2.3 : depth === 2 ? 1.7 : 1.2;
       strs.push({ id: f, c: f, w, dash: depth === 1 ? '3 5' : undefined, y0, y1, x, fine: 3 });
       const fy = pinY(r);
-      dots(x(fy), narrow ? cardX : r.x, fy, f);
-      stat += `<circle class="c-${f}" cx="${x(fy).toFixed(1)}" cy="${fy}" r="2.5" stroke-width="2"/>`;
-      marks.push({ y: fy, on: false, enter: () => { hang(el); pluck(f, fy, depth === 1 ? 4 : 7); }, leave: () => el.classList.remove('hit') });
+      step(x(fy), narrow ? cardX : r.x, fy, f);
+      stat.push({ tag: 'circle', cls: `knot c-${f}`, at: { cx: x(fy).toFixed(1), cy: fy.toFixed(1), r: narrow ? 2.6 : 3.4 } });
+      marks.push({ id: f, y: fy, on: false, enter: () => { hang(el); pluck(f, fy, depth === 1 ? 4 : 7); }, leave: () => el.classList.remove('hit') });
     });
     const plannedI = workEls.findIndex((c) => c.classList.contains('planned'));
     const lastReal = plannedI > 0 ? plannedI - 1 : work.length - 1;
@@ -396,22 +356,21 @@ const lane = (cards: JCard[], k: string) => cards.filter((c) => c.lane === k);
 
     // pins, steps to the cards, and what happens when the pen reaches each card
     const burst = (x: number, y: number, c: string, n: number) => {
-      let s = `<g class="burst c-${c}" data-y="${y}">`;
+      const kids: Shape[] = [];
       for (let i = 0; i < n; i++) {
         const a = (i / n) * Math.PI * 2 + 0.3, ca = Math.cos(a), sa = Math.sin(a);
-        s += `<line x1="${(x + ca * 11).toFixed(1)}" y1="${(y + sa * 11).toFixed(1)}" x2="${(x + ca * 17).toFixed(1)}" y2="${(y + sa * 17).toFixed(1)}" style="--dx:${(ca * 12).toFixed(1)}px;--dy:${(sa * 12).toFixed(1)}px"/>`;
+        kids.push({ tag: 'line', at: { x1: (ca * 11).toFixed(1), y1: (sa * 11).toFixed(1), x2: (ca * 17).toFixed(1), y2: (sa * 17).toFixed(1), style: `--dx:${(ca * 12).toFixed(1)}px;--dy:${(sa * 12).toFixed(1)}px` } });
       }
-      return s + '</g>';
+      fx.push({ tag: 'g', cls: `burst c-${c}`, at: { transform: `translate(${x.toFixed(1)} ${y.toFixed(1)})`, 'data-y': y }, kids });
     };
     (['edu', 'work', 'ach'] as const).forEach((k) => of(k).forEach((el, idx) => {
       const r = rel(el), y = pinY(r);
       const c = el.classList.contains('planned') ? 'plan' : k;
-      dots(X[k], narrow ? cardX : r.x, y, c);
       const big = el === merge;
       pin(X[k], y, c, big ? 8 : narrow ? 5 : 6);
-      if (big) fx += `<circle class="ring big c-${c}" data-y="${y}" cx="${X[k]}" cy="${y}" r="8"/>` + burst(X[k], y, c, 12);
-      if (el.classList.contains('now')) fx += `<circle class="ring live c-${c}" data-y="${y}" cx="${X[k]}" cy="${y}" r="6"/>`;
-      if (k === 'ach') fx += burst(X[k], y, c, 8);
+      if (big) { ring(`ring big c-${c}`, X[k], y, 8); burst(X[k], y, c, 12); }
+      if (el.classList.contains('now')) ring(`ring live c-${c}`, X[k], y, 6);
+      if (k === 'ach') burst(X[k], y, c, 8);
       const enter = () => {
         hang(el, big ? 'drop' : 'swing');
         if (big) {
@@ -431,27 +390,131 @@ const lane = (cards: JCard[], k: string) => cards.filter((c) => c.lane === k);
         if (big) resetTitle();
         if (k === 'ach' && idx === 0) tension(7);
       };
-      marks.push({ y, on: false, enter, leave });
+      marks.push({ id: `${k}${idx}`, y, on: false, enter, leave });
     }));
     // Matric, the lane names at the split, and each year as the pen reaches its row
-    marks.push({ y: start.y - 40, on: false, enter: () => hang(startEl, 'settle'), leave: () => startEl.classList.remove('hit') });
-    marks.push({ y: split + 4, on: false, enter: () => { laneHeads.forEach((li) => li.classList.add('hit')); pluck('edu', split + sweep, 3); pluck('work', split + sweep, 3); }, leave: () => laneHeads.forEach((li) => li.classList.remove('hit')) });
-    whens.forEach((w) => { const y = rel(w).y + 10; marks.push({ y, on: false, enter: () => w.classList.add('hit'), leave: () => w.classList.remove('hit') }); });
+    marks.push({ id: 'start', y: start.y - 40, on: false, enter: () => hang(startEl, 'settle'), leave: () => startEl.classList.remove('hit') });
+    marks.push({ id: 'lanes', y: split + 4, on: false, enter: () => { laneHeads.forEach((li) => li.classList.add('hit')); pluck('edu', split + sweep, 3); pluck('work', split + sweep, 3); }, leave: () => laneHeads.forEach((li) => li.classList.remove('hit')) });
+    whens.forEach((w, i) => { const y = rel(w).y + 10; marks.push({ id: `when${i}`, y, on: false, enter: () => w.classList.add('hit'), leave: () => w.classList.remove('hit') }); });
 
-    // draw: a faint copy of the whole route underneath, the inked strings on top
-    trk.innerHTML = strs.map((s) => `<path class="c-${s.c}" d="${dOf(s, 0, true)}" stroke-width="${s.w}"${s.dash ? ` stroke-dasharray="${s.dash}"` : ''}/>`).join('');
-    ink.innerHTML = strs.map((s) => `<path data-s="${s.id}" class="c-${s.c}${s.cls ? ' ' + s.cls : ''}" d="${dOf(s, 0, true)}" stroke-width="${s.w}"${s.dash ? ` stroke-dasharray="${s.dash}"` : ''}/>`).join('') + stat;
+    // draw: a faint copy of the whole route underneath, the inked strings on top. What is already on the
+    // page is moved, never drawn again, so the dashes keep flowing and the rings keep ringing
+    const line = (s: Str): Shape => ({ tag: 'path', cls: `c-${s.c}`, at: { 'stroke-width': s.w, ...(s.dash ? { 'stroke-dasharray': s.dash } : {}) } });
+    patch(trk, strs.map(line));
+    patch(inkL, strs.map((s) => ({ ...line(s), cls: `c-${s.c}${s.cls ? ' ' + s.cls : ''}` })));
+    patch(inkS, stat);
+    patch(fxG, fx);
+    patch(headsG, strs.map((s) => ({ tag: 'g', cls: `head c-${s.c}`, at: {}, kids: FIELDS.includes(s.id)
+      ? [{ tag: 'circle', at: { r: 2.8 } }]
+      : [{ tag: 'circle', cls: 'o', at: { r: 9 } }, { tag: 'circle', at: { r: 4.5 } }] })));
     pathEl.clear();
-    ink.querySelectorAll<SVGPathElement>('[data-s]').forEach((p) => pathEl.set(p.dataset.s!, p));
-    fxG.innerHTML = fx;
-    fxG.querySelectorAll<SVGElement>('[data-y]').forEach((el) => {
-      const y = Number(el.dataset.y);
-      marks.push({ y, on: false, enter: () => el.classList.add('hit'), leave: () => el.classList.remove('hit') });
-    });
-    headsG.innerHTML = strs.map((s) => (FIELDS.includes(s.id)
-      ? `<g class="head c-${s.c}" data-s="${s.id}"><circle r="2.8"/></g>`
-      : `<g class="head c-${s.c}" data-s="${s.id}"><circle class="o" r="9"/><circle r="4.5"/></g>`)).join('');
+    strs.forEach((s, i) => { pathEl.set(s.id, inkL.children[i] as SVGPathElement); moved.add(s.id); });
+    [...fxG.children].forEach((el, i) => marks.push({ id: `fx${i}`, y: Number(fx[i].at['data-y']), on: false, enter: () => el.classList.add('hit'), leave: () => el.classList.remove('hit') }));
+    marks.forEach((m) => { m.on = was.get(m.id) ?? false; });
     marks.sort((a, b) => a.y - b.y);
+  }
+  const moved = new Set<string>(); // strings whose shape has to be written again
+
+  // bring what is drawn in line with a list of shapes, touching only what differs
+  function patch(g: Element, list: Shape[]) {
+    list.forEach((s, i) => {
+      let el = g.children[i] as SVGElement | undefined;
+      const key = s.tag + '.' + (s.cls ?? '');
+      if (!el || el.dataset.key !== key) {
+        const fresh = document.createElementNS('http://www.w3.org/2000/svg', s.tag) as SVGElement;
+        fresh.dataset.key = key;
+        if (s.cls) fresh.setAttribute('class', s.cls);
+        el ? el.replaceWith(fresh) : g.append(fresh);
+        el = fresh;
+      }
+      for (const [k, v] of Object.entries(s.at)) if (el.getAttribute(k) !== String(v)) el.setAttribute(k, String(v));
+      if (s.kids) patch(el, s.kids);
+    });
+    while (g.children.length > list.length) g.lastElementChild!.remove();
+  }
+
+  // where an entry sits in the layout, without the swing or the shift it is being drawn with
+  const swinging = new Set<HTMLElement>();
+  const shift = new Map<HTMLElement, number>();
+  let seen: Map<HTMLElement, Box> | null = null, seenH = 0; // one frame's measurements, taken before anything is written
+  function measure(el: HTMLElement): Box {
+    const known = seen?.get(el);
+    if (known) return known;
+    if (swinging.has(el)) {
+      let x = 0, y = 0;
+      for (let n: HTMLElement | null = el; n && n !== map; n = n.offsetParent as HTMLElement | null) { x += n.offsetLeft; y += n.offsetTop; }
+      return { x, y, w: el.offsetWidth, h: el.offsetHeight };
+    }
+    const b = map.getBoundingClientRect(), r = el.getBoundingClientRect();
+    return { x: r.left - b.left, y: r.top - b.top - (shift.get(el) ?? 0), w: r.width, h: r.height };
+  }
+
+  /* ---------- a field opens and closes ----------
+     The height is a spring that starts from rest, so nothing sets off at full speed, and it can be
+     turned round halfway. Everything below is pushed along, the far end a moment after the near end,
+     and the strings are measured from the cards in the same frame, so the two never come apart. */
+  type Fold = { box: HTMLElement; h: number; v: number; to: number; full: number };
+  const folds = new Map<HTMLDetailsElement, Fold>();
+  let past: { t: number; y: number[] }[] = [], from = 0, settle = 0, before = 0;
+  const movers = [...cards, ...whens];
+  function toggle(d: HTMLDetailsElement) {
+    const box = d.querySelector<HTMLElement>('.detail')!;
+    let f = folds.get(d);
+    if (!f) { f = { box, h: d.open ? box.offsetHeight : 0, v: 0, to: 0, full: 0 }; folds.set(d, f); }
+    const opening = !d.open || d.hasAttribute('data-closing');
+    if (opening) { d.open = true; d.removeAttribute('data-closing'); box.style.height = 'auto'; f.full = box.offsetHeight; f.to = f.full; }
+    else { d.dataset.closing = ''; f.full = Math.max(f.full, f.h); f.to = 0; }
+    box.style.overflow = 'clip';
+    draw(f);
+    if (!past.length) { before = 0; from = measure(d.closest<HTMLElement>('.jc')!).y; }
+    settle = 0;
+    const card = d.closest<HTMLElement>('.jc')!;
+    pluck(card.dataset.lane!, measure(card).y + 24, opening ? 5 : 3);
+    wake();
+  }
+  function draw(f: Fold) {
+    const p = f.full ? f.h / f.full : 0;
+    f.box.style.height = `${Math.max(0, f.h).toFixed(2)}px`;
+    f.box.style.opacity = sm((p - 0.2) / 0.7).toFixed(3);
+  }
+  function unfold(now: number) {
+    if (!folds.size && !past.length) return false;
+    let dt = before ? Math.min(0.05, (now - before) / 1000) : 1 / 60;
+    before = now;
+    for (; dt > 0; dt -= 0.004) {
+      const s = Math.min(dt, 0.004);
+      for (const f of folds.values()) { f.v += (130 * (f.to - f.h) - 22.8 * f.v) * s; f.h += f.v * s; }
+    }
+    for (const [d, f] of folds) {
+      if (Math.abs(f.to - f.h) < 0.1 && Math.abs(f.v) < 2) {
+        if (f.to === 0) d.open = false;
+        d.removeAttribute('data-closing');
+        f.box.removeAttribute('style');
+        folds.delete(d);
+      } else draw(f);
+    }
+    const boxes = new Map([...movers, ...laneHeads].map((m) => [m, measure(m)]));
+    seenH = map.offsetHeight;
+    seen = boxes;
+    const y = movers.map((m) => boxes.get(m)!.y);
+    past.push({ t: now, y });
+    while (past.length > 2 && past[1].t < now - 200) past.shift();
+    let still = true;
+    movers.forEach((m, i) => {
+      const at = now - Math.min(150, Math.max(0, y[i] - from) * 0.15);
+      let k = past.length - 1;
+      while (k > 0 && past[k].t > at) k--;
+      const a = past[k], b = past[Math.min(k + 1, past.length - 1)];
+      const u = b.t > a.t ? Math.min(1, Math.max(0, (at - a.t) / (b.t - a.t))) : 1;
+      const off = a.y[i] + (b.y[i] - a.y[i]) * u - y[i];
+      if (Math.abs(off) < 0.05) { shift.delete(m); m.style.translate = ''; }
+      else { shift.set(m, off); m.style.translate = `0 ${off.toFixed(2)}px`; still = false; }
+    });
+    settle = folds.size || !still ? 0 : settle + 1;
+    if (settle > 2) past = [];
+    build();
+    seen = null;
+    return true;
   }
 
   /* ---------- cards hang on their string ----------
@@ -466,7 +529,9 @@ const lane = (cards: JCard[], k: string) => cards.filter((c) => c.lane === k);
         ? [{ opacity: 0, transform: 'scale(0.94)' }, { opacity: 1, transform: 'scale(1.01)', offset: 0.6 }, { opacity: 1, transform: 'none' }]
         : [{ opacity: 0, transform: 'rotate(-5deg) translateX(-6px)' }, { opacity: 1, transform: 'rotate(1.6deg)', offset: 0.34 },
            { transform: 'rotate(-0.6deg)', offset: 0.6 }, { transform: 'rotate(0.2deg)', offset: 0.8 }, { opacity: 1, transform: 'none' }];
-    el.animate(k, { duration: how === 'swing' ? 1050 : 750, easing: 'cubic-bezier(0.25, 0.8, 0.3, 1)' });
+    swinging.add(el);
+    const a = el.animate(k, { duration: how === 'swing' ? 1050 : 750, easing: 'cubic-bezier(0.25, 0.8, 0.3, 1)' });
+    a.onfinish = a.oncancel = () => swinging.delete(el);
   }
 
   // the achievements string: slack until the first win; going taut overshoots and settles, like a rope pulled straight
@@ -508,6 +573,8 @@ const lane = (cards: JCard[], k: string) => cards.filter((c) => c.lane === k);
   let raf = 0;
   const goal = () => innerHeight * 0.86 - map.getBoundingClientRect().top;
   function frame(now: number) {
+    const folding = unfold(now);
+    const back = read.goal < read.y - 0.5; // only scrolling up takes an entry off its string again
     read.y += (read.goal - read.y) * 0.2;
     if (Math.abs(read.goal - read.y) < 0.5) read.y = read.goal;
     const Y = read.y;
@@ -515,7 +582,7 @@ const lane = (cards: JCard[], k: string) => cards.filter((c) => c.lane === k);
     // marks: cards, rings, years, the lane names
     for (const m of marks) {
       const on = Y >= m.y;
-      if (on !== m.on) { m.on = on; on ? m.enter() : m.leave?.(); }
+      if (on !== m.on && (on || back)) { m.on = on; on ? m.enter() : m.leave?.(); }
     }
     // slack spring
     let sagMoving = false;
@@ -532,17 +599,25 @@ const lane = (cards: JCard[], k: string) => cards.filter((c) => c.lane === k);
     for (const s of strs) {
       const p = pathEl.get(s.id)!;
       const live = ringing.has(s.id);
-      if (live || p.dataset.live) { p.setAttribute('d', dOf(s, now, !live)); live ? (p.dataset.live = '1') : delete p.dataset.live; }
+      if (live || p.dataset.live || moved.has(s.id)) { p.setAttribute('d', dOf(s, now, !live)); live ? (p.dataset.live = '1') : delete p.dataset.live; }
     }
+    flat();
     // pen tips on every string the reading line is crossing
-    headsG.querySelectorAll<SVGGElement>('.head').forEach((h) => {
-      const s = strs.find((q) => q.id === h.dataset.s)!;
+    [...headsG.children].forEach((h, i) => {
+      const s = strs[i];
       const on = Y > s.y0 + 2 && Y < s.y1 - 2 && Math.abs(read.goal - read.y) > 0.5;
       h.classList.toggle('on', on);
       if (on) h.setAttribute('transform', `translate(${(s.x(Y) + wobble(s, Y, now)).toFixed(1)} ${Y.toFixed(1)})`);
     });
-    raf = read.y !== read.goal || plucks.length || sagMoving ? requestAnimationFrame(frame) : 0;
+    raf = folding || read.y !== read.goal || plucks.length || sagMoving ? requestAnimationFrame(frame) : 0;
   }
+  // the faint route underneath never rings, so it is only written when something moved
+  function flat() {
+    if (!moved.size) return;
+    strs.forEach((s, i) => trk.children[i].setAttribute('d', dOf(s, 0, true)));
+    moved.clear();
+  }
+  function still() { strs.forEach((s) => pathEl.get(s.id)!.setAttribute('d', dOf(s, 0, true))); flat(); }
   function wake() { if (!raf && alive) raf = requestAnimationFrame(frame); }
 
   // sweeping the mouse across a string plucks it, harder the faster you go
@@ -569,40 +644,35 @@ const lane = (cards: JCard[], k: string) => cards.filter((c) => c.lane === k);
     maskRect.setAttribute('height', String(1e5));
     cards.forEach((c) => c.classList.add('hit'));
     sag.v = sag.to = 0; pathEl.get('ach-slack')?.classList.add('taut');
-    pathEl.get('ach-slack')?.setAttribute('d', dOf(strs.find((s) => s.id === 'ach-slack')!, 0, true));
+    still();
     finalTitle();
   } else {
     // landing below the section (a reload, a link to #contact): everything above is already told
     read.y = read.goal = goal();
-    if (read.y > H) { marks.forEach((m) => { m.on = true; }); cards.forEach((c) => c.classList.add('hit')); laneHeads.forEach((l) => l.classList.add('hit')); whens.forEach((w) => w.classList.add('hit')); sag.v = sag.to = 0; pathEl.get('ach-slack')?.classList.add('taut'); finalTitle(); }
+    if (read.y > H) { marks.forEach((m) => { m.on = true; }); fxG.querySelectorAll('.ring.live').forEach((el) => el.classList.add('hit')); cards.forEach((c) => c.classList.add('hit')); laneHeads.forEach((l) => l.classList.add('hit')); whens.forEach((w) => w.classList.add('hit')); sag.v = sag.to = 0; pathEl.get('ach-slack')?.classList.add('taut'); finalTitle(); }
     wake();
     addEventListener('scroll', () => { read.goal = goal(); wake(); }, { passive: true });
   }
-  // the strings follow the cards: whenever the map changes size (a card opening, fonts arriving,
-  // a new width) they are re-measured on the next frame, so they stay attached while a card animates open
+  // the strings follow the cards: when the map changes size (fonts arriving, a new width) they are
+  // measured again on the next frame. While a field opens, unfold() already does that in every frame
   let rq = 0;
   const relayout = () => {
     rq = 0;
+    if (past.length) return;
     build();
-    // keep what has already been told; only what is still ahead waits for the pen
-    marks.forEach((m) => { m.on = alive && read.y >= m.y; });
     if (sag.to === 0) pathEl.get('ach-slack')?.classList.add('taut');
-    if (!alive) maskRect.setAttribute('height', String(1e5));
+    if (!alive) { maskRect.setAttribute('height', String(1e5)); still(); }
     wake();
   };
   new ResizeObserver(() => { if (!rq) rq = requestAnimationFrame(relayout); }).observe(map);
   document.fonts?.ready.then(() => { if (!rq) rq = requestAnimationFrame(relayout); });
 
-  // opening a card gives its string a small pluck, as if the card was tugged
-  map.addEventListener('toggle', (e) => {
-    const card = (e.target as HTMLElement).closest<HTMLElement>('.jc[data-lane]');
-    if (!card || !(e.target as HTMLDetailsElement).open) return;
-    const k = card.dataset.lane!;
-    const y = card.getBoundingClientRect().top - map.getBoundingClientRect().top + (matchMedia('(max-width: 900px)').matches ? 20 : 24);
-    if (FIELDS.includes(k)) { pluck(k, y, 6); return; }
-    const s = strs.find((q) => (q.id === k || q.id.startsWith(k + '-')) && Math.abs(q.y1 - y) < 4);
-    if (s) pluck(s.id, Math.max(s.y0 + 10, y - 60), 6);
-  }, true);
+  if (alive) map.addEventListener('click', (e) => {
+    const head = (e.target as HTMLElement).closest('summary');
+    if (!head) return;
+    e.preventDefault();
+    toggle(head.parentElement as HTMLDetailsElement);
+  });
 
   // EC-Council's verify form asks for the certificate ID: copy it on the way out so it is ready to paste
   map.querySelectorAll<HTMLAnchorElement>('a[data-copy]').forEach((a) => {

@@ -103,23 +103,24 @@ export type Lane = 'edu' | 'work' | 'ach';
 // `now` marks what is happening at the moment (labelled "Currently"); `planned` has not started yet (its line is dashed)
 // `fix`: [the part of the title that gets struck out, what replaces it]
 // `short`: the one line shown before the card is opened; cards without it always show their full text
-export type JCard = { lane: Lane; kicker: string; title: string; short?: string; body: string; links?: StopLink[]; now?: boolean; planned?: boolean; fix?: [string, string] };
+export type JCard = { lane: Lane; kicker: string; title: string; short?: string; body: string; meta?: string; links?: StopLink[]; now?: boolean; planned?: boolean; fix?: [string, string] };
 export type JRow = { when: string; cards: JCard[]; fields?: boolean };
 // the fields tried before security. depth: 3 went deep, 2 worked on it a bit, 1 barely started.
-// It sets the card's size and how heavy its thread is on the line.
-export type Field = { key: string; name: string; depth: 1 | 2 | 3; body: string; tools: string[]; path?: boolean };
+// It only sets how heavy the thread is on the line. `note` is the fact shown beside the name, `body` opens under it.
+// `meta` is the small line under a title in the Journey: only for a fact the title and the year do not already say.
+export type Field = { key: string; name: string; depth: 1 | 2 | 3; note: string; body: string };
 export const JOURNEY_FIELDS: Field[] = [
-  { key: 'fe', name: 'Front-end development', depth: 3, body: 'Responsive pages, from layout to interaction.', tools: ['HTML', 'CSS', 'Bootstrap', 'JavaScript'] },
-  { key: 'mk', name: 'Digital marketing', depth: 3, body: 'Ad campaigns for two clients abroad and for local businesses.', tools: ['Google Ads', 'Meta Ads', 'TikTok Ads'] },
-  { key: 've', name: 'Video editing', depth: 3, body: 'Started on Premiere Pro and tried most editors after it. DaVinci Resolve is still what I open for my own edits.', tools: ['Premiere Pro', 'After Effects', 'CapCut and others', 'DaVinci Resolve'], path: true },
-  { key: 'gd', name: 'Graphic design', depth: 2, body: 'Worked on it a bit, enough to find my way around both.', tools: ['Photoshop', 'Canva'] },
-  { key: 'gm', name: 'Game development', depth: 1, body: "My PC was not good enough for the bigger engines, so I tried Godot and followed a YouTube tutorial to make a game. Not for me either.", tools: ['Godot'] },
+  { key: 'fe', name: 'Front-end development', depth: 3, note: 'Responsive pages', body: 'Built with HTML, CSS, Bootstrap and JavaScript.' },
+  { key: 'mk', name: 'Digital marketing', depth: 3, note: 'Two clients abroad', body: 'Ad campaigns for them and for local businesses, on Google Ads, Meta Ads and TikTok Ads.' },
+  { key: 've', name: 'Video editing', depth: 3, note: 'DaVinci Resolve', body: 'Started on Premiere Pro, then After Effects, CapCut and most of the others. DaVinci Resolve is still what I open for my own edits.' },
+  { key: 'gd', name: 'Graphic design', depth: 2, note: 'Photoshop and Canva', body: 'Worked on it a bit, enough to find my way around both.' },
+  { key: 'gm', name: 'Game development', depth: 1, note: 'Godot, with a tutorial', body: 'My PC was not good enough for the bigger engines, so I tried Godot and followed a YouTube tutorial to make a game. Not for me either.' },
 ];
 export const JOURNEY_START = { when: '2023', title: 'Matric', body: 'Finished school and went straight into intermediate.' };
 export const JOURNEY: JRow[] = [
   { when: '2023 – 2025', fields: true, cards: [
-    { lane: 'edu', kicker: 'Intermediate', title: 'ICS, Al-Hayat College', short: 'Computer science, finished with 87%.', body: 'Computer science, finished with 87%. Outside class I kept trying other skills to see which one would stick.' },
-    { lane: 'work', kicker: 'Alongside ICS', title: 'Five fields, real work', short: 'Own projects and client work, before security.', body: 'My own projects and client work. Three I went deep into, one I worked on a bit, one barely got started.' },
+    { lane: 'edu', kicker: 'Intermediate', meta: 'Intermediate', title: 'ICS, Al-Hayat College', short: 'Computer science, finished with 87%.', body: 'Computer science, finished with 87%. Outside class I kept trying other skills to see which one would stick.' },
+    { lane: 'work', kicker: 'Alongside ICS', title: 'Five fields before security', short: 'Own projects and client work, before security.', body: 'My own projects and client work. I went deep into the first three, worked on design a bit, and barely got started with games.' },
   ] },
   { when: '2025', cards: [
     { lane: 'work', kicker: 'The one that stuck', title: "Fine. Let's try hacking.", fix: ['hacking.', 'penetration testing.'], body: 'Five fields in, none of them felt like mine, so I thought: why not hacking? Then I found out the corporate world calls it penetration testing. So I checked that out, and here I am.' },
@@ -128,17 +129,17 @@ export const JOURNEY: JRow[] = [
     { lane: 'work', kicker: 'Practice', title: 'Labs and public CTFs', short: 'TryHackMe, Hack The Box, PicoCTF, PortSwigger, Hacker101.', body: 'TryHackMe, Hack The Box, PicoCTF, PortSwigger and Hacker101. Every box I finished became a written report, and the repetitive parts became Python and Bash tools.' },
   ] },
   { when: '2026', cards: [
-    { lane: 'work', kicker: 'Dec 2026 · 8 weeks · Remote', title: 'Cybersecurity Intern, Falcon Nova Solutions', now: true, short: 'Remote, 8 weeks, started 14 Dec 2026.', body: 'Started on 14 December 2026. I support the security team with assessments, vulnerability testing, monitoring and reporting, and security documentation.' },
-    { lane: 'ach', kicker: 'Oct 2026', title: 'CPENT certified', body: 'EC-Council Certified Penetration Testing Professional.',
+    { lane: 'work', kicker: 'Dec 2026 · 8 weeks · Remote', meta: '8 weeks, remote', title: 'Cybersecurity Intern, Falcon Nova Solutions', now: true, short: 'Remote, 8 weeks, started 14 Dec 2026.', body: 'Started on 14 December 2026. I support the security team with assessments, vulnerability testing, monitoring and reporting, and security documentation.' },
+    { lane: 'ach', kicker: 'Oct 2026', meta: 'October', title: 'CPENT certified', body: 'EC-Council Certified Penetration Testing Professional.',
       links: [['Certificate', '/assets/certs/CPENT_Certificate_Farhan_Hussain.pdf', 'file'], ['Verify', 'https://aspen.eccouncil.org/verify', 'out', 'ECC9251076384']] },
-    { lane: 'ach', kicker: 'Nov 2026', title: '1st place, SHINGEKI CTF', body: 'As a team at SHINGEKI CTF 2026 (Faseel Community), 2,950 of 3,550 points.',
+    { lane: 'ach', kicker: 'Nov 2026', meta: 'November', title: '1st place, SHINGEKI CTF', body: 'As a team at SHINGEKI CTF 2026 (Faseel Community), 2,950 of 3,550 points.',
       links: [['Team certificate', '/assets/certs/SHINGEKI_CTF_2026_1st_Place_Team.pdf', 'file'], ['My certificate', '/assets/certs/SHINGEKI_CTF_2026_Participation_Farhan_Hussain.pdf', 'file']] },
-    { lane: 'ach', kicker: 'Dec 2026', title: 'HackTheWeb CTF', body: 'A web security CTF run by Peshawar Pentesters.',
+    { lane: 'ach', kicker: 'Dec 2026', meta: 'December', title: 'HackTheWeb CTF', body: 'A web security CTF run by Peshawar Pentesters.',
       links: [['Certificate', '/assets/certs/HackTheWeb_CTF_2026_Farhan_Hussain.pdf', 'file'], ['Verify', 'https://www.peshawarpentesters.org/verify?id=HTW26-2CPV-2AVK', 'out']] },
   ] },
   { when: 'Next', cards: [
-    { lane: 'edu', kicker: '2027', title: "Bachelor's degree", planned: true, body: 'Starting university at The Islamia University of Bahawalpur.' },
-    { lane: 'work', kicker: 'Next', title: 'Open to work', planned: true, short: 'Junior penetration testing roles.', body: 'One to two years of hands-on offensive security practice, now with team experience, ready for a junior penetration testing role.' },
+    { lane: 'edu', kicker: '2027', title: "Bachelor's degree", planned: true, meta: '2027', body: 'Starting university at The Islamia University of Bahawalpur.' },
+    { lane: 'work', kicker: 'Next', title: 'Open to work', planned: true, short: 'Junior penetration testing roles.', body: 'I am looking for a junior penetration testing role. I have one to two years of hands-on offensive security practice, and now team experience too.' },
   ] },
 ];
 
