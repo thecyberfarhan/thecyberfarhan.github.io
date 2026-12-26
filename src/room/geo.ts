@@ -4,7 +4,7 @@
 //   - in the browser, when the page builds the room
 import { Matrix4, Vector3, Matrix3, Color } from 'three';
 
-export const MAT = { plain: 0, wood: 1, plaster: 2, fabric: 3, art: 4, metal: 5, glow: 6 } as const;
+export const MAT = { plain: 0, wood: 1, plaster: 2, fabric: 3, art: 4, metal: 5, glow: 6, cork: 7, crumple: 8, page: 9, cloth: 10 } as const;
 export type MatName = keyof typeof MAT;
 
 export interface Part {
@@ -35,6 +35,9 @@ export class Builder {
   private open?: P3;
 
   rnd() { this.seed = (this.seed * 1103515245 + 12345) % 2147483648; return this.seed / 2147483648; }
+
+  // something added later: it must not change the grain and the small differences of everything that comes after it
+  aside(fn: () => void, drawn = 0) { const s = this.seed; fn(); this.seed = s; while (drawn--) this.rnd(); } // drawn: how many numbers the thing in its place used to take
 
   part(id: string, fn: () => void, flags: Partial<Part> = {}) {
     const before = this.cur;

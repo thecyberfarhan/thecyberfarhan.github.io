@@ -5,7 +5,7 @@ export type V3 = [number, number, number]; export type Q4 = [number, number, num
 // anything it can lie on or hit: the triangles as they were built, and where that thing is right now
 export interface Solid { id: string; pos: ArrayLike<number>; idx: ArrayLike<number>; p: V3; q: Q4; v?: V3; box?: [V3, V3]; grid?: Grid }
 interface Grid { cells: Map<number, number[]>; seen: Int32Array; turn: number }
-export const PAPER = { home: [-0.62, 0.0475, 0] as V3, r: 0.05 };       // r: no corner of it reaches further out than this
+export const PAPER = { home: [-0.62, 0.0488, 0] as V3, r: 0.05 };       // r: no corner of it reaches further out than this
 export const BIN = { x: -0.86, z: -0.42, r: 0.122, top: 0.299 };
 export const overBin: V3 = [BIN.x, 0.4, BIN.z];
 export const inBin = (c: V3) => Math.hypot(c[0] - BIN.x, c[2] - BIN.z) < BIN.r - 0.02 && c[1] < BIN.top + 0.035 && c[1] > 0.02;
@@ -39,6 +39,9 @@ function around(solids: Solid[], c: V3, r: number, f: (d: number, n: V3, s: Soli
   // the room itself, also where a wall has an opening
   for (const [d, n] of [[c[0] - R.x0, [1, 0, 0]], [R.x1 - c[0], [-1, 0, 0]], [c[1], [0, 1, 0]], [c[2] - R.z0, [0, 0, 1]], [R.z1 - 0.03 - c[2], [0, 0, -1]]] as [number, V3][]) if (d < r) f(d, n, null);
 }
+
+// Of all the points of a crumpled page only the outermost ones can ever touch anything: those are enough for the sums
+export const outermost = (all: V3[], n = 420): V3[] => { const keep = new Set<number>(); for (let i = 0; i < n; i++) { const y = 1 - (2 * (i + 0.5)) / n, c = Math.sqrt(1 - y * y), a = i * 2.39996, x = c * Math.sin(a), z = c * Math.cos(a); let m = -1, k = 0; all.forEach((p, j) => { const d = p[0] * x + p[1] * y + p[2] * z; if (d > m) { m = d; k = j; } }); keep.add(k); } return [...keep].map((k) => all[k]); };
 
 /** corners: the corners of the paper, seen from its middle */
 export function createPaper(corners: V3[], solids: () => Solid[]) {

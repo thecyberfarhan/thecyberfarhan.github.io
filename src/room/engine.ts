@@ -9,9 +9,11 @@ import { loadFonts, paintArt, paintSpine, paintCover } from './art';
 import { paintTown } from './town';
 import { createZoom } from './zoom';
 import { createRays } from './rays';
+import { bookShape } from './book';
+import { fine, fineTexture } from './fine';
 import { createMonitor } from './monitor';
 import { FS as GRASS, type Picture } from './os/live';
-import { createPaper, inBin, overBin, BIN, PAPER, type Solid, type V3, type Q4 } from './paper';
+import { createPaper, outermost, inBin, overBin, BIN, PAPER, type Solid, type V3, type Q4 } from './paper';
 import bake from './bake.json';
 import type { RoomData } from './types';
 
@@ -57,12 +59,13 @@ export async function createEngine(canvas: HTMLCanvasElement, D: RoomData, o: En
   const files = Promise.all([
     ...['sun', 'sky', 'strip', 'crt', 'door', 'lamp'].map((n) => step(lightTex(n), 0.1)), step(o.file('charts.bin').then((r) => r.arrayBuffer()), 0.05),
   ]) as unknown as Promise<[THREE.Texture, THREE.Texture, THREE.Texture, THREE.Texture, THREE.Texture, THREE.Texture, ArrayBuffer]>, fonts = step(loadFonts(), 0.05); files.catch(() => { /* seen where it is awaited */ });
-  const pause = () => new Promise((r) => setTimeout(r));
+  // lets the page breathe between two pieces of work. Not with a timer: browsers make those wait 4 ms each once there are a few in a row
+  const line = new MessageChannel(), waiting: (() => void)[] = []; line.port1.onmessage = () => waiting.shift()?.(); const pause = () => new Promise<void>((r) => { waiting.push(r); line.port2.postMessage(0); });
   // the six light pictures travel as six files and are looked up as two: four of them in the colours of one picture, the other two in the next.
   // Copied dot for dot, so nothing changes but the work: two look-ups for every point of the room instead of six
   const packed = () => new THREE.WebGLRenderTarget(bake.size, bake.size, { depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false }), lightA = packed(), lightB = packed();
   const mats: THREE.ShaderMaterial[] = [], maps = { a: lightA.texture, b: lightB.texture }, base = roomMaterial(maps), bookMat = share(roomMaterial(maps));
-  function share(m: THREE.ShaderMaterial) { for (const k of Object.keys(base.uniforms)) if (!['uHover', 'uPick', 'uArt', 'uGone', 'uBoost'].includes(k)) m.uniforms[k] = base.uniforms[k]; mats.push(m); return m; }
+  function share(m: THREE.ShaderMaterial) { for (const k of Object.keys(base.uniforms)) if (!['uHover', 'uPick', 'uArt', 'uGone', 'uBoost'].includes(k)) m.uniforms[k] = base.uniforms[k]; Object.assign(m.defines, base.defines); mats.push(m); return m; }
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)), qs = new THREE.Scene(), qc = new THREE.Camera(); quad.frustumCulled = false; qs.add(quad);
   // ---- the last steps: glow, film-style tone, edges and grain
   const vs = `varying vec2 u; void main(){ u = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
@@ -115,14 +118,14 @@ export async function createEngine(canvas: HTMLCanvasElement, D: RoomData, o: En
   const rects = new Uint16Array(charts); if (rects.length !== b.charts.length * 4) throw new Error('charts.bin does not match scene.ts: run npm run room:bake');
   await pause(); did(0.08);
   const meshes = new Map<string, THREE.Mesh>(), pivots = new Map<string, THREE.Vector3>(), rest = new Map<string, THREE.Vector3>(); const size = bake.size;
-  const lmUv = (ci: number, u: number, v: number): [number, number] => { const [x, y, w, h] = rects.subarray(ci * 4, ci * 4 + 4); return [(x + 0.5 + u * (w - 1)) / size, (y + 0.5 + v * (h - 1)) / size]; };
+  const lmUv = (ci: number, u: number, v: number): [number, number] => { const k = ci * 4; return [(rects[k] + 0.5 + u * (rects[k + 2] - 1)) / size, (rects[k + 1] + 0.5 + v * (rects[k + 3] - 1)) / size]; };
   // what is near is drawn first, so what it hides costs nothing. The walls come after everything that stands in front of them, the street last of all
   const LATE: Record<string, number> = { desk: 1, shelf: 1, bed: 1, stand: 1, curtain: 1, window: 2, shell: 3 };
   const FIXED = new Set(['shell', 'desk', 'window', 'bed', 'cables', 'shelf', 'curtain', 'stand']);
   for (const p of b.parts) {
     if (p.hidden || p.ghost) continue;
     const g = new THREE.BufferGeometry(), n = p.pos.length / 3, lm = new Float32Array(n * 2);
-    for (let i = 0; i < n; i++) { const q = lmUv(p.chart[i], p.lm[i * 2], p.lm[i * 2 + 1]); lm[i * 2] = q[0]; lm[i * 2 + 1] = q[1]; }
+    for (let i = 0; i < n; i++) { const k = p.chart[i] * 4; lm[i * 2] = (rects[k] + 0.5 + p.lm[i * 2] * (rects[k + 2] - 1)) / size; lm[i * 2 + 1] = (rects[k + 1] + 0.5 + p.lm[i * 2 + 1] * (rects[k + 3] - 1)) / size; } // the same as lmUv, without making a pair for each of a hundred thousand points
     g.setAttribute('position', new THREE.Float32BufferAttribute(p.pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(p.nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(p.uv, 2));
     g.setAttribute('lm', new THREE.BufferAttribute(lm, 2)); g.setAttribute('tint', new THREE.Float32BufferAttribute(p.col, 3)); g.setAttribute('mat', new THREE.BufferAttribute(new Uint8Array(p.mat), 4, true)); g.setIndex(p.idx);
     g.computeBoundingBox(); const c = g.boundingBox!.getCenter(new THREE.Vector3()); c.y = g.boundingBox!.min.y;
@@ -141,7 +144,7 @@ export async function createEngine(canvas: HTMLCanvasElement, D: RoomData, o: En
     const W = D.writeups, n = W.length, per = Math.ceil(n / 2), room = S.bx1 - S.bx0, Q = o.phone ? 1 : 2, cw = Math.floor((2048 * Q) / per), chh = 512 * Q, info: { x: number; y: number; z: number; t: number; h: number; dp: number; color: string }[] = [];
     const cv = document.createElement('canvas'); cv.width = 2048 * Q; cv.height = 1024 * Q; const c = cv.getContext('2d')!;
     const pos: number[] = [], nor: number[] = [], uv: number[] = [], lm: number[] = [], col: number[] = [], mat: number[] = [], bk: number[] = [], idx: number[] = []; let s = 5; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
-    const face = (q: number[][], nn: number[], uvs: number[][], lms: number[][], cc: number[], m: number[], id: number) => { const k = pos.length / 3; q.forEach((p, i) => { pos.push(...p); nor.push(...nn); uv.push(...uvs[i]); lm.push(...lms[i]); col.push(...cc); mat.push(...m); bk.push(id); }); idx.push(k, k + 1, k + 2, k, k + 2, k + 3); };
+    const face = (q: number[][], nn: number[][], uvs: number[][], lms: number[][], cc: number[][], m: number[], id: number) => { const k = pos.length / 3; for (let i = 0; i < 4; i++) { const p = q[i], a = nn[i], c = cc[i]; pos.push(p[0], p[1], p[2]); nor.push(a[0], a[1], a[2]); uv.push(uvs[i][0], uvs[i][1]); lm.push(lms[i][0], lms[i][1]); col.push(c[0], c[1], c[2]); mat.push(m[0], m[1], m[2], m[3]); bk.push(id); } idx.push(k, k + 1, k + 2, k, k + 2, k + 3); };
     const ghost = [0, 1].map((i) => b.charts.findIndex((q) => b.parts[q.part].id === `books-light${i}`));
     for (const row of [0, 1]) {
       const list = W.slice(row * per, row * per + per), ws = list.map(() => 0.8 + rnd() * 0.5), used = Math.min(room, list.length * 0.036), sum = ws.reduce((a, x) => a + x, 0); let x = S.bx0 + 0.01;
@@ -151,10 +154,12 @@ export async function createEngine(canvas: HTMLCanvasElement, D: RoomData, o: En
         // spine: cloth in the colour of the difficulty, with the title, where the box is from, and one mark per step of difficulty
         const px = i * cw, py = row * chh, dark = new THREE.Color(w.tone).lerp(new THREE.Color(['#8a8172', '#3b3f45', '#b9a88a'][Math.floor(rnd() * 3)]), rnd() * 0.3).multiplyScalar(0.62 + rnd() * 0.36); paintSpine(c, w, px, py, cw, chh, `#${dark.getHexString()}`, Math.floor(rnd() * 3)); info[id] = { x: (x0 + x1) / 2, y: y0, z, t: x1 - x0, h, dp, color: `#${dark.getHexString()}` };
         const TW = 2048 * Q, TH = 1024 * Q, U0 = px / TW, U1 = (px + cw) / TW, V1 = 1 - py / TH, V0 = 1 - (py + chh) / TH;
-        const L = (X: number, Y: number) => lmUv(ghost[1 - row], (X - S.bx0) / room, Math.min(1, Math.max(0, (Y - y0) / 0.28))); const art = [MAT.art, 70, 0, 0], pg = [MAT.plain, 20, 0, 0], tone = [dark.r, dark.g, dark.b], y1 = y0 + h;
-        face([[x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z]], [0, 0, 1], [[U0, V0], [U1, V0], [U1, V1], [U0, V1]], [L(x0, y0), L(x1, y0), L(x1, y1), L(x0, y1)], tone, art, id);
-        const top = L((x0 + x1) / 2, y1 + 0.01); face([[x0, y1, z], [x1, y1, z], [x1, y1, zb], [x0, y1, zb]], [0, 1, 0], [[0, 0], [1, 0], [1, 1], [0, 1]], [top, top, top, top], [0.55, 0.5, 0.4], pg, id);
-        for (const [X, sx] of [[x0, -1], [x1, 1]]) { const e = L(X, y0 + h * 0.9); face([[X, y0, z], [X, y0, zb], [X, y1, zb], [X, y1, z]], [sx, 0, 0], [[0, 0], [1, 0], [1, 1], [0, 1]], [e, e, e, e], tone.map((q) => q * 0.55), pg, id); }
+        const L = (X: number, Y: number) => lmUv(ghost[1 - row], (X - S.bx0) / room, Math.min(1, Math.max(0, (Y - y0) / 0.28))), tone = [dark.r, dark.g, dark.b], old = (Math.sin(id * 12.9898) * 43758.5453) % 1 * 0.5 + 0.5, leaf = [0.52 - 0.05 * old, 0.475 - 0.1 * old, 0.375 - 0.16 * old], strip = dark.r > dark.g ? [0.56, 0.5, 0.38] : [0.42, 0.07, 0.05];
+        const cx = (x0 + x1) / 2, end = i === 0 ? -1 : i === list.length - 1 ? 1 : 0; for (const f of bookShape(x1 - x0, h, dp, { steps: 6, squeezed: !end })) {
+          const spine = f.side === 'spine', side = f.side === 'front' ? 1 : f.side === 'cloth' ? -1 : 0, c = f.side === 'page' ? leaf : f.side === 'band' ? (f.uv[0][0] % 2 ? strip : [0.6, 0.54, 0.42]) : f.side === 'inside' ? [0.36, 0.32, 0.25] : f.side === 'edge' ? tone.map((q) => q * 1.12 + 0.012) : tone, m = spine ? [MAT.cloth, 60, 0, 0] : f.side === 'page' ? [MAT.page, 14, 0, 0] : [MAT.fabric, 30, 0, 0];
+          // two boards that touch keep the light out between them. Only the last one in the row can be seen from the side
+          face(f.p.map(([X, Y, Z]) => [cx + X, y0 + Y, z + Z]), f.n, f.uv.map(([u, v]) => (spine ? [U0 + (U1 - U0) * u, V0 + (V1 - V0) * v] : f.side === 'page' ? [u + id * 0.37, v] : [u * 0.15, v * (side ? h : 1)])), f.p.map(([X, Y]) => L(cx + X, y0 + Math.min(Y, h - 0.004))), f.shade.map((q, k) => { const deep = side ? (end === side ? 1 - 0.45 * Math.min(1, -f.p[k][2] / dp) : 0.42) : 1; return c.map((v) => v * q * deep); }), m, id);
+        }
       });
     }
     const g = new THREE.BufferGeometry(); const F = (a: number[], k: number) => new THREE.Float32BufferAttribute(a, k);
@@ -246,7 +251,7 @@ export async function createEngine(canvas: HTMLCanvasElement, D: RoomData, o: En
   const zoom = createZoom((a, d, far) => rays.first(a, d, far, false), () => home().p, () => [...meshes].flatMap(([id, m]) => { if (id === 'books' || !m.visible) return []; const g = m.geometry; if (!g.boundingBox) g.computeBoundingBox(); box3.copy(g.boundingBox!).applyMatrix4(m.matrixWorld); const s = box3.getSize(eyeD); return Math.max(s.x, s.y, s.z) < 0.62 ? [[box3.min.toArray(), box3.max.toArray()] as [P3, P3]] : []; }));
   const stand = (): Pose & { base: true } => { const q = home(), p = zoom.eye(), d = look0(); return { p, l: [p[0] + d[0], p[1] + d[1], p[2] + d[2]], fov: q.fov, base: true }; }; let atBase = true;
   let tween: { a: Pose; b: Pose; t: number; d: number; sway: number; done: () => void } | null = null; const snap = (): Pose => ({ p: pose.p.toArray() as P3, l: pose.l.toArray() as P3, fov: pose.fov });
-  const fly = (b2: Pose, d = 1.4) => new Promise<void>((done) => { tween?.done(); atBase = 'base' in b2; if (o.calm) { set(b2); dirty = 2; done(); return; } tween = { a: snap(), b: b2, t: 0, d, sway: swing.amp, done }; });
+  const fly = (b2: Pose, d = 1.4) => new Promise<void>((done) => { tween?.done(); atBase = 'base' in b2; if (!atBase && !swing.still) void grow(); if (o.calm) { set(b2); dirty = 2; done(); return; } tween = { a: snap(), b: b2, t: 0, d, sway: swing.amp, done }; });
   // straight in front of the glass, as close as the window's shape allows
   const FOV = 34, tan = Math.tan((FOV * Math.PI) / 360), reach = () => Math.max(TUBE.hh / (tan * (portrait() ? 1 : 0.8)), TUBE.hw / (tan * (W / H) * (portrait() ? 1 : 0.94)));
   // a little lower than the middle of the picture, so the buttons under it can be seen
@@ -287,8 +292,11 @@ export async function createEngine(canvas: HTMLCanvasElement, D: RoomData, o: En
   // a phone starts with drawings of half the size, which is plenty from across the room. Once somebody comes close they are drawn again, finer
   let sharp = false, finer = 0; const sharpen = (now = false) => { if (sharp || (!now && zoom.to < 0.9)) return; sharp = true; const old = artTex; artTex = drawing(paintArt(D, 3072)); renderer.initTexture(artTex); base.uniforms.uArt.value = artTex; for (const m of tuned.values()) m.uniforms.uArt.value = artTex; old.dispose(); dirty = 2; };
   // closer to what is under this place of the window, or back out. The panes of the window are as far as anybody can go in that direction
+  let grown = false; const grow = async () => { if (grown) return; grown = true; if (o.phone && !sharp) await new Promise((r) => setTimeout(r, 1000)); /* a phone draws its pictures finer first */ void fineTexture(o.phone ? 512 : 1024, () => new Promise((r) => requestAnimationFrame(() => r()))).then(async (t) => {
+    renderer.initTexture(t); const m = share(roomMaterial(maps)), one = new THREE.Mesh(bookMesh.geometry, m); mats.pop(); m.defines.CLOSE = 1; renderer.setRenderTarget(main); const done = renderer.compileAsync(one, camera, scene); renderer.setRenderTarget(null); await done; // made beside the picture, then everything takes it over at once
+    for (const x of [base, ...mats]) { x.defines.CLOSE = 1; x.needsUpdate = true; } fine.map.value = t; if (o.calm) fine.on.value = 1; dirty = 2; }); }; // the finest detail, made when somebody comes close for the first time (fine.ts)
   function closer(x: number, y: number, amount: number) {
-    if (!atBase) return false; const h = amount > 0 ? sight(x, y) : null, d = ray.ray.direction, a = ray.ray.origin, pane = amount > 0 && !h && d.x < -0.05 ? (WIN.x - a.x) / d.x : 0;
+    if (!atBase) return false; if (amount > 0) void grow(); const h = amount > 0 ? sight(x, y) : null, d = ray.ray.direction, a = ray.ray.origin, pane = amount > 0 && !h && d.x < -0.05 ? (WIN.x - a.x) / d.x : 0;
     const to = h ? h.at : pane > 0 ? (a.clone().addScaledVector(d, pane).toArray() as P3) : null, fine = Math.min(1.7, Math.max(1, (H * Math.min(2, devicePixelRatio || 1)) / 1000)); if (o.phone && !sharp && renderer.capabilities.maxTextureSize >= 4096) { clearTimeout(finer); finer = window.setTimeout(() => sharpen(), 450); } const went = zoom.by(amount, to, o.phone ? 0.6 : 0.36 * Math.sqrt(fine)); if (went) dirty = 2; return went;
   }
   // where a thing is on the page, for somebody who comes closer without a pointer
@@ -303,10 +311,9 @@ export async function createEngine(canvas: HTMLCanvasElement, D: RoomData, o: En
     const cv = document.createElement('canvas'); cv.width = 768; cv.height = 1024; const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 8; const m = share(roomMaterial(maps)); m.uniforms.uArt.value = tx; m.uniforms.uBoost.value = 0.45; let mesh: THREE.Mesh | null = null, i = -1, next = -1, k = 0, want = 0; const from = new THREE.Vector3(), to = new THREE.Vector3(1.2, 1.5, -0.62);
     const build = (n: number) => {
       const B = books.info[n], w = D.writeups[n]; paintCover(cv.getContext('2d')!, w, B.color); tx.needsUpdate = true; mesh?.geometry.dispose(); if (mesh) scene.remove(mesh); const { t, h: hh, dp } = B, pos: number[] = [], nor: number[] = [], uv: number[] = [], col: number[] = [], mat: number[] = [], idx: number[] = [], lm: number[] = [], C = new THREE.Color(B.color), L = lmUv(b.charts.findIndex((q) => b.parts[q.part].id === 'books-light1'), 0.45, 0.35);
-      const f = (q: number[][], nn: number[], uvs: number[][], cc: number[], mm: number[]) => { const a = pos.length / 3; q.forEach((v, j) => { pos.push(...v); nor.push(...nn); uv.push(...uvs[j]); col.push(...cc); mat.push(...mm); lm.push(...L); }); idx.push(a, a + 1, a + 2, a, a + 2, a + 3); }, art = [MAT.art, 70, 0, 0], cloth = [MAT.fabric, 26, 0, 0], page = [MAT.plain, 12, 0, 0], c1 = [C.r, C.g, C.b], cream = [0.62, 0.56, 0.44], U = [[0, 0], [1, 0], [1, 1], [0, 1]], T = t / 2, e = 0.0035;
-      // stands as it does on the shelf: spine to the front (+z), cover to the right (+x)
-      f([[T, 0, 0], [T, 0, -dp], [T, hh, -dp], [T, hh, 0]], [1, 0, 0], U, c1, art); f([[-T, 0, -dp], [-T, 0, 0], [-T, hh, 0], [-T, hh, -dp]], [-1, 0, 0], U, c1, cloth); f([[-T, 0, 0], [T, 0, 0], [T, hh, 0], [-T, hh, 0]], [0, 0, 1], U, c1, cloth);
-      f([[-T + 0.002, hh - e, 0], [T - 0.002, hh - e, 0], [T - 0.002, hh - e, -dp + e], [-T + 0.002, hh - e, -dp + e]], [0, 1, 0], U, cream, page); f([[T - 0.002, e, -dp + e], [-T + 0.002, e, -dp + e], [-T + 0.002, hh - e, -dp + e], [T - 0.002, hh - e, -dp + e]], [0, 0, -1], U, cream, page); f([[-T, 0, -dp], [T, 0, -dp], [T, 0, 0], [-T, 0, 0]], [0, -1, 0], U, c1, cloth);
+      const cc = [C.r, C.g, C.b]; for (const f of bookShape(t, hh, dp, { foot: true, steps: 10 })) { // stands as it does on the shelf: spine to the front (+z), cover to the right (+x)
+        const a = pos.length / 3, art = f.side === 'front', c = f.side === 'page' ? [0.5, 0.44, 0.33] : f.side === 'band' ? (f.uv[0][0] % 2 ? [0.42, 0.07, 0.05] : [0.6, 0.54, 0.42]) : f.side === 'inside' ? [0.36, 0.32, 0.25] : cc, m1 = art ? [MAT.cloth, 60, 0, 0] : f.side === 'page' ? [MAT.page, 14, 0, 0] : [MAT.fabric, 26, 0, 0]; f.p.forEach((v, k) => { pos.push(...v); nor.push(...f.n[k]); uv.push(...(art || f.side === 'page' ? f.uv[k] : [f.uv[k][0] * 0.15, f.uv[k][1] * 0.2])); col.push(...c.map((x) => x * f.shade[k])); mat.push(...m1); lm.push(...L); }); idx.push(a, a + 1, a + 2, a, a + 2, a + 3);
+      }
       const g = new THREE.BufferGeometry(), F = (a: number[], n1: number) => new THREE.Float32BufferAttribute(a, n1); g.setAttribute('position', F(pos, 3)); g.setAttribute('normal', F(nor, 3)); g.setAttribute('uv', F(uv, 2)); g.setAttribute('lm', F(lm, 2)); g.setAttribute('tint', F(col, 3)); g.setAttribute('mat', new THREE.BufferAttribute(new Uint8Array(mat), 4, true)); g.setIndex(idx); mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; scene.add(mesh); from.set(B.x, B.y, B.z); i = n; bookMat.uniforms.uGone.value = n;
     };
     const place = () => { if (!mesh) return; const e = ease(k), out = Math.min(1, e * 2.4), rest1 = Math.max(0, (e - 0.3) / 0.7), a = ease(rest1); mesh.position.set(lerp(from.x, to.x - books.info[i].dp / 2 + 0.0, a), lerp(from.y, to.y - 0, a), lerp(from.z + 0.17 * out, to.z, a)); mesh.rotation.set(-0.1 * a, -Math.PI / 2 * a + 0.16 * a, 0); };
@@ -323,7 +330,7 @@ export async function createEngine(canvas: HTMLCanvasElement, D: RoomData, o: En
   const sheet = (() => {
     const m = meshes.get('paper')!, P = m.geometry.getAttribute('position').array, corners: V3[] = []; for (let i = 0; i < P.length; i += 3) corners.push([P[i], P[i + 1], P[i + 2]]);
     const things = [...meshes].filter(([id]) => id !== 'paper').map(([, x]) => x).concat(glass as unknown as THREE.Mesh), all: (Solid & { m: THREE.Mesh })[] = things.map((x) => { const pos = x.geometry.getAttribute('position').array, idx = x.geometry.index?.array ?? Uint32Array.from({ length: pos.length / 3 }, (_, i) => i); return { id: x.name, m: x, pos, idx, p: x.position.toArray() as V3, q: x.quaternion.toArray() as Q4, v: [0, 0, 0] as V3 }; });
-    const seen = () => all.filter((x) => x.m.visible), body = createPaper(corners, seen), under = shadow(0.04, 0.13), aim3 = new THREE.Raycaster(), solid = all.map((x) => x.m), down = new THREE.Vector3(0, -1, 0), up = new THREE.Vector3(0, 1, 0), a3 = new THREE.Vector3(), b3 = new THREE.Vector3(), q3 = new THREE.Quaternion();
+    const seen = () => all.filter((x) => x.m.visible), body = createPaper(outermost(corners), seen), under = shadow(0.04, 0.13), aim3 = new THREE.Raycaster(), solid = all.map((x) => x.m), down = new THREE.Vector3(0, -1, 0), up = new THREE.Vector3(0, 1, 0), a3 = new THREE.Vector3(), b3 = new THREE.Vector3(), q3 = new THREE.Quaternion();
     let held: { x: number; y: number; auto: boolean; d: THREE.Vector3; far: number; way: { t: number; c: V3 }[]; t: number } | null = null, bin: { p: THREE.Vector3; q: THREE.Quaternion } | null = null, over = false; const basket = meshes.get('bin')!;
     const show = () => { m.position.set(...body.s.c); m.quaternion.set(...body.s.q); aim3.set(m.position, down); aim3.far = 3; const h = aim3.intersectObjects(solid.filter((x) => x.visible), false)[0]; under.shade.visible = !!h && !bin; if (h) { b3.copy(h.face!.normal).transformDirection(h.object.matrixWorld); if (b3.y < 0) b3.negate(); under.shade.quaternion.setFromUnitVectors(up, b3); under.shade.position.copy(h.point).addScaledVector(b3, 0.0012); under.shadeU.uH.value = Math.max(0, h.distance - 0.036); } dirty = 2; };
     const keep = () => { bin = { p: m.position.clone().sub(basket.position).applyQuaternion(basket.quaternion.clone().invert()), q: basket.quaternion.clone().invert().multiply(m.quaternion) }; under.shade.visible = false; };
@@ -400,7 +407,7 @@ export async function createEngine(canvas: HTMLCanvasElement, D: RoomData, o: En
     if (mon.on && now.crt > 0.02 && tier < TIERS.length - 1 + (mon.last < 0 ? 1 : 0)) { camera.updateMatrixWorld(); frust.setFromProjectionMatrix(pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); ballS.center.copy(glass.position); ballS.radius = TUBE.hw * 1.3; if (tween || frust.intersectsSphere(ballS)) { const wide = (H * Math.min(2, devicePixelRatio || 1) * TUBE.hw) / (Math.tan((camera.fov * Math.PI) / 360) * camera.position.distanceTo(glass.position)); if (mon.step(ts, wide, monFull, !!tween)) dirty = 2; } }
     for (const id of meshes.keys()) { const want = lit.includes(id) ? 1 : 0, g = glowNow.get(id) ?? 0; if (g !== want) { const n = Math.abs(g - want) < 0.02 ? want : lerp(g, want, 1 - Math.exp(-dt * 14)); glowNow.set(id, n); tune(id, 'uHover', n); dirty = 2; } }
     for (const [id, want] of boost) { const v = boosted.get(id) ?? 0; if (v === want) continue; const n = Math.abs(v - want) < 0.01 || o.calm ? want : lerp(v, want, 1 - Math.exp(-dt * 5)); boosted.set(id, n); tune(id, 'uBoost', n); dirty = 2; }
-    if (hero.step(dt)) dirty = 2;
+    if (hero.step(dt)) dirty = 2; if (fine.map.value && fine.on.value < 1) { fine.on.value = Math.min(1, fine.on.value + dt * 2.5); dirty = 2; }
     for (const [id, a] of moves) { a.t = Math.min(1, a.t + dt / a.d); a.f(meshes.get(id)!, a.t, rest.get(id)!); dirty = 2; if (a.t >= 1) moves.delete(id); } if (moves.has('ball') || ballWas) { follow(); ballWas = moves.has('ball'); } sheet.step(dt);
     if (!o.calm) { dirty = 2; skyUniforms.uTime.value = dustU.uTime.value = crtMat.uniforms.uTime.value = edge.uniforms.time.value = t % 1000; breathe(dt, t); const kt = t * 0.35; kite.position.set(-7.6, 2.55 + Math.sin(kt) * 0.16 + Math.sin(kt * 2.7) * 0.05, -5.7 + Math.sin(kt * 0.7) * 0.5); kite.rotation.z = Math.sin(kt * 2.1) * 0.35; } else kite.position.set(-7.6, 2.55, -5.7);
     steam.rotation.y = Math.atan2(camera.position.x - steam.position.x, camera.position.z - steam.position.z); kite.visible = level.sky !== 'night' && !level.rain && base.uniforms.uMode.value < 2;

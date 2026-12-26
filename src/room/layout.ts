@@ -28,7 +28,7 @@ export const TUBE = { bulge: (x: number, y: number) => 0.2 - 0.026 * ((x / MON.s
 export const LIP = (t: number) => ({ w: MON.scr[0] - 0.002 + 0.03 * t, h: MON.scr[1] - 0.002 + 0.03 * t, r: 0.014 + 0.006 * t, z: 0.186 + 0.023 * t });
 // a folded piece of paper, half under the right end of the keyboard: measured from the keyboard's own middle
 export const NOTE = { at: [-0.13, 0.754, -0.655] as P3, yaw: 0.06, off: [0.237, 0.0005, -0.056] as P3, tilt: 0.16, w: 0.088, h: 0.11 };
-export const SHELF = { x0: 0.72, x1: 1.98, y: [1.27, 1.61, 1.95], depth: 0.23, bx0: 0.8, bx1: 1.9 };
+export const SHELF = { x0: 0.72, x1: 1.98, y: [1.27, 1.61, 1.95], depth: 0.23, bx0: 0.8, bx1: 1.9, row: 0.94 }; // row: how far the books reach, for the light
 // how far each drawer slides out, and which way
 export const PULL = { desk: [0, 0, 0.25] as P3, cabinet: [-0.0108, 0, 0.27] as P3 };
 // the lamp's shade: where its top sits and how it leans (towards whoever sits at the desk). The bulb hangs on its axis, well inside the metal,

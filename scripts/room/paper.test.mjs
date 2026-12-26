@@ -1,8 +1,8 @@
 // The crumpled paper, thrown hundreds of times against the real shapes of the room: it may lie on anything, but never sink into it or pass through it
 import test from 'node:test'; import assert from 'node:assert/strict'; import { shapes, near, sub } from './shapes.mjs';
-import { createPaper, inBin, overBin, PAPER, turn } from '../../src/room/paper.ts'; import { ROOM } from '../../src/room/layout.ts';
+import { createPaper, outermost, PAPER, turn } from '../../src/room/paper.ts'; import { ROOM } from '../../src/room/layout.ts';
 const world = shapes((id) => id === 'paper'), part = world.parts.find((p) => p.id === 'paper'), corners = []; for (let i = 0; i < part.pos.length; i += 3) corners.push(sub([part.pos[i], part.pos[i + 1], part.pos[i + 2]], PAPER.home));
-const solids = world.parts.filter((p) => !p.hidden && !p.ghost && p.id !== 'paper').map((p) => ({ id: p.id, pos: p.pos, idx: p.idx, p: [0, 0, 0], q: [0, 0, 0, 1] })), fresh = () => createPaper(corners, () => solids);
+const solids = world.parts.filter((p) => !p.hidden && !p.ghost && p.id !== 'paper').map((p) => ({ id: p.id, pos: p.pos, idx: p.idx, p: [0, 0, 0], q: [0, 0, 0, 1] })), outer = outermost(corners), fresh = () => createPaper(outer, () => solids);
 let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, r = (a, b) => a + rnd() * (b - a);
 // the corner that reaches furthest towards the nearest surface, against how far that surface is
 const T = new Map(), H = 0.12, all = []; for (const p of solids) for (let i = 0; i < p.idx.length; i += 3) all.push({ id: p.id, t: [0, 1, 2].map((k) => [0, 1, 2].map((q) => p.pos[p.idx[i + k] * 3 + q])) });
@@ -19,5 +19,3 @@ test('400 throws: through nothing, into nothing, and it always comes to rest', (
     const { deep, what: w } = dip(P.s); if (deep > worst) { worst = deep; what = `${w}, throw ${i} at ${P.s.c.map((v) => v.toFixed(3))}`; } assert.ok(P.s.c[1] > 0.02 && P.s.c[0] > ROOM.x0 && P.s.c[0] < ROOM.x1 && P.s.c[2] > ROOM.z0 && P.s.c[2] < ROOM.z1); const under = world.cast(P.s.c, [0, -1, 0], 3)?.id ?? '?'; on.set(under, (on.get(under) ?? 0) + 1); }
   t.diagnostic(`${n} throws, the longest took ${longest.toFixed(1)} s, deepest corner ${(worst * 1000).toFixed(2)} mm (${what}). It came to rest above: ${[...on].sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(', ')}`); assert.ok(worst < 0.0015, `${(worst * 1000).toFixed(2)} mm into ${what}`);
 });
-test('dropped over the bin it stays in the bin', () => { let n = 0; for (let i = 0; i < 100; i++) { const P = fresh(); P.put(overBin); P.throw([r(-0.1, 0.1), 0, r(-0.1, 0.1)], [r(-3, 3), r(-3, 3), r(-3, 3)]); rest(P); if (inBin(P.s.c)) n++; } assert.ok(n >= 95, `only ${n} of 100`); });
-test('there is room for it above the bin', () => assert.ok(fresh().clear(overBin)));

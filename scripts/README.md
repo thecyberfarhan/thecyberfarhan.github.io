@@ -83,6 +83,8 @@ A 3D room with a working old computer, built from the site's own data. Page: `sr
 | Projects, writeups, certificates, contact, method | nothing here, the room reads `src/data/` | nothing |
 | Words on posters, notes and cards | `src/room/art.ts` | nothing |
 | The three game pages on the right wall | `src/room/games.ts` | nothing |
+| The books: shape, wear | `src/room/book.ts`, `paintSpine` in `src/room/art.ts` | nothing |
+| Detail seen from close by | `src/room/fine.ts` | nothing |
 | The snake poster | `src/room/snake.ts` | nothing |
 | The small figures (fighter, car, soldier, headband) | `src/room/toys.ts` | `npm run room:bake -- 32` |
 | The mouse pointers inside the computer | `scripts/room/cursors.py` | run it with Python 3 and Pillow, it writes `public/room/cursors/` |
@@ -105,9 +107,11 @@ Handy links: `/room/?open=labs` or `/room/?open=labs/parcel` (also `library`, `b
 
 Everything in the room was made for this site: no copied models, textures, icons or sounds. Third party: three.js (MIT); Caveat (SIL OFL 1.1); small subsets of DejaVu Sans Condensed and DejaVu Sans Mono in `src/room/fonts/` (free licence, included there), used only where Tahoma is missing. The idea of a portfolio inside an old computer in a 3D room comes from [Kayzee XP](https://github.com/lefotugrapher/kayzee-xp) by Kshitiz Mittal; none of its code or art is used.
 
-Coming closer (wheel, two fingers, plus and minus) is in `src/room/zoom.ts`: the eye walks along the line of sight and back the same way. `npm run room:test` sends 600 visitors through the room and fails if one of them gets too near to anything.
+Coming closer (wheel, two fingers, plus and minus) is in `src/room/zoom.ts`: the eye walks along the line of sight and back the same way. `npm run room:test` sends 600 visitors through the room and fails if one of them gets too near to anything. `src/room/rays.ts` finds what a line of sight meets first, quickly enough for the first turn of the wheel.
 
-The crumpled paper can be picked up, carried and thrown: `src/room/paper.ts` works that out against the real triangles of the room, and `npm run room:test` throws it 400 times and fails if it sinks into anything, passes through anything or never comes to rest. It leaves no shadow in the baked light, its shadow is drawn live. The note under the keyboard is `NOTE` in `src/room/layout.ts`, its handwriting `draw.cheats` in `src/room/art.ts`.
+What a surface shows from close by (pores of the wood, threads, grains of cork, creases of paper, the lines of the pages) is in `src/room/fine.ts`. It is worked out in the browser the first time somebody comes near, costs no download, and is faded out beyond 1.75 m, so the starting view never changes with it. A new kind of surface gets a name in `MAT` (`src/room/geo.ts`) and a line in `FINE`. The shape of a book is in `src/room/book.ts`, the wear on its back in `paintSpine` (`src/room/art.ts`).
+
+The crumpled paper can be picked up, carried and thrown: `src/room/paper.ts` works that out against the real triangles of the room, and `npm run room:test` throws it 400 times and fails if it sinks into anything, passes through anything or never comes to rest, or slips down between the balls in the bin. It leaves no shadow in the baked light, its shadow is drawn live. The note under the keyboard is `NOTE` in `src/room/layout.ts`, its handwriting `draw.cheats` in `src/room/art.ts`.
 
 The monitor in the room is alive: `src/room/monitor.ts` draws the clouds, the grass and the objects of the desktop on the graphics card, by the same sums and the same clock as the desktop itself (`src/room/os/live.ts`), and `src/room/os/snap.ts` takes one picture of everything that does not move (labels, windows, taskbar). Right in front of the monitor that picture is shown dot for dot, so the real desktop can take its place unseen. After a change to how something moves on the desktop, change it in `monitor.ts` too. Where a browser cannot do this, the still pictures from `npm run room:stills` are shown as before.
 

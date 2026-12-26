@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import bake from './bake.json';
 import { TUBE, WIN, SUN_DIR } from './layout';
 import { TOWN } from './town';
+import { fine, FINE } from './fine';
 
 // one small tiling texture holds every surface detail: r wood grain, g plaster, b cloth, a fine speckle
 export function detailTexture(n = 512) {
@@ -36,36 +37,44 @@ export const lights: Lights = { sun: new THREE.Color(), sky: new THREE.Color(), 
 export function roomMaterial(maps: { a: THREE.Texture; b: THREE.Texture }) {
   const S = bake.scale;
   return new THREE.ShaderMaterial({
+    defines: {} as Record<string, number>, // CLOSE is added once somebody comes near (engine.ts), so that the page does not wait for that part of the program
     uniforms: {
       mA: { value: maps.a }, mB: { value: maps.b },
       cSun: { value: lights.sun }, cSky: { value: lights.sky }, cStrip: { value: lights.strip }, cCrt: { value: lights.crt }, cDoor: { value: lights.door }, cLamp: { value: lights.lamp },
-      uDetail: { value: null }, uArt: { value: null }, uEnv: { value: null }, uEnvOn: { value: 0 }, uHover: { value: 0 }, uPick: { value: -1 }, uGone: { value: -1 }, uBoost: { value: 0 }, uMode: { value: 0 }, uTk: { value: 0 }, uTp: { value: new THREE.Vector3() }, uTd: { value: new THREE.Vector3(0, 0, -1) }, uSq: squeeze,
+      uDetail: { value: null }, uArt: { value: null }, uEnv: { value: null }, uEnvOn: { value: 0 }, uHover: { value: 0 }, uPick: { value: -1 }, uGone: { value: -1 }, uBoost: { value: 0 }, uMode: { value: 0 }, uTk: { value: 0 }, uTp: { value: new THREE.Vector3() }, uTd: { value: new THREE.Vector3(0, 0, -1) }, uSq: squeeze, uFine: fine.map, uFineOn: fine.on,
     },
     vertexShader: /* glsl */ `
-      attribute vec2 lm; attribute vec4 mat; attribute vec3 tint; attribute float book; uniform float uPick, uGone; varying vec2 vUv, vLm; varying vec3 vN, vW, vC; varying vec4 vM; varying float vPick;
+      attribute vec2 lm; attribute vec4 mat; attribute vec3 tint; attribute float book; uniform float uPick, uGone; varying vec2 vUv, vLm; varying vec3 vN, vW, vC; varying vec4 vM; varying float vPick; varying vec3 vP;
       // only the shelf has books in it: for everything else both numbers are -1 and nothing happens. One program for the whole room
       void main(){
-        vec3 p = position; vPick = 1.0 - step(0.5, abs(book - uPick)); p.z += vPick * 0.035;
+        vec3 p = position; vP = p; vPick = 1.0 - step(0.5, abs(book - uPick)); p.z += vPick * 0.035;
         vec4 w = modelMatrix * vec4(p, 1.0); vW = w.xyz; vN = normalize(mat3(modelMatrix) * normal); vUv = uv; vLm = lm; vC = tint; vM = vec4(floor(mat.x * 255.0 + 0.5), mat.yzw);
         gl_Position = projectionMatrix * viewMatrix * w;
         if (abs(book - uGone) < 0.5) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
       }`,
     fragmentShader: /* glsl */ `
-      uniform sampler2D mA, mB, uDetail, uArt; uniform samplerCube uEnv; uniform vec3 cSun, cSky, cStrip, cCrt, cDoor, cLamp; uniform float uEnvOn, uHover, uSq, uBoost, uMode, uTk; uniform vec3 uTp, uTd; ${SQUEEZE}
-      varying vec2 vUv, vLm; varying vec3 vN, vW, vC; varying vec4 vM; varying float vPick;
+      uniform sampler2D mA, mB, uDetail, uArt, uFine; uniform float uFineOn; uniform samplerCube uEnv; uniform vec3 cSun, cSky, cStrip, cCrt, cDoor, cLamp; uniform float uEnvOn, uHover, uSq, uBoost, uMode, uTk; uniform vec3 uTp, uTd; ${SQUEEZE}
+      varying vec2 vUv, vLm; varying vec3 vN, vW, vC; varying vec4 vM; varying float vPick; varying vec3 vP;
+      #ifdef CLOSE
+      vec3 sides(sampler2D t, vec3 p, vec3 w){ return vec3(texture2D(t, p.zy).b, texture2D(t, p.xz).b, texture2D(t, p.xy).b) * w; }
+      #endif
       void main(){
         vec4 la = texture2D(mA, vLm), lb = texture2D(mB, vLm); float a = la.r, b = la.g, c = la.b, d = la.a, f = lb.r; vec3 e = lb.gba;
         vec3 L = a * a * ${S.sun.toFixed(5)} * cSun + b * b * ${S.sky.toFixed(5)} * cSky + c * c * ${S.strip.toFixed(5)} * cStrip + d * d * ${S.crt.toFixed(5)} * cCrt + f * f * ${S.door.toFixed(5)} * cDoor + e * e * ${S.lamp.toFixed(5)} * cLamp;
         L += uBoost * vec3(0.30, 0.255, 0.20);
         int m = int(vM.x + 0.5); float gloss = vM.y, metal = vM.z; vec3 col = vC; vec3 V = normalize(cameraPosition - vW), N = normalize(vN); if (dot(N, V) < 0.0) N = -N;
         float h = 0.5;
-        if (m == 4) { col = texture2D(uArt, vUv, -0.6).rgb; }
+        if (m == 4 || m == 7 || m == 10) { col = texture2D(uArt, vUv, -0.6).rgb; }
         else if (m == 1) { vec4 t = texture2D(uDetail, vUv * vec2(0.9, 2.6)); float t2 = texture2D(uDetail, vUv * vec2(0.23, 0.7) + 0.37).r; h = t.r * 0.65 + t2 * 0.35; col *= mix(0.52, 1.42, h); col *= 0.96 + 0.08 * t.a; gloss *= 0.75 + 0.5 * t.r; }
         else if (m == 2) { vec4 t = texture2D(uDetail, vUv * 0.55), t1 = texture2D(uDetail, vUv * 2.7); h = t1.g; col *= 0.90 + 0.12 * t.g + 0.08 * t1.g; }
         else if (m == 3) { vec4 t = texture2D(uDetail, vUv * 3.2); float t2 = texture2D(uDetail, vUv * 0.8).g; h = t.b; col *= (0.72 + 0.5 * t.b) * (0.85 + 0.3 * t2); }
         else { vec4 t = texture2D(uDetail, vUv * 1.7); h = t.g; col *= 0.985 + 0.03 * t.g; }
+vec3 Nf = N;
+        #ifdef CLOSE
+${FINE}
+        #endif
         // tiny bumps bend the reflections (not the baked light)
-        vec3 Nb = normalize(N + 0.35 * (dFdx(h) * dFdx(vW) + dFdy(h) * dFdy(vW)) * -60.0 * (1.0 - metal * 0.7));
+        vec3 Nb = normalize(N + 0.35 * (dFdx(h) * dFdx(vW) + dFdy(h) * dFdy(vW)) * -60.0 * (1.0 - metal * 0.7) + (Nf - N) * 0.8);
         // the torch from the drawer: a bright middle, a soft edge, the ring that cheap reflectors throw
         if (uTk > 0.001) { vec3 q = vW - uTp; float d2 = dot(q, q); q /= sqrt(d2); float c = dot(q, uTd), beam = smoothstep(0.905, 0.985, c) * 0.42 + smoothstep(0.978, 0.996, c) + 0.22 * smoothstep(0.012, 0.0, abs(c - 0.957)); L += vec3(1.0, 0.9, 0.72) * uTk * beam * (0.12 + 0.88 * max(dot(N, -q), 0.0)) / (0.25 + d2); }
         vec3 outc = col * L * (1.0 - 0.85 * metal);
