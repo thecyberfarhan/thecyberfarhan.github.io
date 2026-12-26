@@ -229,6 +229,7 @@ html:active-view-transition [data-enter]:has([style*='view-transition-name']) { 
 @keyframes scout-pop { from { opacity: 0; scale: 0.88; } }
 @keyframes scout-tab { from { transform: translateX(100%); } }
 @media (max-width: 600px) { .scout { --s: 44px; } .scout-bubble { max-width: min(260px, var(--space, 100vw - 24px)); font-size: 14px; } }
+@media (max-width: 600px) { [data-story] .scout-bubble { max-width: var(--space); } }
 @media (prefers-reduced-motion: reduce) { .scout-body, .scout-shadow, .scout.talking .scout-rig::before { animation: none; } }
 
 /* code must show exactly what was typed: no "<!--" turning into an arrow */

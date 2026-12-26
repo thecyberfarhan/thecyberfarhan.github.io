@@ -1,23 +1,21 @@
 ---
-import { JOURNEY, JOURNEY_FIELDS, JOURNEY_START, type JCard } from '../data/site';
+import { JOURNEY, JOURNEY_FIELDS, JOURNEY_START, STATS, type JCard } from '../data/site';
 const LANES = [['edu', 'Education'], ['work', 'Work'], ['ach', 'Achievements']] as const;
 const lane = (cards: JCard[], k: string) => cards.filter((c) => c.lane === k);
 ---
 <section class="block journey" id="journey" aria-labelledby="journey-title">
+  <div class="stage">
   <div class="wrap">
-    <div class="sec-head" data-reveal>
-      <div><p class="label accent">Journey</p><h2 id="journey-title">How I got <em>here.</em></h2></div>
-      <p>I finished school in 2023 and tried five kinds of work alongside college. Hacking is the one I kept.</p>
+    <div class="j-intro">
+      <div class="sec-head" data-reveal>
+        <div><p class="label accent">Journey</p><h2 id="journey-title">How I got <em>here.</em></h2></div>
+        <p>I finished school in 2023 and tried five kinds of work alongside college. Hacking is the one I kept.</p>
+      </div>
+      <a class="skip-walk label" href="#lab-invite">Skip the story ↓</a>
     </div>
 
     <div class="jmap" id="journey-map" data-scout="journey">
-      <svg class="lines" aria-hidden="true">
-        <defs><mask id="jm-ink" maskUnits="userSpaceOnUse"><rect x="-400" y="-400" width="8000" height="0" fill="#fff" /></mask></defs>
-        <g class="trk"></g>
-        <g class="ink" mask="url(#jm-ink)"><g class="l"></g><g class="s"></g></g>
-        <g class="fx"></g>
-        <g class="heads"></g>
-      </svg>
+      <svg class="lines" aria-hidden="true"></svg>
 
       <ul class="lanes" aria-hidden="true">
         <li></li>
@@ -79,6 +77,14 @@ const lane = (cards: JCard[], k: string) => cards.filter((c) => c.lane === k);
       ))}
     </div>
   </div>
+  <canvas class="things" aria-hidden="true"></canvas>
+  <svg class="strings" aria-hidden="true"></svg>
+  <div class="over" aria-hidden="true">
+    <p class="year"></p>
+    <p class="tally"><b>{STATS.writeups}</b><span>writeups, one knot each</span></p>
+    {LANES.map(([k, name]) => <p class={`tag l-${k}`} data-tag={k}>{name}</p>)}
+  </div>
+  </div>
 </section>
 
 <style>
@@ -93,34 +99,17 @@ const lane = (cards: JCard[], k: string) => cards.filter((c) => c.lane === k);
 
   .journey h2 em { color: var(--accent); }
   .jmap { position: relative; --when: 104px; --gap: 24px; --pad: 40px; }
-  .lines { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: 0; }
-  .lines :global(path) { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
-  .lines :global(circle) { fill: currentColor; stroke: var(--paper); stroke-width: 3; }
+  .lines, .strings { overflow: visible; pointer-events: none; }
+  .lines { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; }
+  .lines :global(path), .strings :global(path) { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
+  .lines :global(circle), .strings :global(circle) { fill: currentColor; stroke: var(--paper); stroke-width: 3; }
   .lines :global(.knot) { stroke-width: 0; }
-  .lines :global(.trk) { opacity: 0.09; }
-  .lines :global(.c-trunk) { color: var(--trunk); } .lines :global(.c-edu) { color: var(--edu); } .lines :global(.c-work) { color: var(--work); }
-  .lines :global(.c-ach) { color: var(--ach); } .lines :global(.c-plan) { color: var(--plan); }
-  .lines :global(.c-fe) { color: var(--fe); } .lines :global(.c-mk) { color: var(--mk); } .lines :global(.c-ve) { color: var(--ve); }
-  .lines :global(.c-gd) { color: var(--gd); } .lines :global(.c-gm) { color: var(--gm); }
-  /* the planned lines flow forward, toward what has not happened yet */
-  .lines :global(.march) { animation: j-march 1.4s linear infinite; }
-  @keyframes j-march { to { stroke-dashoffset: -18; } }
-  /* the achievements line hangs slack and dotted until the first win pulls it taut */
-  .lines :global(.slack) { transition: stroke-dasharray 0.35s var(--ease-out), stroke-width 0.35s var(--ease-out), opacity 0.35s; opacity: 0.75; }
-  .lines :global(.slack.taut) { stroke-dasharray: 9 0; stroke-width: 2.5; opacity: 1; }
-  .lines :global(.ring) { fill: none; stroke: currentColor; stroke-width: 1.5; opacity: 0; transform-box: fill-box; transform-origin: center; }
-  .lines :global(.ring.hit) { animation: j-ring 1.1s var(--ease-out); }
-  .lines :global(.ring.big.hit) { animation: j-ring-big 1.3s var(--ease-out); }
-  .lines :global(.ring.live.hit) { animation: j-ring 2.4s var(--ease-out) infinite; }
-  @keyframes j-ring { from { opacity: 0.9; transform: scale(1); } to { opacity: 0; transform: scale(3); } }
-  @keyframes j-ring-big { from { opacity: 1; transform: scale(1); stroke-width: 3; } to { opacity: 0; transform: scale(8); stroke-width: 0.5; } }
-  .lines :global(.burst line) { stroke: currentColor; stroke-width: 2; stroke-linecap: round; opacity: 0; }
-  .lines :global(.burst.hit line) { animation: j-burst 0.7s var(--ease-out); }
-  @keyframes j-burst { 0% { opacity: 1; translate: 0 0; } 100% { opacity: 0; translate: var(--dx) var(--dy); } }
-  /* the pen tips: where each line is being drawn right now */
-  .lines :global(.head) { opacity: 0; transition: opacity 0.2s; }
-  .lines :global(.head.on) { opacity: 1; }
-  .lines :global(.head .o) { fill: none; stroke: currentColor; stroke-width: 1.5; opacity: 0.4; }
+  .journey :global(.c-trunk) { color: var(--trunk); } .journey :global(.c-edu) { color: var(--edu); } .journey :global(.c-work) { color: var(--work); }
+  .journey :global(.c-ach) { color: var(--ach); }
+  .journey :global(.c-fe) { color: var(--fe); } .journey :global(.c-mk) { color: var(--mk); } .journey :global(.c-ve) { color: var(--ve); }
+  .journey :global(.c-gd) { color: var(--gd); } .journey :global(.c-gm) { color: var(--gm); }
+  .journey :global(.c-plan) { color: var(--plan); }
+  .skip-walk, .strings, .things, .over { display: none; }
 
   .lanes, .jrow { position: relative; display: grid; grid-template-columns: var(--when) minmax(0, 1fr) minmax(0, 1.8fr) minmax(0, 1.15fr); column-gap: var(--gap); }
   .lanes { list-style: none; margin-bottom: 18px; font-size: 14px; font-weight: 600; }
@@ -152,9 +141,7 @@ const lane = (cards: JCard[], k: string) => cards.filter((c) => c.lane === k);
   .typed s { text-decoration: none; background: linear-gradient(currentColor, currentColor) no-repeat 0 58% / 0% 2px; transition: background-size 0.3s var(--ease-out), color 0.3s; }
   .typed s.struck { background-size: 100% 2px; color: var(--muted); }
   .typed ins { text-decoration: none; color: var(--accent); }
-  .caret { display: none; width: 2px; height: 0.95em; margin-left: 2px; vertical-align: -0.1em; background: var(--accent); animation: j-caret 0.9s steps(1) infinite; }
-  .caret.on { display: inline-block; }
-  @keyframes j-caret { 50% { opacity: 0; } }
+  .caret { display: none; }
 
   /* the fields: a plain list, one row per thread, with the fact beside the name. A row opens in place;
      the script below moves the height, so without it the row simply opens */
@@ -176,21 +163,56 @@ const lane = (cards: JCard[], k: string) => cards.filter((c) => c.lane === k);
   .more > summary:hover .pm { color: var(--accent); }
   .detail .body { padding: 0 34px 17px 0; }
 
-  /* ---------- motion on ---------- */
-  /* a card is invisible until its line reaches it; then it is hung on the line (see hang() below) */
-  .alive .jc[data-lane]:not(.hit) { opacity: 0; transition: opacity 0.2s; }
-  .alive .jc[data-lane] { transform-origin: 0 24px; }
-  .alive .jc.l-trunk { transform-origin: 50% 0; }
-  .alive .when:not(.hit) { color: color-mix(in srgb, var(--muted) 35%, transparent); }
-  .alive .when.hit:not(.cur) { color: var(--ink); }
-  .alive .lanes li { transition: opacity 0.5s var(--ease-out), letter-spacing 0.6s var(--ease-out); }
-  .alive .lanes li:not(.hit) { opacity: 0; letter-spacing: 0.4em; }
-  .alive .jc .links a { transition: opacity 0.3s var(--ease-out), translate 0.3s var(--ease-out); transition-delay: calc(380ms + var(--i, 0) * 80ms); }
-  .alive .jc:not(.hit) .links a { opacity: 0; translate: 0 5px; transition-delay: 0s; }
-  .alive .jc[data-merge] .body { transition: opacity 0.5s var(--ease-out), translate 0.5s var(--ease-out); }
-  .alive .jc[data-merge]:not(.told) .body { opacity: 0; translate: 0 8px; }
+  /* ---------- the string story ----------
+     The stage stays put while the strings do the moving: they fork, they sweep across the screen and
+     wipe one text away to uncover the next, they twist into a rope and they snap tight. Every place and
+     size comes from the script. Without it (reduced motion, a very low window) the list above stays. */
+  .staged { padding: 0; background: var(--paper); }
+  .staged .stage { position: sticky; top: 0; height: 100svh; overflow: hidden; }
+  .staged .jmap, .staged .jrow, .staged .lane, .staged .fields, .staged .start-cell { display: block; position: static; padding: 0; margin: 0; }
+  .staged .lines, .staged .lanes, .staged .when, .staged .pm { display: none; }
+  .staged .j-intro { position: absolute; top: 50%; z-index: 1; will-change: transform, opacity; }
+  .staged .sec-head { display: block; margin: 0; }
+  .staged .sec-head h2 { margin-bottom: 18px; }
+  .staged .skip-walk { display: inline-block; margin-top: 22px; text-decoration: none; color: var(--muted); }
+  .staged .skip-walk:hover { color: var(--accent); }
+  .staged .things { display: block; position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+  .staged .stage > .wrap { position: static; }
+  .staged .strings, .staged .over { display: block; position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; }
+  .strings :global(.dashed) { animation: j-march 1.4s linear infinite; }
+  @keyframes j-march { to { stroke-dashoffset: -18; } }
 
-  @media (prefers-reduced-motion: reduce) { .lines :global(.ring), .lines :global(.march) { animation: none !important; } }
+  .staged .jc { position: absolute; top: 0; z-index: 1; margin: 0; padding: 0; border: 0; text-align: left; opacity: 0; pointer-events: none; will-change: transform, opacity; }
+  .staged .jc.live { pointer-events: auto; }
+  .staged .jc h3 { font-size: clamp(2rem, 3.4vw, 3rem); line-height: 1.06; margin-bottom: 12px; }
+  .staged .jc .k { font-size: 15px; margin: 0 0 12px; }
+  .staged .jc .body { font-size: clamp(16px, 1.25vw, 18px); margin: 0; }
+  .staged .jc .links { font-size: 15px; margin-top: 16px; }
+  .staged .jc[data-merge] h3 { font-size: clamp(2.8rem, 8.2vw, 7.6rem); line-height: 0.95; letter-spacing: -0.035em; margin-bottom: 26px; }
+  .staged .typed s { transition: none; background-size: var(--struck, 100%) 2px; background-position: 0 56%; }
+  .staged .typed s, .staged .typed s.struck { color: color-mix(in srgb, var(--muted) var(--struck, 100%), var(--ink)); }
+  .staged .caret { display: inline-block; width: 3px; height: 0.8em; margin-left: 4px; background: var(--accent); }
+  .staged .caret.off { opacity: 0; }
+
+  /* a field fills the stage: the name large, the facts beside it */
+  .staged .field .more > summary { display: block; padding: 0; cursor: default; pointer-events: none; }
+  .staged .field h3 { font-size: clamp(3rem, 9.2vw, 9rem); line-height: 0.92; letter-spacing: -0.035em; margin-bottom: clamp(18px, 2.4vw, 34px); }
+  .staged .field .note { display: block; font: 400 clamp(1.4rem, 2.5vw, 2.3rem)/1.2 var(--serif); color: var(--ink); }
+  .staged .detail .body { padding: 0; margin-top: 10px; }
+
+  .year { position: absolute; top: 96px; font: 400 clamp(1.35rem, 2vw, 1.75rem)/1 var(--serif); letter-spacing: -0.01em; color: var(--ink); }
+  .year :global(span) { display: inline-block; }
+  .tag { position: absolute; bottom: 76px; left: 0; font-size: 14px; font-weight: 600; color: var(--c); opacity: 0; }
+  .tally { position: absolute; top: 50%; opacity: 0; }
+  .tally b { display: block; font: 400 clamp(6rem, 17vw, 15rem)/0.86 var(--serif); letter-spacing: -0.05em; font-variant-numeric: tabular-nums; }
+  .tally span { display: block; margin-top: 16px; font-size: 15px; color: var(--muted); }
+  @media (max-width: 760px) {
+    .year { top: 88px; }
+    .tag { display: none; }
+    .tally { top: max(24%, 188px); }
+    .tally b { font-size: 6.4rem; }
+    .tally span { margin-top: 8px; }
+  }
 
   /* phones and narrow tablets: three thin lines down the left, every card at full width */
   @media (max-width: 900px) {
@@ -202,11 +224,9 @@ const lane = (cards: JCard[], k: string) => cards.filter((c) => c.lane === k);
     .jrow, .jrow.start { grid-template-columns: minmax(0, 1fr); row-gap: 12px; padding: 12px 0; }
     .start-cell { grid-column: 1; justify-content: flex-start; }
     .start-cell .jc { width: 100%; text-align: left; }
-    .alive .jc.l-trunk { transform-origin: 0 20px; }
     .when { padding-top: 0; }
     .lane:empty { display: none; }
     .lane { gap: 24px; }
-    .alive .jc[data-lane] { transform-origin: 0 20px; }
   }
   /* phones: the fact goes under the name */
   @media (max-width: 520px) { .more > summary { grid-template-columns: minmax(0, 1fr); } }
@@ -214,464 +234,412 @@ const lane = (cards: JCard[], k: string) => cards.filter((c) => c.lane === k);
 
 <script>
   import { initReveals, reduced } from '../scripts/motion';
+  import { lenis } from '../scripts/smooth';
+  import { DRAWINGS, drawing, type RGB } from '../scripts/drawings';
 
-  /* The journey is drawn as strings. A pen draws each one as you read; cards hang off their string
-     when it reaches them; the work string unravels into five threads and braids back into one;
-     the achievements string hangs slack until its first win snaps it taut; and every string can be
-     plucked, by the story or by sweeping the mouse across it. */
   const root = document.getElementById('journey')!;
   initReveals(root);
-  const map = root.querySelector<HTMLElement>('#journey-map')!;
-  const svg = map.querySelector<SVGSVGElement>('svg.lines')!;
-  const trk = svg.querySelector<SVGGElement>('.trk')!;
-  const inkL = svg.querySelector<SVGGElement>('.ink .l')!, inkS = svg.querySelector<SVGGElement>('.ink .s')!;
-  const fxG = svg.querySelector<SVGGElement>('.fx')!;
-  const headsG = svg.querySelector<SVGGElement>('.heads')!;
-  const maskRect = svg.querySelector<SVGRectElement>('mask rect')!;
-  const cards = [...map.querySelectorAll<HTMLElement>('.jc[data-lane]')];
-  const laneHeads = [...map.querySelectorAll<HTMLElement>('.lanes li[data-col]')];
-  const whens = [...map.querySelectorAll<HTMLElement>('.when')];
-  const merge = map.querySelector<HTMLElement>('[data-merge]')!;
-  const ta = merge.querySelector<HTMLElement>('.ta')!, tb = merge.querySelector<HTMLElement>('.tb')!, tc = merge.querySelector<HTMLElement>('.tc')!;
-  const caret = merge.querySelector<HTMLElement>('.caret')!;
-  const TXT = { a: ta.textContent ?? '', b: tb.textContent ?? '', c: tc.textContent ?? '' };
+  const $ = <T extends Element = HTMLElement>(q: string) => root.querySelector<T>(q)!;
+  const $$ = <T extends Element = HTMLElement>(q: string) => [...root.querySelectorAll<T>(q)];
+  const stage = $('.stage'), wrap = $('.stage > .wrap'), map = $('#journey-map');
+  const lane = (k: string) => $$(`.jc[data-lane="${k}"]`);
+  const planned = (el: HTMLElement) => el.classList.contains('planned');
   const FIELDS = ['fe', 'mk', 've', 'gd', 'gm'];
-  const alive = !reduced;
-  if (alive) root.classList.add('alive');
+  const start = lane('trunk')[0], edu = lane('edu'), work = lane('work'), wins = lane('ach');
+  const fields = FIELDS.map((f) => lane(f)[0]);
+  const merge = $('[data-merge]'), iMerge = work.indexOf(merge);
+  const weight = (i: number) => [0, 1.3, 1.8, 2.4][Number(fields[i].dataset.depth)];
+  const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+  const sm = (u: number) => { const t = clamp(u); return t * t * (3 - 2 * t); };
+  const mix = (a: number, b: number, k: number) => a + (b - a) * k;
 
-  type Box = { x: number; y: number; w: number; h: number };
-  type Str = { id: string; c: string; w: number; dash?: string; cls?: string; y0: number; y1: number; x: (y: number) => number; fine?: number };
-  type Mark = { id: string; y: number; on: boolean; enter: () => void; leave?: () => void };
-  type Shape = { tag: string; cls?: string; at: Record<string, string | number>; kids?: Shape[] };
-  let strs: Str[] = [];
-  let marks: Mark[] = [];
-  const pathEl = new Map<string, SVGPathElement>();
-  const plucks: { id: string; yp: number; t0: number; amp: number }[] = [];
-  const sag = { v: 7, from: 7, to: 7, t0: 0 }; // the slack in the achievements string
-  let H = 0;
-  const sm = (u: number) => { const t = Math.min(1, Math.max(0, u)); return t * t * (3 - 2 * t); };
-
-  // a string's sideways offset at height y right now: every pluck rings for a moment, fixed at both ends
-  function wobble(s: Str, y: number, now: number) {
-    let off = 0;
-    for (const p of plucks) {
-      if (p.id !== s.id) continue;
-      const dt = (now - p.t0) / 1000;
-      const u = (y - s.y0) / Math.max(1, s.y1 - s.y0);
-      off += p.amp * Math.sin(2 * Math.PI * 4.2 * dt) * Math.exp(-dt / 0.45) * Math.sin(Math.PI * u) * Math.exp(-(((y - p.yp) / 220) ** 2));
-    }
-    return off;
-  }
-  function dOf(s: Str, now: number, still = false) {
-    let d = '';
-    const step = s.fine ?? 6;
-    for (let y = s.y0; ; y = Math.min(s.y1, y + step)) {
-      const x = s.x(y) + (still ? 0 : wobble(s, y, now));
-      d += `${d ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`;
-      if (y >= s.y1) break;
-    }
-    return d;
-  }
-  function pluck(id: string, yp: number, amp: number) {
-    if (!alive) return;
-    const now = performance.now();
-    if (plucks.some((p) => p.id === id && now - p.t0 < 120)) return;
-    plucks.push({ id, yp, t0: now, amp });
-    wake();
-  }
-
-  // the lines are measured from where the cards actually sit, so they fit any width or text length
-  function build() {
-    const was = new Map(marks.map((m) => [m.id, m.on]));
-    const rel = (el: HTMLElement): Box => { const r = measure(el); return { ...r, y: r.y + (shift.get(el) ?? 0) }; };
-    const narrow = matchMedia('(max-width: 900px)').matches;
-    const of = (k: string) => cards.filter((c) => c.dataset.lane === k);
-    const pinY = (r: Box) => r.y + (narrow ? 20 : 24);
-    const X: Record<string, number> = narrow ? { edu: 10, work: 26, ach: 42 } : Object.fromEntries(laneHeads.map((li) => [li.dataset.col!, rel(li).x + 13]));
-    const cardX = narrow ? 54 : 0;
-    H = seen ? seenH : map.offsetHeight;
-    strs = [];
-    marks = [];
-    const stat: Shape[] = [], fx: Shape[] = [];
-    const pin = (x: number, y: number, c: string, r = 6) => { stat.push({ tag: 'circle', cls: `c-${c}`, at: { cx: x.toFixed(1), cy: y.toFixed(1), r } }); };
-    const step = (x1: number, x2: number, y: number, c: string) => { stat.push({ tag: 'path', cls: `c-${c}`, at: { d: x2 - x1 > 14 ? `M${(x1 + 6).toFixed(1)} ${y.toFixed(1)} L${(x2 - 8).toFixed(1)} ${y.toFixed(1)}` : 'M0 0', 'stroke-width': 1.4, 'stroke-dasharray': '1 5' } }); };
-    const ring = (cls: string, x: number, y: number, r: number) => { fx.push({ tag: 'circle', cls, at: { cx: x.toFixed(1), cy: y.toFixed(1), r, 'data-y': y } }); };
-
-    // the start: one string out of Matric, splitting three ways
-    const startEl = of('trunk')[0], start = rel(startEl);
-    const tx = narrow ? X.work : start.x + start.w / 2;
-    const ty = narrow ? pinY(start) : start.y + start.h;
-    const firstTop = Math.min(...[...of('edu'), ...of('work')].slice(0, 2).map((c) => rel(c).y));
-    const split = narrow ? start.y + start.h + 6 : ty + 14;
-    const sweep = narrow ? 22 : Math.max(30, firstTop - split - 8);
-    const forkX = (to: number) => (y: number) => tx + (to - tx) * sm((y - split) / sweep);
-    strs.push({ id: 'trunk', c: 'trunk', w: 3, y0: ty - (narrow ? 0 : 1), y1: split, x: () => tx });
-    if (narrow) pin(tx, ty, 'trunk', 5);
-
-    // education: through ICS, then dashed and flowing toward the degree that starts next year
-    const eduEls = of('edu'), edu = eduEls.map(rel);
-    const eduNow = eduEls.filter((c) => !c.classList.contains('planned')).length - 1;
-    const eduEnd = pinY(edu[eduNow]), eduLast = pinY(edu[edu.length - 1]);
-    strs.push({ id: 'edu', c: 'edu', w: 2.5, y0: split, y1: eduEnd, x: forkX(X.edu), fine: 2 });
-    strs.push({ id: 'edu-next', c: 'plan', w: 2.5, dash: '2 7', cls: 'march', y0: eduEnd, y1: eduLast, x: () => X.edu });
-
-    // achievements: slack and dotted from the split; the first win pulls it taut
-    const achEls = of('ach'), ach = achEls.map(rel);
-    const a0 = pinY(ach[0]);
-    const achTop = split + sweep;
-    strs.push({ id: 'ach-slack', c: 'ach', w: 1.6, dash: '2 7', cls: 'slack', y0: split, y1: a0, fine: 3,
-      x: (y) => forkX(X.ach)(y) + (y > achTop ? sag.v * Math.sin(Math.PI * ((y - achTop) / Math.max(1, a0 - achTop))) : 0) });
-    for (let i = 1; i < ach.length; i++) strs.push({ id: `ach-${i}`, c: 'ach', w: 2.5, y0: pinY(ach[i - 1]), y1: pinY(ach[i]), x: () => X.ach });
-
-    // work: out of the split, then it unravels into five threads that weave apart, run beside their
-    // cards, and braid back into one rope at the hacking card
-    const workEls = of('work'), work = workEls.map(rel);
-    const iMerge = workEls.indexOf(merge);
-    const y0 = pinY(work[0]), y1 = pinY(work[iMerge]);
-    strs.push({ id: 'work', c: 'work', w: 3, y0: split, y1: y0, x: forkX(X.work), fine: 2 });
-    const gap = narrow ? 3.2 : 6.5, amp = narrow ? 5 : 9;
-    FIELDS.forEach((f, i) => {
-      const el = of(f)[0], r = rel(el), depth = Number(el.dataset.depth);
-      const phase = (i / 5) * Math.PI * 2;
-      const lane = (i - 2) * gap;
-      const L = y1 - y0;
-      const x = (y: number) => {
-        const t = (y - y0) / L;
-        // near both ends the threads twist around each other; in between they run side by side
-        const open = sm((t - 0.05) / 0.12) * (1 - sm((t - 0.83) / 0.12));
-        const twist = Math.min(1, t / 0.03, (1 - t) / 0.03) * amp * Math.sin(t * Math.PI * 2 * 9 + phase);
-        return X.work + twist * (1 - open) + lane * open;
-      };
-      const w = depth === 3 ? 2.3 : depth === 2 ? 1.7 : 1.2;
-      strs.push({ id: f, c: f, w, dash: depth === 1 ? '3 5' : undefined, y0, y1, x, fine: 3 });
-      const fy = pinY(r);
-      step(x(fy), narrow ? cardX : r.x, fy, f);
-      stat.push({ tag: 'circle', cls: `knot c-${f}`, at: { cx: x(fy).toFixed(1), cy: fy.toFixed(1), r: narrow ? 2.6 : 3.4 } });
-      marks.push({ id: f, y: fy, on: false, enter: () => { hang(el); pluck(f, fy, depth === 1 ? 4 : 7); }, leave: () => el.classList.remove('hit') });
-    });
-    const plannedI = workEls.findIndex((c) => c.classList.contains('planned'));
-    const lastReal = plannedI > 0 ? plannedI - 1 : work.length - 1;
-    for (let i = iMerge + 1; i <= lastReal; i++) strs.push({ id: `work-${i}`, c: 'work', w: 3, y0: pinY(work[i - 1]), y1: pinY(work[i]), x: () => X.work });
-    if (plannedI > 0) strs.push({ id: 'work-next', c: 'plan', w: 2.5, dash: '2 7', cls: 'march', y0: pinY(work[lastReal]), y1: pinY(work[plannedI]), x: () => X.work });
-
-    // pins, steps to the cards, and what happens when the pen reaches each card
-    const burst = (x: number, y: number, c: string, n: number) => {
-      const kids: Shape[] = [];
-      for (let i = 0; i < n; i++) {
-        const a = (i / n) * Math.PI * 2 + 0.3, ca = Math.cos(a), sa = Math.sin(a);
-        kids.push({ tag: 'line', at: { x1: (ca * 11).toFixed(1), y1: (sa * 11).toFixed(1), x2: (ca * 17).toFixed(1), y2: (sa * 17).toFixed(1), style: `--dx:${(ca * 12).toFixed(1)}px;--dy:${(sa * 12).toFixed(1)}px` } });
-      }
-      fx.push({ tag: 'g', cls: `burst c-${c}`, at: { transform: `translate(${x.toFixed(1)} ${y.toFixed(1)})`, 'data-y': y }, kids });
+  /* ---------- the still version: one list, with the lines measured from where its entries sit ---------- */
+  function still() {
+    const at = (el: HTMLElement) => { let x = 0, y = 0; for (let n: HTMLElement | null = el; n && n !== map; n = n.offsetParent as HTMLElement | null) { x += n.offsetLeft; y += n.offsetTop; } return { x, y, w: el.offsetWidth, h: el.offsetHeight }; };
+    const narrow = matchMedia('(max-width: 900px)').matches, pinY = (el: HTMLElement) => at(el).y + (narrow ? 20 : 24);
+    const X: Record<string, number> = narrow ? { edu: 10, work: 26, ach: 42 } : Object.fromEntries($$('.lanes li[data-col]').map((li) => [li.dataset.col!, at(li).x + 13]));
+    let out = '';
+    const line = (c: string, w: number, y0: number, y1: number, x: (y: number) => number, dash = '') => {
+      let d = '';
+      for (let y = y0; ; y = Math.min(y1, y + 3)) { d += `${d ? 'L' : 'M'}${x(y).toFixed(1)} ${y.toFixed(1)}`; if (y >= y1) break; }
+      out += `<path class="c-${c}" d="${d}" stroke-width="${w}"${dash ? ` stroke-dasharray="${dash}"` : ''}/>`;
     };
-    (['edu', 'work', 'ach'] as const).forEach((k) => of(k).forEach((el, idx) => {
-      const r = rel(el), y = pinY(r);
-      const c = el.classList.contains('planned') ? 'plan' : k;
-      const big = el === merge;
-      pin(X[k], y, c, big ? 8 : narrow ? 5 : 6);
-      if (big) { ring(`ring big c-${c}`, X[k], y, 8); burst(X[k], y, c, 12); }
-      if (el.classList.contains('now')) ring(`ring live c-${c}`, X[k], y, 6);
-      if (k === 'ach') burst(X[k], y, c, 8);
-      const enter = () => {
-        hang(el, big ? 'drop' : 'swing');
-        if (big) {
-          // the five threads become one rope: the rope rings hard, then the title corrects itself
-          FIELDS.forEach((f) => pluck(f, y1 - 80, 6));
-          pluck(`work-${iMerge + 1}`, y + 40, 13);
-          typeTitle();
-        } else if (k === 'ach' && idx === 0) {
-          // the first win pulls the slack achievements string taut, with a twang
-          tension(0);
-        } else if (k === 'ach') pluck(`ach-${idx}`, y - 30, 5);
-        else if (k === 'work' && idx > iMerge && !el.classList.contains('planned')) pluck(`work-${idx}`, y - 40, 4);
-        else if (k === 'edu' && idx === 0) pluck('edu', y - 40, 4);
-      };
-      const leave = () => {
-        el.classList.remove('hit');
-        if (big) resetTitle();
-        if (k === 'ach' && idx === 0) tension(7);
-      };
-      marks.push({ id: `${k}${idx}`, y, on: false, enter, leave });
-    }));
-    // Matric, the lane names at the split, and each year as the pen reaches its row
-    marks.push({ id: 'start', y: start.y - 40, on: false, enter: () => hang(startEl, 'settle'), leave: () => startEl.classList.remove('hit') });
-    marks.push({ id: 'lanes', y: split + 4, on: false, enter: () => { laneHeads.forEach((li) => li.classList.add('hit')); pluck('edu', split + sweep, 3); pluck('work', split + sweep, 3); }, leave: () => laneHeads.forEach((li) => li.classList.remove('hit')) });
-    whens.forEach((w, i) => { const y = rel(w).y + 10; marks.push({ id: `when${i}`, y, on: false, enter: () => w.classList.add('hit'), leave: () => w.classList.remove('hit') }); });
-
-    // draw: a faint copy of the whole route underneath, the inked strings on top. What is already on the
-    // page is moved, never drawn again, so the dashes keep flowing and the rings keep ringing
-    const line = (s: Str): Shape => ({ tag: 'path', cls: `c-${s.c}`, at: { 'stroke-width': s.w, ...(s.dash ? { 'stroke-dasharray': s.dash } : {}) } });
-    patch(trk, strs.map(line));
-    patch(inkL, strs.map((s) => ({ ...line(s), cls: `c-${s.c}${s.cls ? ' ' + s.cls : ''}` })));
-    patch(inkS, stat);
-    patch(fxG, fx);
-    patch(headsG, strs.map((s) => ({ tag: 'g', cls: `head c-${s.c}`, at: {}, kids: FIELDS.includes(s.id)
-      ? [{ tag: 'circle', at: { r: 2.8 } }]
-      : [{ tag: 'circle', cls: 'o', at: { r: 9 } }, { tag: 'circle', at: { r: 4.5 } }] })));
-    pathEl.clear();
-    strs.forEach((s, i) => { pathEl.set(s.id, inkL.children[i] as SVGPathElement); moved.add(s.id); });
-    [...fxG.children].forEach((el, i) => marks.push({ id: `fx${i}`, y: Number(fx[i].at['data-y']), on: false, enter: () => el.classList.add('hit'), leave: () => el.classList.remove('hit') }));
-    marks.forEach((m) => { m.on = was.get(m.id) ?? false; });
-    marks.sort((a, b) => a.y - b.y);
-  }
-  const moved = new Set<string>(); // strings whose shape has to be written again
-
-  // bring what is drawn in line with a list of shapes, touching only what differs
-  function patch(g: Element, list: Shape[]) {
-    list.forEach((s, i) => {
-      let el = g.children[i] as SVGElement | undefined;
-      const key = s.tag + '.' + (s.cls ?? '');
-      if (!el || el.dataset.key !== key) {
-        const fresh = document.createElementNS('http://www.w3.org/2000/svg', s.tag) as SVGElement;
-        fresh.dataset.key = key;
-        if (s.cls) fresh.setAttribute('class', s.cls);
-        el ? el.replaceWith(fresh) : g.append(fresh);
-        el = fresh;
-      }
-      for (const [k, v] of Object.entries(s.at)) if (el.getAttribute(k) !== String(v)) el.setAttribute(k, String(v));
-      if (s.kids) patch(el, s.kids);
+    const s = at(start), tx = narrow ? X.work : s.x + s.w / 2, ty = narrow ? pinY(start) : s.y + s.h;
+    const split = narrow ? s.y + s.h + 6 : ty + 14, sweep = narrow ? 22 : Math.max(30, Math.min(at(edu[0]).y, at(work[0]).y) - split - 8);
+    const fork = (to: number) => (y: number) => mix(tx, to, sm((y - split) / sweep));
+    line('trunk', 3, ty - (narrow ? 0 : 1), split, () => tx);
+    line('edu', 2.5, split, pinY(edu[0]), fork(X.edu));
+    if (edu[1]) line('plan', 2.5, pinY(edu[0]), pinY(edu[edu.length - 1]), () => X.edu, '2 7');
+    if (wins[0]) { line('ach', 1.6, split, pinY(wins[0]), fork(X.ach), '2 7'); line('ach', 2.5, pinY(wins[0]), pinY(wins[wins.length - 1]), () => X.ach); }
+    const y0 = pinY(work[0]), y1 = pinY(merge), amp = narrow ? 5 : 9, gap = narrow ? 3.2 : 6.5;
+    line('work', 3, split, y0, fork(X.work));
+    fields.forEach((el, i) => {
+      const x = (y: number) => { const t = (y - y0) / (y1 - y0), open = sm((t - 0.05) / 0.12) * (1 - sm((t - 0.83) / 0.12)); return X.work + Math.min(1, t / 0.03, (1 - t) / 0.03) * amp * Math.sin((t * 9 + i / 5) * Math.PI * 2) * (1 - open) + (i - 2) * gap * open; };
+      line(FIELDS[i], weight(i), y0, y1, x, el.dataset.depth === '1' ? '3 5' : '');
+      const y = pinY(el), to = narrow ? 54 : at(el).x;
+      if (to - x(y) > 14) out += `<path class="c-${FIELDS[i]}" d="M${x(y) + 6} ${y}L${to - 8} ${y}" stroke-width="1.4" stroke-dasharray="1 5"/>`;
+      out += `<circle class="knot c-${FIELDS[i]}" cx="${x(y)}" cy="${y}" r="${narrow ? 2.6 : 3.4}"/>`;
     });
-    while (g.children.length > list.length) g.lastElementChild!.remove();
+    for (let i = iMerge + 1; i < work.length; i++) line(planned(work[i]) ? 'plan' : 'work', planned(work[i]) ? 2.5 : 3, pinY(work[i - 1]), pinY(work[i]), () => X.work, planned(work[i]) ? '2 7' : '');
+    ([['edu', edu], ['work', work], ['ach', wins]] as const).forEach(([k, els]) => els.forEach((el) => { out += `<circle class="c-${planned(el) ? 'plan' : k}" cx="${X[k]}" cy="${pinY(el)}" r="${el === merge ? 8 : 6}"/>`; }));
+    $('.lines').innerHTML = out;
   }
 
-  // where an entry sits in the layout, without the swing or the shift it is being drawn with
-  const swinging = new Set<HTMLElement>();
-  const shift = new Map<HTMLElement, number>();
-  let seen: Map<HTMLElement, Box> | null = null, seenH = 0; // one frame's measurements, taken before anything is written
-  function measure(el: HTMLElement): Box {
-    const known = seen?.get(el);
-    if (known) return known;
-    if (swinging.has(el)) {
-      let x = 0, y = 0;
-      for (let n: HTMLElement | null = el; n && n !== map; n = n.offsetParent as HTMLElement | null) { x += n.offsetLeft; y += n.offsetTop; }
-      return { x, y, w: el.offsetWidth, h: el.offsetHeight };
-    }
-    const b = map.getBoundingClientRect(), r = el.getBoundingClientRect();
-    return { x: r.left - b.left, y: r.top - b.top - (shift.get(el) ?? 0), w: r.width, h: r.height };
-  }
+  /* ---------- the string story ----------
+     Everything hangs on one number, T: how far the visitor has scrolled into the section, in beats.
+     Seven strings run the height of the stage. Each has a list of moves (from T to T, into a new
+     shape), and each text has a way in and a way out. A string that sweeps across is the edge of the
+     curtain: the text it passes is cut along the string itself, bends and all. */
+  type Shape = (v: number) => number; // v: 0 at the top of the stage, 1 at the bottom
+  type Str = { c: string; w: number; dash?: string; first: Shape; moves: { a: number; b: number; to: Shape; lean: number }[]; ring: number; t0: number; el: SVGPathElement; show: [number, number]; plan: number };
+  type Way = { a: number; b: number; by?: number; dir?: 1 | -1 }; // by: the string that uncovers or wipes; dir: the way it travels
+  type Text = { el: HTMLElement; in: Way; out: Way; x: number; w: number; bead?: number; h: number; top: number; at?: number; obj?: Obj };
+  type Obj = { model: string; x?: number; y?: number; size?: number; ink?: string }; // left out: above the text
+  const E = 0, W = 1, A = 6, BEAT = 0.33; // education, the five work strings (1 to 5), achievements; one beat is this much of a screen
+  const svg = $<SVGSVGElement>('.strings'), year = $('.year'), tally = $('.tally'), tallyN = $('.tally b'), KNOTS = Number(tallyN.textContent);
+  const tags = Object.fromEntries($$('.tag').map((t) => [t.dataset.tag!, t]));
+  const ta = $('.ta'), tb = $('.tb'), tc = $('.tc'), caret = $('.caret'), TXT = [ta, tb, tc].map((t) => t.textContent ?? '');
+  const intro = $('.j-intro');
+  let on = false, strs: Str[] = [], texts: Text[] = [], beads: SVGCircleElement[] = [], knots: SVGCircleElement[] = [];
+  let SW = 0, SH = 0, WX = 0, WW = 0, phone = false, T = 0, goal = 0, end = 1, raf = 0, last = 0, bow = 0, bowV = 0, spin = 0;
+  let years: [number, string][] = [], snap = 0, typed: [number, number] = [0, 1], labs: [number, number, number] = [0, 0, 0], tagged: [number, number, string, number][] = [];
+  let cues: { t: number; run: () => void; done: boolean }[] = [];
+  const made = <K extends keyof SVGElementTagNameMap>(tag: K, cls: string) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); e.setAttribute('class', cls); svg.append(e); return e; };
+  const seg = (a: number, b: number) => clamp((T - a) / (b - a));
 
-  /* ---------- a field opens and closes ----------
-     The height is a spring that starts from rest, so nothing sets off at full speed, and it can be
-     turned round halfway. Everything below is pushed along, the far end a moment after the near end,
-     and the strings are measured from the cards in the same frame, so the two never come apart. */
-  type Fold = { box: HTMLElement; h: number; v: number; to: number; full: number };
-  const folds = new Map<HTMLDetailsElement, Fold>();
-  let past: { t: number; y: number[] }[] = [], from = 0, settle = 0, before = 0;
-  const movers = [...cards, ...whens];
-  function toggle(d: HTMLDetailsElement) {
-    const box = d.querySelector<HTMLElement>('.detail')!;
-    let f = folds.get(d);
-    if (!f) { f = { box, h: d.open ? box.offsetHeight : 0, v: 0, to: 0, full: 0 }; folds.set(d, f); }
-    const opening = !d.open || d.hasAttribute('data-closing');
-    if (opening) { d.open = true; d.removeAttribute('data-closing'); box.style.height = 'auto'; f.full = box.offsetHeight; f.to = f.full; }
-    else { d.dataset.closing = ''; f.full = Math.max(f.full, f.h); f.to = 0; }
-    box.style.overflow = 'clip';
-    draw(f);
-    if (!past.length) { before = 0; from = measure(d.closest<HTMLElement>('.jc')!).y; }
-    settle = 0;
-    const card = d.closest<HTMLElement>('.jc')!;
-    pluck(card.dataset.lane!, measure(card).y + 24, opening ? 5 : 3);
-    wake();
-  }
-  function draw(f: Fold) {
-    const p = f.full ? f.h / f.full : 0;
-    f.box.style.height = `${Math.max(0, f.h).toFixed(2)}px`;
-    f.box.style.opacity = sm((p - 0.2) / 0.7).toFixed(3);
-  }
-  function unfold(now: number) {
-    if (!folds.size && !past.length) return false;
-    let dt = before ? Math.min(0.05, (now - before) / 1000) : 1 / 60;
-    before = now;
-    for (; dt > 0; dt -= 0.004) {
-      const s = Math.min(dt, 0.004);
-      for (const f of folds.values()) { f.v += (130 * (f.to - f.h) - 22.8 * f.v) * s; f.h += f.v * s; }
-    }
-    for (const [d, f] of folds) {
-      if (Math.abs(f.to - f.h) < 0.1 && Math.abs(f.v) < 2) {
-        if (f.to === 0) d.open = false;
-        d.removeAttribute('data-closing');
-        f.box.removeAttribute('style');
-        folds.delete(d);
-      } else draw(f);
-    }
-    const boxes = new Map([...movers, ...laneHeads].map((m) => [m, measure(m)]));
-    seenH = map.offsetHeight;
-    seen = boxes;
-    const y = movers.map((m) => boxes.get(m)!.y);
-    past.push({ t: now, y });
-    while (past.length > 2 && past[1].t < now - 200) past.shift();
-    let still = true;
-    movers.forEach((m, i) => {
-      const at = now - Math.min(150, Math.max(0, y[i] - from) * 0.15);
-      let k = past.length - 1;
-      while (k > 0 && past[k].t > at) k--;
-      const a = past[k], b = past[Math.min(k + 1, past.length - 1)];
-      const u = b.t > a.t ? Math.min(1, Math.max(0, (at - a.t) / (b.t - a.t))) : 1;
-      const off = a.y[i] + (b.y[i] - a.y[i]) * u - y[i];
-      if (Math.abs(off) < 0.05) { shift.delete(m); m.style.translate = ''; }
-      else { shift.set(m, off); m.style.translate = `0 ${off.toFixed(2)}px`; still = false; }
-    });
-    settle = folds.size || !still ? 0 : settle + 1;
-    if (settle > 2) past = [];
-    build();
-    seen = null;
-    return true;
-  }
-
-  /* ---------- cards hang on their string ----------
-     swing: hooked on at the left by the step from the string, it swings and settles.
-     drop: the hacking card lands with weight. settle: Matric, the knot everything hangs from. */
-  function hang(el: HTMLElement, how: 'swing' | 'drop' | 'settle' = 'swing') {
-    el.classList.add('hit');
-    if (!alive) return;
-    const k = how === 'drop'
-      ? [{ opacity: 0, transform: 'translateY(-26px)' }, { opacity: 1, transform: 'translateY(4px)', offset: 0.45 }, { transform: 'translateY(-2px)', offset: 0.7 }, { opacity: 1, transform: 'none' }]
-      : how === 'settle'
-        ? [{ opacity: 0, transform: 'scale(0.94)' }, { opacity: 1, transform: 'scale(1.01)', offset: 0.6 }, { opacity: 1, transform: 'none' }]
-        : [{ opacity: 0, transform: 'rotate(-5deg) translateX(-6px)' }, { opacity: 1, transform: 'rotate(1.6deg)', offset: 0.34 },
-           { transform: 'rotate(-0.6deg)', offset: 0.6 }, { transform: 'rotate(0.2deg)', offset: 0.8 }, { opacity: 1, transform: 'none' }];
-    swinging.add(el);
-    const a = el.animate(k, { duration: how === 'swing' ? 1050 : 750, easing: 'cubic-bezier(0.25, 0.8, 0.3, 1)' });
-    a.onfinish = a.oncancel = () => swinging.delete(el);
-  }
-
-  // the achievements string: slack until the first win; going taut overshoots and settles, like a rope pulled straight
-  function tension(to: number) {
-    const s = pathEl.get('ach-slack');
-    s?.classList.toggle('taut', to === 0);
-    sag.from = sag.v; sag.to = to; sag.t0 = performance.now();
-    wake();
-  }
-
-  // the hacking card types its title, strikes "hacking." and corrects it
-  let typing = 0;
-  function typeTitle() {
-    cancelAnimationFrame(typing);
-    const t0 = performance.now(), aLen = TXT.a.length + TXT.b.length;
-    const A = aLen * 42, P1 = 380, S = 300, C = TXT.c.length * 38;
-    caret.classList.add('on');
-    tb.classList.remove('struck');
-    merge.classList.remove('told');
-    const step = () => {
-      const t = performance.now() - t0;
-      const nA = Math.min(aLen, Math.floor(t / 42));
-      ta.textContent = TXT.a.slice(0, nA);
-      tb.textContent = TXT.b.slice(0, Math.max(0, nA - TXT.a.length));
-      tb.classList.toggle('struck', t > A + P1);
-      const nC = Math.max(0, Math.min(TXT.c.length, Math.floor((t - A - P1 - S) / 38)));
-      tc.textContent = TXT.c.slice(0, nC);
-      if (t > A + P1 + S + C + 200) { caret.classList.remove('on'); merge.classList.add('told'); return; }
-      typing = requestAnimationFrame(step);
+  function plan() {
+    SW = stage.clientWidth; SH = stage.clientHeight; phone = SW <= 760;
+    const pad = parseFloat(getComputedStyle(wrap).paddingLeft), ww = Math.min(wrap.clientWidth, SW); WX = (SW - ww) / 2 + pad; WW = ww - pad * 2;
+    const X = (f: number) => WX + WW * f;
+    const straight = (x: number): Shape => () => x;
+    const rope = (x: number, i: number, amp = phone ? 5 : 10): Shape => (v) => x + amp * Math.sin((v * (phone ? 4 : 5) + i / 5) * Math.PI * 2 + spin);
+    const slack = (x: number, d: number): Shape => (v) => x + d * Math.sin(Math.PI * v) + d * 0.4 * Math.sin(Math.PI * 3 * v);
+    const g = phone ? 6 : 11, parkL = (i: number) => (phone ? 16 : 26) + i * g, parkR = (i: number) => SW - (phone ? 16 : 26) - (4 - i) * g;
+    const left = phone ? 60 : X(0.06), gutter = phone ? 30 : X(0.012);
+    svg.replaceChildren(); beads = []; texts = []; cues = []; tagged = []; years = [];
+    strs = [
+      { c: 'edu', w: 2.6, first: straight(phone ? gutter : X(0.5)) },
+      ...fields.map((f, i) => ({ c: FIELDS[i], w: weight(i) + 0.3, dash: f.dataset.depth === '1' ? '3 6' : undefined, first: straight(phone ? gutter : X(0.5)) })),
+      { c: 'ach', w: 1.6, dash: '2 8', first: straight(phone ? gutter : X(0.5)) },
+    ].map((s) => ({ ...s, moves: [], ring: 0, t0: 0, show: [-9, 1e9], plan: 1e9, el: made('path', `c-${s.c}`) }) as Str);
+    const move = (i: number, a: number, b: number, to: Shape, lean = 0.45) => strs[i].moves.push({ a, b, to, lean });
+    const five = (a: number, b: number, to: (i: number) => Shape, lean = 0.45) => fields.forEach((_, i) => move(W + i, a, b, to(i), lean));
+    const never: Way = { a: 1e8, b: 1e9 };
+    const text = (el: HTMLElement | undefined, a: number, b: number, o: Partial<Text> & { by?: number; dir?: 1 | -1 } = {}) => {
+      if (!el) return { out: never } as Text;
+      const t: Text = { el, in: { a, b, by: o.by, dir: o.dir }, out: never, x: o.x ?? left, w: o.w ?? (phone ? SW - (o.x ?? left) - 22 : WW * 0.4), bead: o.bead, h: 0, top: 0, at: o.at, obj: o.obj };
+      texts.push(t); return t;
     };
-    ta.textContent = tb.textContent = tc.textContent = '';
-    typing = requestAnimationFrame(step);
-  }
-  function resetTitle() { cancelAnimationFrame(typing); caret.classList.remove('on'); merge.classList.remove('told'); }
-  function finalTitle() { ta.textContent = TXT.a; tb.textContent = TXT.b; tc.textContent = TXT.c; tb.classList.add('struck'); merge.classList.add('told'); }
+    const cue = (t: number, run: () => void) => cues.push({ t, run, done: T >= t });
+    const pluck = (i: number, amp: number) => { strs[i].ring = amp; strs[i].t0 = performance.now(); };
+    const hint = (k: string) => dispatchEvent(new CustomEvent('fh:journey', { detail: k }));
 
-  /* ---------- the loop: the pen follows the reading line, strings ring, slack settles ---------- */
-  const read = { y: 0, goal: 0 };
-  let raf = 0;
-  const goal = () => innerHeight * 0.86 - map.getBoundingClientRect().top;
+    // 2023: one string, and school hanging from it
+    const matric = text(start, 0.75, 1.3, { x: phone ? left : X(0.55), bead: E, obj: { model: 'books' } });
+    years.push([0.7, $('.jrow.start .when').textContent!]);
+    cue(1.2, () => pluck(E, 7));
+    for (let i = W; i <= A; i++) strs[i].show = [1.75, 1e9];
+
+    // college: the fork climbs up through the screen and leaves three strings behind it
+    matric.out = { a: 1.75, b: 2.3 };
+    const y = $$('.jrow .when').slice(1).map((w) => w.textContent!);
+    years.push([2, y[0]]);
+    move(E, 1.75, 2.75, straight(phone ? 14 : X(0.012)), 1);
+    five(1.75, 2.75, (i) => rope(phone ? 32 : X(0.5), i), 1);
+    move(A, 1.75, 2.75, slack(phone ? SW - 14 : X(0.985), phone ? 5 : 16), 1);
+    const ics = text(edu[0], 2.2, 2.8, { x: left, w: phone ? undefined : WW * 0.38, bead: E, obj: { model: 'computer' } });
+    cue(2.5, () => { pluck(E, 6); pluck(W + 2, 6); });
+    let t = phone ? 3.5 : 2.7;
+    if (phone) ics.out = { a: t - 0.1, b: t + 0.4 };
+    const all = text(work[0], t, t + 0.6, { x: phone ? left : X(0.55), bead: W + 2, obj: { model: 'fan' } });
+    tagged.push([2.5, 4, 'edu', E], [2.5, 4, 'work', W], [2.5, 4, 'ach', A]);
+
+    // the five strings go to the right edge, and each one is drawn across for its own field
+    t += phone ? 1.4 : 1.6;
+    if (!phone) ics.out = { a: t - 0.2, b: t + 0.4 };
+    all.out = { a: t, b: t + 0.6, by: W, dir: 1 };
+    five(t, t + 0.6, (i) => straight(parkR(i)));
+    move(E, t, t + 0.6, straight(phone ? 6 : 12));
+    move(A, t, t + 0.6, straight(SW - (phone ? 6 : 12)));
+    strs[E].plan = t;
+    cue(t + 0.7, () => hint('fields'));
+    t += 0.55;
+    let prev: Text | null = null;
+    fields.forEach((f, i) => {
+      const a = t, b = t + 0.55;
+      if (prev) prev.out = { a, b, by: W + i, dir: -1 };
+      prev = text(f, a, b, { by: W + i, dir: -1, x: phone ? 58 : X(0.02), w: phone ? SW - 58 - 46 : WW * 0.6, obj: { model: ['page', 'megaphone', 'clapper', 'curve', 'blocks'][i], ink: ['fe', 'mk', 've', 've', 'gd'][i], ...(phone ? {} : { x: X(0.81), y: 0.52, size: Math.min(WW * 0.115, SH * 0.17) }) } });
+      move(W + i, a, b, straight(parkL(i)));
+      cue(b, () => pluck(W + i, 9));
+      t += 0.95;
+    });
+
+    // all five twist into one rope, and the title corrects itself letter by letter
+    t += 0.05;
+    prev!.out = { a: t, b: t + 0.5 };
+    five(t, t + 0.8, (i) => rope(phone ? 30 : X(0.005), i), 1);
+    const hack = text(merge, t + 0.35, t + 0.8, { x: phone ? 60 : X(0.06), w: phone ? undefined : WW * 0.92, at: phone ? 0.38 : undefined, bead: W + 2, obj: { model: 'padlock', ...(phone ? { size: 52 } : { x: X(0.82), y: 0.7, size: Math.min(WW * 0.085, SH * 0.125) }) } });
+    years.push([t + 0.3, y[1]]);
+    cue(t + 0.8, () => { for (let i = 0; i < 5; i++) pluck(W + i, 13); hint('hacking'); });
+    typed = [t + 0.5, t + 1.7];
+    t += 2.4;
+
+    // practice: the rope crosses over, with one knot on it for every writeup
+    const jobs = work.slice(iMerge + 1).filter((w) => !planned(w)), lab = text(jobs.shift(), t, t + 0.65, { by: W, dir: 1, x: phone ? 24 : left, w: phone ? SW - 24 - 70 : WW * 0.42 });
+    hack.out = { a: t, b: t + 0.65, by: W, dir: 1 };
+    five(t, t + 0.65, (i) => rope(phone ? SW - 34 : X(0.57), i));
+    years.push([t + 0.3, y[2]]);
+    labs = [t + 0.45, t + 2.3, t + 2.75];
+    cue(t + 1.6, () => hint('labs'));
+    t += 2.6;
+
+    // 2026: the rope comes back and uncovers the job; the achievements string is pulled tight and brings the wins
+    lab.out = { a: t, b: t + 0.65, by: W, dir: -1 };
+    five(t, t + 0.65, (i) => rope(phone ? 30 : X(0.012), i, phone ? 4 : 6));
+    years.push([t + 0.3, y[3]]);
+    let job = null as Text | null;
+    jobs.forEach((j, i) => { if (job) job.out = { a: t, b: t + 0.5 }; job = text(j, t, t + 0.65, { ...(i ? {} : { by: W, dir: -1 as const }), x: left, w: phone ? undefined : WW * 0.4, bead: W + 2, obj: { model: 'shield' } }); t += phone ? 1.5 : 1.1; });
+    if (wins.length) {
+      const wx = phone ? 46 : X(0.55), tw = t;
+      move(A, t, t + 0.6, slack(wx, phone ? 4 : 18));
+      if (phone && job) (job as Text).out = { a: t, b: t + 0.6, by: A, dir: -1 };
+      let win = null as Text | null;
+      wins.forEach((el, i) => {
+        if (win) win.out = { a: t, b: t + 0.5 };
+        win = text(el, i ? t + 0.1 : t, t + 0.6, { ...(i ? {} : { by: A, dir: -1 as const }), x: phone ? 66 : X(0.6), w: phone ? undefined : WW * 0.38, bead: A, obj: { model: /1st|2nd|3rd|place/i.test(el.textContent!) ? 'trophy' : /web/i.test(el.querySelector('h3')!.textContent!) ? 'globe' : 'certificate' } });
+        cue(t + 0.6, () => pluck(A, i ? 9 : 26));
+        t += 1.15;
+      });
+      snap = tw + 0.6;
+      move(A, snap, snap + 0.12, straight(wx), 0);
+      cue(snap + 0.5, () => hint('wins'));
+      tagged.push([tw - 0.6, t - 0.1, 'work', W], [snap, t - 0.1, 'ach', A]);
+      win!.out = { a: t, b: t + 0.5 };
+    }
+
+    // next: what has not happened yet is dashed and green, and runs on past the end of the page
+    const last = work.filter(planned)[0], uni = edu.filter(planned)[0];
+    if (job && !phone) (job as Text).out = { a: t, b: t + 0.65, by: W, dir: 1 };
+    five(t, t + 0.65, () => straight(phone ? SW - 16 : X(0.5)));
+    for (let i = W; i < A; i++) strs[i].plan = t + 0.3;
+    move(E, t, t + 0.65, straight(phone ? 14 : X(0.012)));
+    move(A, t, t + 0.65, straight(SW + 20));
+    text(uni, t, t + 0.65, { by: W, dir: 1, x: phone ? 40 : left, bead: E, at: phone ? 0.3 : undefined, obj: { model: 'cap', ink: 'plan', ...(phone ? { size: 32 } : {}) } });
+    text(last, t + 0.45, t + 1, { x: phone ? 40 : X(0.55), bead: phone ? undefined : W, at: phone ? 0.68 : undefined, obj: { model: 'door', ink: 'plan', ...(phone ? { size: 32 } : {}) } });
+    years.push([t + 0.3, y[y.length - 1]]);
+    tagged.push([t + 0.6, 1e9, 'edu', E], [t + 0.6, 1e9, 'work', W]);
+    cue(t + 1, () => { pluck(E, 7); pluck(W, 7); hint('next'); });
+    end = t + 2;
+
+    root.style.height = `${Math.round(end * BEAT * SH + SH)}px`;
+    intro.style.left = `${left}px`; intro.style.width = `${phone ? SW - left - 22 : WW * 0.4}px`;
+    if (phone) intro.style.left = `${left}px`;
+    year.style.left = `${phone ? 60 : left}px`;
+    tally.style.left = `${phone ? 24 : X(0.64)}px`;
+    for (const q of texts) { q.el.style.left = `${q.x}px`; q.el.style.width = `${q.w}px`; }
+    // a text with its drawing above it starts at the same height as its neighbours, everything else sits in the middle
+    for (const q of texts) {
+      q.h = q.el.offsetHeight;
+      const above = q.obj && q.obj.y === undefined;
+      q.top = q.at ? SH * q.at : above ? SH * (phone ? 0.45 : 0.53) : phone ? SH * 0.45 : (SH - q.h) / 2;
+      q.top = Math.max(90, Math.min(q.top, SH - q.h - (phone ? 70 : 30)));
+      if (above) { const o = q.obj!, z = o.size ??= Math.min(phone ? 66 : 94, SH * (phone ? 0.08 : 0.104)); o.y = (q.top - z * 1.5) / SH; o.x = q.x + z * 1.5; }
+    }
+    const ratio = Math.min(2, devicePixelRatio || 1); things.width = SW * ratio; things.height = SH * ratio; pen.setTransform(ratio, 0, 0, ratio, 0, 0);
+    inks();
+    texts.forEach((q, i) => { beads[i] = made('circle', q.bead === undefined ? '' : `c-${strs[q.bead].c}`); });
+    knots = Array.from({ length: KNOTS }, () => { const k = made('circle', 'c-work'); k.setAttribute('r', phone ? '4' : '5.5'); k.style.strokeWidth = '2'; return k; });
+    shown = '';
+  }
+  // the canvas paints in the page's own colours, read again when the theme changes
+  const things = $<HTMLCanvasElement>('.things'), pen = things.getContext('2d')!, tone: Record<string, RGB> = {};
+  function inks() {
+    const dot = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!, probe = document.createElement('i'); stage.append(probe);
+    const rgb = (css: string): RGB => { dot.fillStyle = css; dot.fillRect(0, 0, 1, 1); return [...dot.getImageData(0, 0, 1, 1).data].slice(0, 3) as RGB; };
+    for (const c of ['edu', 'work', 'ach', 'plan', ...FIELDS]) { probe.className = `c-${c}`; probe.style.color = `var(--${c})`; tone[c] = rgb(getComputedStyle(probe).color); }
+    for (const [k, v] of [['ink', '--ink'], ['card', '--card'], ['rule', '--rule-strong']]) { probe.style.color = `var(${v})`; tone[k] = rgb(getComputedStyle(probe).color); }
+    probe.remove();
+  }
+  const tilt = { x: 0, y: 0, tx: 0, ty: 0 };
+  let shown = '';
+
+  // where a string is at height v, right now
+  function X(s: Str, v: number, now: number) {
+    let x = s.first(v);
+    for (const m of s.moves) {
+      if (T <= m.a) break;
+      const p = (T - m.a) / (m.b - m.a);
+      x = p >= 1 ? m.to(v) : mix(x, m.to(v), sm(p * (1 + m.lean) - (1 - v) * m.lean)); // the lower end goes first and pulls the rest along
+    }
+    const dt = (now - s.t0) / 1000;
+    if (s.ring && dt < 1.8) x += s.ring * Math.sin(2 * Math.PI * 4.4 * dt) * Math.exp(-dt / 0.38) * Math.sin(Math.PI * v);
+    return x + bow * Math.sin(Math.PI * v);
+  }
+
+  // the part of a text that the sweeping string has uncovered (or not wiped yet), cut along the string
+  function curtain(q: Text, way: Way, entering: boolean, x: number, y: number, now: number) {
+    const s = strs[way.by!], keepRight = (way.dir === -1) === entering, far = keepRight ? q.w + 80 : -80, pts: string[] = [];
+    for (let i = 0; i <= 10; i++) { const py = -40 + (q.h + 80) * (i / 10); pts.push(`${(X(s, clamp((y + py) / SH), now) - x).toFixed(1)}px ${py.toFixed(1)}px`); }
+    return `polygon(${pts.join(',')},${far}px ${q.h + 40}px,${far}px -40px)`;
+  }
+
+  // the same cut for a drawing: everything on one side of the string, over the whole stage
+  function half(way: Way, entering: boolean, now: number) {
+    const s = strs[way.by!], edge = (way.dir === -1) === entering ? SW + 200 : -200;
+    pen.beginPath(); for (let i = 0; i <= 24; i++) { const v = i / 24, x = X(s, v, now); i ? pen.lineTo(x, v * SH) : pen.moveTo(x, 0); }
+    pen.lineTo(edge, SH); pen.lineTo(edge, 0); pen.closePath(); pen.clip();
+  }
+
+  function draw(now: number) {
+    pen.clearRect(0, 0, SW, SH);
+    spin = T * 1.7; // the rope turns as it is climbed
+    const k = sm(seg(0.35, 0.85)); // the heading makes room for the story
+    intro.style.transform = `translateY(calc(-50% - ${(k * 130).toFixed(1)}px))`;
+    intro.style.opacity = String(1 - k);
+    intro.style.pointerEvents = k > 0.5 ? 'none' : '';
+
+    // before the section takes over the screen, the first string is still being let down
+    const long = mix(0.42, 1, sm(clamp((T + 0.6) / 1.5)));
+    strs.forEach((s, i) => {
+      const o = clamp((T - s.show[0]) / 0.12), next = T >= s.plan, tight = i === A && T >= snap;
+      let d = '';
+      for (let j = 0; j <= 54; j++) { const v = (j / 54) * long; d += `${j ? 'L' : 'M'}${X(s, v, now).toFixed(1)} ${(v * SH).toFixed(1)}`; }
+      s.el.setAttribute('d', d);
+      s.el.style.opacity = String(next && i > W && i < A ? 1 - clamp((T - s.plan) / 0.3) : o);
+      const look = `${next ? 'c-plan dashed' : 'c-' + s.c}|${next ? '2 7' : tight ? '' : s.dash ?? ''}|${tight ? 2.8 : s.w}`;
+      if (s.el.dataset.look !== look) { s.el.dataset.look = look; const [c, dash, w] = look.split('|'); s.el.setAttribute('class', c); s.el.setAttribute('stroke-dasharray', dash || 'none'); s.el.setAttribute('stroke-width', w); }
+    });
+
+    texts.forEach((q, i) => {
+      const pi = seg(q.in.a, q.in.b), po = seg(q.out.a, q.out.b), live = T > q.in.a && T < q.out.b, st = q.el.style, bead = beads[i];
+      q.el.classList.toggle('live', pi > 0.7 && po < 0.3);
+      if (!live) { st.opacity = '0'; st.clipPath = ''; bead.style.opacity = '0'; return; }
+      let dx = 0, dy = 0, o = 1, clip = '';
+      const swept = (w: Way, p: number, entering: boolean) => { dx = (w.dir ?? 0) * (entering ? (sm(p) - 1) * 70 : sm(p) * 70); clip = 'cut'; };
+      if (pi < 1) { if (q.in.by !== undefined) swept(q.in, pi, true); else { dy += (1 - sm(pi)) * SH * 0.22; o = sm(pi * 1.2 - 0.2); } }
+      else if (po > 0) { if (q.out.by !== undefined) { swept(q.out, po, false); o = 1 - sm((po - 0.45) / 0.4); } else { dy -= sm(po) * SH * 0.26; o = 1 - sm(po * 1.25); } }
+      const top = q.top + dy;
+      st.transform = `translate(${dx.toFixed(1)}px, ${top.toFixed(1)}px)`;
+      if (q.obj) {
+        const b = q.obj, a = clamp((T - q.in.a - 0.2) / Math.max(0.9, Math.min(2.6, q.out.a - q.in.a)));
+        pen.save();
+        if (clip) half(pi < 1 ? q.in : q.out, pi < 1, now);
+        pen.globalAlpha = o;
+        drawing(pen, DRAWINGS[b.model], a, { x: b.x! + dx * 1.6, y: b.y! * SH + dy * 1.25, size: b.size!, lean: [tilt.x + (0.5 - a) * 1.3, tilt.y], drawn: sm(pi * 1.15 - 0.15), ink: tone.ink, card: tone.card, rule: tone.rule, tone: tone[b.ink ?? (q.bead === E ? 'edu' : q.bead === A ? 'ach' : 'work')] });
+        pen.restore();
+      }
+      st.opacity = o.toFixed(3);
+      st.clipPath = clip ? curtain(q, pi < 1 ? q.in : q.out, pi < 1, q.x + dx, top, now) : '';
+      if (q.bead === undefined) return;
+      const by = top + (q.el === merge ? 34 : 20), s = strs[q.bead], show = Math.min(sm(pi * 2 - 1), 1 - sm(po * 2));
+      bead.setAttribute('cx', X(s, clamp(by / SH), now).toFixed(1));
+      bead.setAttribute('cy', by.toFixed(1)); bead.setAttribute('r', (show * (q.el === merge ? 9 : 7)).toFixed(1));
+      bead.style.opacity = String(show); bead.setAttribute('class', T >= s.plan ? 'c-plan' : `c-${s.c === 'edu' || s.c === 'ach' ? s.c : 'work'}`);
+    });
+
+    // the title writes itself, strikes the slang and puts the proper word next to it
+    if (T > typed[0] - 1 && T < typed[1] + 3) {
+      const [a, b, c] = TXT, p = seg(typed[0], typed[1]), n = Math.round(clamp(p / 0.45) * (a.length + b.length));
+      const word = [a.slice(0, n), b.slice(0, Math.max(0, n - a.length)), c.slice(0, Math.round(clamp((p - 0.68) / 0.32) * c.length))];
+      [ta, tb, tc].forEach((el, i) => { if (el.textContent !== word[i]) el.textContent = word[i]; });
+      tb.style.setProperty('--struck', `${(clamp((p - 0.5) / 0.14) * 100).toFixed(0)}%`);
+      caret.classList.toggle('off', p >= 1 || p <= 0);
+    }
+
+    // knots: they run up the rope, and the counter counts the ones that have passed the middle
+    const kp = seg(labs[0], labs[1]), gap = phone ? 30 : 40, off = 1 - seg(labs[1], labs[2]), rope = strs[W + 2];
+    if (T > labs[0] - 0.2 && T < labs[2] + 0.1) {
+      const run = SH * 0.62 + KNOTS * gap; let n = 0;
+      knots.forEach((c, i) => { const ky = SH * 1.06 + i * gap - kp * run; if (ky < SH / 2) n++; const see = ky > -20 && ky < SH + 20; c.style.opacity = see ? String(off * clamp((T - labs[0]) / 0.1)) : '0'; if (see) { c.setAttribute('cx', X(rope, clamp(ky / SH), now).toFixed(1)); c.setAttribute('cy', ky.toFixed(1)); } });
+      tallyN.textContent = String(n);
+      tally.style.opacity = String(Math.min(sm((T - labs[0]) / 0.3), off));
+      tally.style.transform = `translateY(calc(-50% + ${((1 - sm((T - labs[0]) / 0.4)) * 60 - (1 - off) * 90).toFixed(1)}px))`;
+    } else if (tally.style.opacity !== '0') { tally.style.opacity = '0'; knots.forEach((c) => { c.style.opacity = '0'; }); }
+
+    for (const key of Object.keys(tags)) {
+      const w = tagged.find(([a, b, t]) => t === key && T > a && T < b + 0.3), el = tags[key];
+      el.style.opacity = w ? String(Math.min(clamp((T - w[0]) / 0.3), 1 - clamp((T - w[1]) / 0.3))) : '0';
+      if (w) { const x = X(strs[w[3]], 0.9, now); el.style.color = T >= strs[w[3]].plan ? 'var(--plan)' : ''; el.style.transform = x > SW - 190 ? `translateX(calc(${(x - 18).toFixed(1)}px - 100%))` : `translateX(${(x + 18).toFixed(1)}px)`; }
+    }
+
+    const now2 = [...years].reverse().find(([a]) => T >= a)?.[1] ?? '';
+    if (now2 !== shown) {
+      const up = T >= goal - 0.02 || goal >= T; shown = now2;
+      year.innerHTML = [...now2].map((c) => `<span>${c === ' ' ? '&nbsp;' : c}</span>`).join('');
+      [...year.children].forEach((c, i) => c.animate([{ transform: `translateY(${up ? 0.7 : -0.7}em)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 380, delay: i * 22, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)', fill: 'backwards' }));
+    }
+  }
+
+  const where = () => clamp(-root.getBoundingClientRect().top / (BEAT * SH), -1.5, end);
   function frame(now: number) {
-    const folding = unfold(now);
-    const back = read.goal < read.y - 0.5; // only scrolling up takes an entry off its string again
-    read.y += (read.goal - read.y) * 0.2;
-    if (Math.abs(read.goal - read.y) < 0.5) read.y = read.goal;
-    const Y = read.y;
-    maskRect.setAttribute('height', Math.max(0, Y + 400).toFixed(1)); // above the section Y is far below zero
-    // marks: cards, rings, years, the lane names
-    for (const m of marks) {
-      const on = Y >= m.y;
-      if (on !== m.on && (on || back)) { m.on = on; on ? m.enter() : m.leave?.(); }
-    }
-    // slack spring
-    let sagMoving = false;
-    if (sag.v !== sag.to || now - sag.t0 < 900) {
-      const t = (now - sag.t0) / 1000;
-      sag.v = sag.to + (sag.from - sag.to) * Math.cos(2 * Math.PI * 3.2 * t) * Math.exp(-t / 0.18);
-      if (t > 0.9) sag.v = sag.to;
-      sagMoving = true;
-    }
-    // strings that are ringing (or the slack one, while it moves) are redrawn
-    for (let i = plucks.length - 1; i >= 0; i--) if (now - plucks[i].t0 > 2200) plucks.splice(i, 1);
-    const ringing = new Set(plucks.map((p) => p.id));
-    if (sagMoving) ringing.add('ach-slack');
-    for (const s of strs) {
-      const p = pathEl.get(s.id)!;
-      const live = ringing.has(s.id);
-      if (live || p.dataset.live || moved.has(s.id)) { p.setAttribute('d', dOf(s, now, !live)); live ? (p.dataset.live = '1') : delete p.dataset.live; }
-    }
-    flat();
-    // pen tips on every string the reading line is crossing
-    [...headsG.children].forEach((h, i) => {
-      const s = strs[i];
-      const on = Y > s.y0 + 2 && Y < s.y1 - 2 && Math.abs(read.goal - read.y) > 0.5;
-      h.classList.toggle('on', on);
-      if (on) h.setAttribute('transform', `translate(${(s.x(Y) + wobble(s, Y, now)).toFixed(1)} ${Y.toFixed(1)})`);
-    });
-    raf = folding || read.y !== read.goal || plucks.length || sagMoving ? requestAnimationFrame(frame) : 0;
+    const dt = Math.min(0.05, (now - last) / 1000 || 0.016), was = T; last = now;
+    T = mix(T, goal, 1 - Math.exp(-dt * 11));
+    if (Math.abs(goal - T) < 0.0015) T = goal;
+    // quick scrolling bends the strings against the way they travel, and they spring back
+    const pull = clamp(((T - was) / dt) * -5, -34, 34);
+    for (let q = dt; q > 0; q -= 0.008) { const s = Math.min(q, 0.008); bowV += ((pull - bow) * 190 - bowV * 15) * s; bow += bowV * s; }
+    if (Math.abs(bow) < 0.05 && Math.abs(bowV) < 0.5 && !pull) bow = bowV = 0;
+    tilt.x += (tilt.tx - tilt.x) * (1 - Math.exp(-dt * 6)); tilt.y += (tilt.ty - tilt.y) * (1 - Math.exp(-dt * 6));
+    const tilting = Math.abs(tilt.tx - tilt.x) + Math.abs(tilt.ty - tilt.y) > 0.004;
+    for (const c of cues) { if (!c.done && T >= c.t) { c.done = true; if (T - c.t < 1.2) c.run(); } else if (c.done && T < c.t - 0.05) c.done = false; }
+    draw(now);
+    raf = T !== goal || tilting || bow || bowV || strs.some((s) => s.ring && now - s.t0 < 1800) ? requestAnimationFrame(frame) : 0;
   }
-  // the faint route underneath never rings, so it is only written when something moved
-  function flat() {
-    if (!moved.size) return;
-    strs.forEach((s, i) => trk.children[i].setAttribute('d', dOf(s, 0, true)));
-    moved.clear();
-  }
-  function still() { strs.forEach((s) => pathEl.get(s.id)!.setAttribute('d', dOf(s, 0, true))); flat(); }
-  function wake() { if (!raf && alive) raf = requestAnimationFrame(frame); }
+  const wake = () => { if (on && !raf) { last = performance.now(); raf = requestAnimationFrame(frame); } };
 
-  // sweeping the mouse across a string plucks it, harder the faster you go
-  let last: { x: number; y: number } | null = null;
-  if (alive) {
-    map.addEventListener('pointermove', (e) => {
-      if (e.pointerType !== 'mouse') return;
-      const b = map.getBoundingClientRect();
-      const p = { x: e.clientX - b.left, y: e.clientY - b.top };
-      if (last && p.y < read.y) {
-        for (const s of strs) {
-          if (p.y < s.y0 + 8 || p.y > s.y1 - 8) continue;
-          const sx = s.x(p.y);
-          if ((last.x - sx) * (p.x - sx) < 0) pluck(s.id, p.y, Math.min(15, 4 + Math.abs(p.x - last.x) * 0.5));
-        }
-      }
-      last = p;
-    });
-    map.addEventListener('pointerleave', () => { last = null; });
+  function begin() {
+    on = true;
+    root.classList.add('staged'); root.classList.remove('block');
+    $$<HTMLDetailsElement>('.more').forEach((d) => { d.open = true; d.querySelector('summary')!.tabIndex = -1; });
+    plan();
+    T = goal = where();
+    cues.forEach((c) => { c.done = T >= c.t; });
+    draw(performance.now()); draw(performance.now());
   }
-
-  build();
-  if (!alive) {
-    maskRect.setAttribute('height', String(1e5));
-    cards.forEach((c) => c.classList.add('hit'));
-    sag.v = sag.to = 0; pathEl.get('ach-slack')?.classList.add('taut');
+  function stop() {
+    on = false; cancelAnimationFrame(raf); raf = 0;
+    root.classList.remove('staged'); root.classList.add('block'); root.style.height = '';
+    intro.removeAttribute('style');
+    texts.forEach((q) => { q.el.removeAttribute('style'); q.el.classList.remove('live'); });
+    [ta, tb, tc].forEach((el, i) => { el.textContent = TXT[i]; }); tb.removeAttribute('style');
+    $$<HTMLDetailsElement>('.more').forEach((d) => { d.open = false; d.querySelector('summary')!.tabIndex = 0; });
     still();
-    finalTitle();
-  } else {
-    // landing below the section (a reload, a link to #contact): everything above is already told
-    read.y = read.goal = goal();
-    if (read.y > H) { marks.forEach((m) => { m.on = true; }); fxG.querySelectorAll('.ring.live').forEach((el) => el.classList.add('hit')); cards.forEach((c) => c.classList.add('hit')); laneHeads.forEach((l) => l.classList.add('hit')); whens.forEach((w) => w.classList.add('hit')); sag.v = sag.to = 0; pathEl.get('ach-slack')?.classList.add('taut'); finalTitle(); }
-    wake();
-    addEventListener('scroll', () => { read.goal = goal(); wake(); }, { passive: true });
   }
-  // the strings follow the cards: when the map changes size (fonts arriving, a new width) they are
-  // measured again on the next frame. While a field opens, unfold() already does that in every frame
-  let rq = 0;
-  const relayout = () => {
-    rq = 0;
-    if (past.length) return;
-    build();
-    if (sag.to === 0) pathEl.get('ach-slack')?.classList.add('taut');
-    if (!alive) { maskRect.setAttribute('height', String(1e5)); still(); }
-    wake();
-  };
-  new ResizeObserver(() => { if (!rq) rq = requestAnimationFrame(relayout); }).observe(map);
-  document.fonts?.ready.then(() => { if (!rq) rq = requestAnimationFrame(relayout); });
 
-  if (alive) map.addEventListener('click', (e) => {
-    const head = (e.target as HTMLElement).closest('summary');
-    if (!head) return;
-    e.preventDefault();
-    toggle(head.parentElement as HTMLDetailsElement);
+  const tall = matchMedia('(min-height: 540px)');
+  const choose = () => (!reduced && tall.matches ? begin() : stop());
+  choose();
+  tall.addEventListener('change', choose);
+  addEventListener('fh:theme', () => { if (on) { inks(); draw(performance.now()); } });
+  // while the story fills the screen, its lower half is free on a phone, so Scout talks from there
+  let filled = false;
+  const fills = () => { const now = on && goal > 0 && goal < end; if (now !== filled) { filled = now; document.documentElement.toggleAttribute('data-story', now); dispatchEvent(new Event('fh:stage')); } };
+  addEventListener('scroll', () => { if (!on) return; goal = where(); fills(); if (goal !== T) wake(); }, { passive: true });
+  // a new width (or the fonts arriving) means new places; a phone hiding its address bar does not
+  let rz = 0, width = innerWidth;
+  const again = () => { if (!on) { still(); return; } plan(); T = goal = where(); cues.forEach((c) => { c.done = T >= c.t; }); draw(performance.now()); };
+  addEventListener('resize', () => { if (innerWidth === width && Math.abs(stage.clientHeight - SH) < 4) return; width = innerWidth; clearTimeout(rz); rz = window.setTimeout(again, 160); });
+  document.fonts?.ready.then(again);
+  new ResizeObserver(() => { if (!on) still(); }).observe(map);
+
+  // the mouse can still play the strings
+  let px = NaN;
+  stage.addEventListener('pointermove', (e) => {
+    if (!on || e.pointerType !== 'mouse') return;
+    const v = clamp((e.clientY - stage.getBoundingClientRect().top) / SH), now = performance.now();
+    strs.forEach((s) => { const x = X(s, v, now); if ((px - x) * (e.clientX - x) < 0 && now - s.t0 > 160 && T > s.show[0]) { s.ring = clamp(Math.abs(e.clientX - px) * 0.5 + 4, 4, 14); s.t0 = now; wake(); } });
+    px = e.clientX;
+    tilt.tx = (e.clientX / SW) * 2 - 1; tilt.ty = v * 2 - 1; wake();
+  });
+  stage.addEventListener('pointerleave', () => { px = NaN; });
+
+  // tabbing to a link brings its text on stage
+  root.addEventListener('focusin', (e) => {
+    const q = on && texts.find((t) => t.el.contains(e.target as Node));
+    if (!q || (T > q.in.b - 0.05 && T < q.out.a + 0.05)) return;
+    stage.scrollTop = 0;
+    const y = scrollY + root.getBoundingClientRect().top + (q.in.b + 0.1) * BEAT * SH;
+    lenis ? lenis.scrollTo(y, { duration: 0.8 }) : scrollTo({ top: y });
   });
 
   // EC-Council's verify form asks for the certificate ID: copy it on the way out so it is ready to paste

@@ -56,7 +56,10 @@ let held = false, flying = false;
 // phones park Scout inside the nav bar, just left of the theme button, so he never sits on top of the page
 // (the bottom edge holds lab terminals, buttons and the browser's own toolbar, and anywhere under the nav
 // covers text)
+// the journey fills the screen and leaves its lower half free
+const low = () => document.documentElement.hasAttribute('data-story');
 function home() {
+  if (innerWidth < 600 && low()) return { x: innerWidth - size() - 16, y: innerHeight - size() - 20 };
   if (innerWidth < 600) {
     const nav = document.getElementById('nav');
     const first = nav && [...nav.querySelectorAll<HTMLElement>('.end > *')].find((e) => e.offsetWidth > 0);
@@ -185,6 +188,7 @@ function mount() {
   initFling(dock.querySelector('.scout-body') as HTMLElement);
 
   addEventListener('resize', () => { if (!attached) aimHome(); else kick(); });
+  addEventListener('fh:stage', () => { if (innerWidth < 600 && !held && !flying) aimHome(); });
   document.addEventListener('visibilitychange', () => (document.hidden ? avatar.pause() : !reduced && avatar.resume()));
 
   if (store.get(HIDE_KEY) === '1') setHidden(true, true);
@@ -488,6 +492,21 @@ export function boot() {
   }, { passive: true });
   armLinger();
   ['pointermove', 'keydown', 'touchstart'].forEach((ev) => addEventListener(ev, () => { if (dozing) { wake(); armLinger(); } }, { passive: true }));
+
+  // the journey plays on strings, and at a few points in it Scout has something to say, once a visit each.
+  // Three of those lines give away where the other versions of the site are
+  const DOOR: Partial<Record<LineKey, [string, string]>> = { j_old: ['/old/', 'Show me the old one'], j_plain: ['/minimal/', 'Take me there'], j_room: ['/room/', 'Open the door'] };
+  const told = new Set<string>();
+  let toldAt = 0;
+  addEventListener('fh:journey', (e) => {
+    const at = (e as CustomEvent<string>).detail;
+    if (told.has(at) || Date.now() - toldAt < 7000) return;
+    const key = ({ fields: Math.random() < 0.5 ? 'j_fields' : 'j_old', hacking: 'j_hacking', labs: 'j_plain', wins: 'j_room', next: 'j_next' } as Record<string, LineKey>)[at], door = DOOR[key];
+    // a phone has less room, so only the lines with a door in them are said there
+    if (!key || (innerWidth < 600 && !door)) return;
+    toldAt = Date.now(); told.add(at);
+    say(line(key), { state: door ? 'suspicious' : 'playful', gesture: door ? 'nod' : undefined, ms: door ? 8000 : 5000, priority: !!door, actions: door ? [{ label: door[1], onClick: () => { location.href = door[0]; } }] : undefined });
+  });
 
   // reactions
   let copied = 0;

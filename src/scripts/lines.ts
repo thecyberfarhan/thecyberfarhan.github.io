@@ -163,6 +163,14 @@ const BANK = {
   at_heavy: ['Two point seven bits per weight. He calls it heavy. I call it compressed.', 'It drafts its own next words, then checks them. I skip the checking part.'],
   at_shelf: ['Every file renamed with a verdict. Even the rejected ones. Especially the rejected ones.', 'Q8 when he cares about quality. IQ3 when the graphics card is crying.'],
   at_journey: ['Five fields: web, marketing, video, design, even a Godot game. Then hacking stuck.', 'Everyone has a winding road. His has DaVinci Resolve on it.'],
+  // the journey's string story. Some of these come with a button to one of the other versions of the site
+  j_fields: ['Five strings, five careers. I would have stopped at two.', 'One of these strings has DaVinci Resolve on it. He still visits.'],
+  j_old: ['He built this site once before. The first one is still down there, matrix rain and all. I am not supposed to say.'],
+  j_plain: ['All these knots are writeups. There is a version of this site that is mostly them. No strings, no robot. I try not to take it personally.', 'Dizzy yet? Same writeups, no moving parts, one door over.'],
+  j_room: ['After all this he sat down at a desk. It is still there. The computer is on.', 'You walked past a door further up, the one with the string lights. It opens.'],
+  j_hacking: ['Notice the red line. A client may be reading.', 'He crossed out "hacking". I would have kept it.'],
+  j_next: ['The green part has not happened yet. You could be in it. There is an email button right below.'],
+
   at_email: ['That is the real email. It works. I tested it. I cannot send email.', 'Write to him. He replies faster than most patch cycles.'],
   at_links: ['LinkedIn, GitHub, TryHackMe. The holy trinity.', 'Every link here goes somewhere real. I checked. Twice.'],
   at_tldr: ['The TL;DR. For people with places to be.', 'Short version up top. Long version for the brave.'],
@@ -181,7 +189,7 @@ const BANK = {
   linger_projects: ['Cannot decide? ReconKit. The answer is always ReconKit.', 'These are all on GitHub. Stars are free. Just saying.'],
   linger_toolkit: ['Memorising the toolkit? There is no quiz. Probably.', 'Yes, he uses all of these. No, not all at once.'],
   linger_ai: ['Still reading model names? It is mostly Qwens all the way down.', 'Yes, he talks to them. No, they are not smarter than me. Do not check.'],
-  linger_journey: ['Contemplating your own career detours? Same, and I am a robot.', 'Matric, then five fields, then hacking. Relatable, honestly.'],
+  linger_journey: ['Contemplating your own career detours? Same, and I am a robot.', 'You can pluck the strings with your mouse. I am not allowed to, after last time.', 'Matric, then five fields, then hacking. Relatable, honestly.'],
   linger_contact: ['The email is right there. I cannot type it for you. No fingers.', 'Just send the email. Worst case, you get a reply.'],
   linger_lab: ['The lab will not hack itself. Well, it would. It is simulated. But still.'],
   linger_writeup: ['Long read, huh. Get a coffee. I will guard the page.', 'You are really reading this. Farhan would be proud. I am mildly impressed.'],
