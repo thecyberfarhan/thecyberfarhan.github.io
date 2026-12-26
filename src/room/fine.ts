@@ -1,30 +1,18 @@
 // What a surface shows from half a metre away: the pores of the wood, the grains of the cork, the threads of the cloth, the fibres and creases of paper.
 // From across the room none of it can be seen, so none of it is made until somebody comes closer. Then one small repeating picture is worked out
-// in the browser, a few milliseconds in every frame (nothing is downloaded), and the detail fades in with the distance. Up to then a surface looks as always.
+// in the browser, by a worker beside the page (no picture is downloaded), and the detail fades in with the distance. Up to then a surface looks as always.
 import * as THREE from 'three';
 
 // shared by every material of the room. on: 0 until the picture is there
 export const fine = { map: { value: null as THREE.Texture | null }, on: { value: 0 } };
 
-// r: wood, long fibres and short open pores. g: grains of cork, each with its own shade and a dark gap round it. b: paper, sharp creases and soft fibres. a: a plain fine grain
-export async function fineTexture(n: number, breathe: () => Promise<void>) {
-  const d = new Uint8Array(n * n * 4); let s = 77, since = performance.now(); const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647, rest = async () => { if (performance.now() - since > 4) { await breathe(); since = performance.now(); } };
-  const noise = (cx: number, cy: number) => { const g = Float32Array.from({ length: cx * cy }, rnd), i0 = new Uint16Array(n), i1 = new Uint16Array(n), k = new Float32Array(n); for (let x = 0; x < n; x++) { const f = (x / n) * cx, i = Math.floor(f), t = f - i; i0[x] = i; i1[x] = (i + 1) % cx; k[x] = t * t * (3 - 2 * t); } let row = -1, a = 0, b = 0, m = 0; return (x: number, y: number) => { if (y !== row) { row = y; const f = (y / n) * cy, i = Math.floor(f), t = f - i; a = i * cx; b = ((i + 1) % cy) * cx; m = t * t * (3 - 2 * t); } const p = i0[x], q = i1[x], w = k[x], u = g[a + p] + (g[a + q] - g[a + p]) * w; return u + (g[b + p] + (g[b + q] - g[b + p]) * w - u) * m; }; };
-  const w1 = noise(7, n >> 3), w2 = noise(22, n >> 1), w3 = noise(3, 26), c1 = noise(31, 31), c2 = noise(29, 29), c3 = noise(90, 90), f1 = noise(n >> 3, n >> 3), f2 = noise(n >> 1, n >> 1), f3 = noise(n >> 2, n >> 4);
-  const Q = 34, cells = Float32Array.from({ length: Q * Q * 3 }, rnd), q = n / Q, F = 13, folds = Float32Array.from({ length: F * F * 5 }, rnd), p = n / F;
-  for (let y = 0; y < n; y++) {
-    for (let x = 0; x < n; x++) {
-      const i = (y * n + x) * 4, e = c3(x, y) - 0.5, gx = x / q + (c1(x, y) - 0.5) * 0.62 + e * 0.55, gy = y / q + (c2(x, y) - 0.5) * 0.62 - e * 0.55, cx = Math.floor(gx), cy = Math.floor(gy); d[i] = 255 * (0.36 * w1(x, y) + 0.34 * w2(x, y) + 0.3 * w3(x, y));
-      let a = 9, b = 9, who = 0; for (let v = cy - 1; v <= cy + 1; v++) for (let u = cx - 1; u <= cx + 1; u++) { const k = (((v + Q) % Q) * Q + ((u + Q) % Q)) * 3, X = u + cells[k] - gx, Y = v + cells[k + 1] - gy, r = X * X + Y * Y; if (r < a) { b = a; a = r; who = k; } else if (r < b) b = r; } const gap = Math.sqrt(b) - Math.sqrt(a), f = f1(x, y), g = f2(x, y); d[i + 1] = 255 * Math.min(1, gap * 3.2 + 0.58) * (0.2 + 0.62 * cells[who + 2] + 0.18 * f);
-      // creased paper: many small flat pieces, each tilted its own way, that meet in sharp edges
-      let low = 9; const fx = x / p, fy = y / p, ux = Math.floor(fx), uy = Math.floor(fy); for (let v = uy - 1; v <= uy + 1; v++) for (let u = ux - 1; u <= ux + 1; u++) { const k = (((v + F) % F) * F + ((u + F) % F)) * 5, X = fx - u - folds[k], Y = fy - v - folds[k + 1]; low = Math.min(low, 0.3 * folds[k + 2] + (folds[k + 3] - 0.5) * 0.95 * X + (folds[k + 4] - 0.5) * 0.95 * Y + 0.42 * (X * X + Y * Y)); }
-      d[i + 2] = 255 * Math.max(0, Math.min(1, 0.36 + 1.05 * low + 0.05 * (f3(x, y) - 0.5))); d[i + 3] = 255 * (0.5 * f + 0.5 * g);
-    }
-    await rest();
-  }
-  for (let k = 0; k < (n * n) / 420; k++) { const x = Math.floor(rnd() * n), y = Math.floor(rnd() * n), l = (0.006 + rnd() * 0.03) * n, deep = 0.45 + rnd() * 0.4; for (let j = 0; j < l; j++) { const i = (y * n + ((x + j) % n)) * 4, t = Math.sin((j / l) * Math.PI); d[i] *= 1 - deep * t; } }
-  const t = new THREE.DataTexture(d, n, n, THREE.RGBAFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t;
-}
+// null when the browser gives no worker: then the surfaces stay as they are from afar
+export const fineTexture = (n: number) => new Promise<THREE.DataTexture | null>((done) => {
+  let w: Worker; try { w = new Worker(new URL('./fine.worker.ts', import.meta.url), { type: 'module' }); } catch { done(null); return; }
+  w.onerror = () => { w.terminate(); done(null); };
+  w.onmessage = (e: MessageEvent<Uint8Array<ArrayBuffer>>) => { w.terminate(); const t = new THREE.DataTexture(e.data, n, n, THREE.RGBAFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; done(t); };
+  w.postMessage(n);
+});
 
 // goes into the shader of the room after the colour (col) is known. m is the kind of surface (MAT in geo.ts); high is how far its relief stands out, in metres
 export const FINE = /* glsl */ `

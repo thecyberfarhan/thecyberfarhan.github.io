@@ -251,7 +251,7 @@ export async function createEngine(canvas: HTMLCanvasElement, D: RoomData, o: En
   const zoom = createZoom((a, d, far) => rays.first(a, d, far, false), () => home().p, () => [...meshes].flatMap(([id, m]) => { if (id === 'books' || !m.visible) return []; const g = m.geometry; if (!g.boundingBox) g.computeBoundingBox(); box3.copy(g.boundingBox!).applyMatrix4(m.matrixWorld); const s = box3.getSize(eyeD); return Math.max(s.x, s.y, s.z) < 0.62 ? [[box3.min.toArray(), box3.max.toArray()] as [P3, P3]] : []; }));
   const stand = (): Pose & { base: true } => { const q = home(), p = zoom.eye(), d = look0(); return { p, l: [p[0] + d[0], p[1] + d[1], p[2] + d[2]], fov: q.fov, base: true }; }; let atBase = true;
   let tween: { a: Pose; b: Pose; t: number; d: number; sway: number; done: () => void } | null = null; const snap = (): Pose => ({ p: pose.p.toArray() as P3, l: pose.l.toArray() as P3, fov: pose.fov });
-  const fly = (b2: Pose, d = 1.4) => new Promise<void>((done) => { tween?.done(); atBase = 'base' in b2; if (!atBase && !swing.still) void grow(); if (o.calm) { set(b2); dirty = 2; done(); return; } tween = { a: snap(), b: b2, t: 0, d, sway: swing.amp, done }; });
+  const fly = (b2: Pose, d = 1.4) => new Promise<void>((done) => { tween?.done(); atBase = 'base' in b2; if (!atBase && !swing.still) grow(); if (o.calm) { set(b2); dirty = 2; done(); return; } tween = { a: snap(), b: b2, t: 0, d, sway: swing.amp, done }; });
   // straight in front of the glass, as close as the window's shape allows
   const FOV = 34, tan = Math.tan((FOV * Math.PI) / 360), reach = () => Math.max(TUBE.hh / (tan * (portrait() ? 1 : 0.8)), TUBE.hw / (tan * (W / H) * (portrait() ? 1 : 0.94)));
   // a little lower than the middle of the picture, so the buttons under it can be seen
@@ -292,11 +292,12 @@ export async function createEngine(canvas: HTMLCanvasElement, D: RoomData, o: En
   // a phone starts with drawings of half the size, which is plenty from across the room. Once somebody comes close they are drawn again, finer
   let sharp = false, finer = 0; const sharpen = (now = false) => { if (sharp || (!now && zoom.to < 0.9)) return; sharp = true; const old = artTex; artTex = drawing(paintArt(D, 3072)); renderer.initTexture(artTex); base.uniforms.uArt.value = artTex; for (const m of tuned.values()) m.uniforms.uArt.value = artTex; old.dispose(); dirty = 2; };
   // closer to what is under this place of the window, or back out. The panes of the window are as far as anybody can go in that direction
-  let grown = false; const grow = async () => { if (grown) return; grown = true; if (o.phone && !sharp) await new Promise((r) => setTimeout(r, 1000)); /* a phone draws its pictures finer first */ void fineTexture(o.phone ? 512 : 1024, () => new Promise((r) => requestAnimationFrame(() => r()))).then(async (t) => {
+  let grown = false; const grow = () => { if (grown) return; grown = true; void fineTexture(o.phone ? 512 : 1024).then(async (t) => {
+    if (!t) return; if (o.phone && !sharp) await new Promise((r) => setTimeout(r, 900)); // a phone draws its pictures finer first
     renderer.initTexture(t); const m = share(roomMaterial(maps)), one = new THREE.Mesh(bookMesh.geometry, m); mats.pop(); m.defines.CLOSE = 1; renderer.setRenderTarget(main); const done = renderer.compileAsync(one, camera, scene); renderer.setRenderTarget(null); await done; // made beside the picture, then everything takes it over at once
     for (const x of [base, ...mats]) { x.defines.CLOSE = 1; x.needsUpdate = true; } fine.map.value = t; if (o.calm) fine.on.value = 1; dirty = 2; }); }; // the finest detail, made when somebody comes close for the first time (fine.ts)
   function closer(x: number, y: number, amount: number) {
-    if (!atBase) return false; if (amount > 0) void grow(); const h = amount > 0 ? sight(x, y) : null, d = ray.ray.direction, a = ray.ray.origin, pane = amount > 0 && !h && d.x < -0.05 ? (WIN.x - a.x) / d.x : 0;
+    if (!atBase) return false; if (amount > 0) grow(); const h = amount > 0 ? sight(x, y) : null, d = ray.ray.direction, a = ray.ray.origin, pane = amount > 0 && !h && d.x < -0.05 ? (WIN.x - a.x) / d.x : 0;
     const to = h ? h.at : pane > 0 ? (a.clone().addScaledVector(d, pane).toArray() as P3) : null, fine = Math.min(1.7, Math.max(1, (H * Math.min(2, devicePixelRatio || 1)) / 1000)); if (o.phone && !sharp && renderer.capabilities.maxTextureSize >= 4096) { clearTimeout(finer); finer = window.setTimeout(() => sharpen(), 450); } const went = zoom.by(amount, to, o.phone ? 0.6 : 0.36 * Math.sqrt(fine)); if (went) dirty = 2; return went;
   }
   // where a thing is on the page, for somebody who comes closer without a pointer
