@@ -8,6 +8,7 @@ import { detailTexture, roomMaterial, skyMaterial, skyUniforms, crtMaterial, lig
 import { loadFonts, paintArt, paintSpine, paintCover } from './art';
 import { paintTown } from './town';
 import { createZoom } from './zoom';
+import { createRays } from './rays';
 import { createMonitor } from './monitor';
 import { FS as GRASS, type Picture } from './os/live';
 import { createPaper, inBin, overBin, BIN, PAPER, type Solid, type V3, type Q4 } from './paper';
@@ -241,8 +242,8 @@ export async function createEngine(canvas: HTMLCanvasElement, D: RoomData, o: En
   const home = (): Pose => portrait() ? { p: [0.12, 1.44, 2.5], l: [-0.08, 1.12, -0.95], fov: 60 } : { p: [0.52, 1.8, 2.62], l: [-0.05 + Math.max(0, 1.5 - W / H) * 0.05, 0.78, -0.9], fov: W / H < 1.35 ? 56 : 50 };
   const pose = { p: new THREE.Vector3(), l: new THREE.Vector3(), fov: 43 }; const set = (q: Pose) => { pose.p.set(...q.p); pose.l.set(...q.l); pose.fov = q.fov; };
   // how close the visitor has come (zoom.ts). stand() is the view he has chosen: the starting view, or closer. Everything that flies away comes back there
-  const look0 = () => { const q = home(); return [q.l[0] - q.p[0], q.l[1] - q.p[1], q.l[2] - q.p[2]] as P3; }, eyeRay = new THREE.Raycaster(), eyeA = new THREE.Vector3(), eyeD = new THREE.Vector3(), box3 = new THREE.Box3();
-  const zoom = createZoom((a, d, far) => { eyeRay.set(eyeA.set(...a), eyeD.set(...d)); eyeRay.far = far; const h = eyeRay.intersectObjects(hit, false)[0]; return h ? { at: h.point.toArray() as P3, far: h.distance } : null; }, () => home().p, () => [...meshes].flatMap(([id, m]) => { if (id === 'books' || !m.visible) return []; const g = m.geometry; if (!g.boundingBox) g.computeBoundingBox(); box3.copy(g.boundingBox!).applyMatrix4(m.matrixWorld); const s = box3.getSize(eyeD); return Math.max(s.x, s.y, s.z) < 0.62 ? [[box3.min.toArray(), box3.max.toArray()] as [P3, P3]] : []; }));
+  const look0 = () => { const q = home(); return [q.l[0] - q.p[0], q.l[1] - q.p[1], q.l[2] - q.p[2]] as P3; }, eyeA = new THREE.Vector3(), eyeD = new THREE.Vector3(), box3 = new THREE.Box3();
+  const zoom = createZoom((a, d, far) => rays.first(a, d, far, false), () => home().p, () => [...meshes].flatMap(([id, m]) => { if (id === 'books' || !m.visible) return []; const g = m.geometry; if (!g.boundingBox) g.computeBoundingBox(); box3.copy(g.boundingBox!).applyMatrix4(m.matrixWorld); const s = box3.getSize(eyeD); return Math.max(s.x, s.y, s.z) < 0.62 ? [[box3.min.toArray(), box3.max.toArray()] as [P3, P3]] : []; }));
   const stand = (): Pose & { base: true } => { const q = home(), p = zoom.eye(), d = look0(); return { p, l: [p[0] + d[0], p[1] + d[1], p[2] + d[2]], fov: q.fov, base: true }; }; let atBase = true;
   let tween: { a: Pose; b: Pose; t: number; d: number; sway: number; done: () => void } | null = null; const snap = (): Pose => ({ p: pose.p.toArray() as P3, l: pose.l.toArray() as P3, fov: pose.fov });
   const fly = (b2: Pose, d = 1.4) => new Promise<void>((done) => { tween?.done(); atBase = 'base' in b2; if (o.calm) { set(b2); dirty = 2; done(); return; } tween = { a: snap(), b: b2, t: 0, d, sway: swing.amp, done }; });
@@ -266,7 +267,7 @@ export async function createEngine(canvas: HTMLCanvasElement, D: RoomData, o: En
   const swing = { still: false, k: 1, amp: 1 }; const swingTo = () => (swing.still ? 0 : 1) * (1 - 0.9 * (atBase ? zoom.near : 0));
   function moveCamera(dt: number, t: number, real: number) {
     const flew = !!tween; if (tween) { swing.k = swing.still ? 0 : 1; swing.amp = lerp(tween.sway, swingTo(), ease(Math.min(1, tween.t + real / tween.d))); tween.t = Math.min(1, tween.t + real / tween.d); const k = ease(tween.t), { a, b: c } = tween; pose.p.set(lerp(a.p[0], c.p[0], k), lerp(a.p[1], c.p[1], k), lerp(a.p[2], c.p[2], k)); pose.l.set(lerp(a.l[0], c.l[0], k), lerp(a.l[1], c.l[1], k), lerp(a.l[2], c.l[2], k)); pose.fov = lerp(a.fov, c.fov, k); dirty = 2; if (tween.t >= 1) { const d = tween.done; tween = null; d(); } }
-    if (!tween && atBase && zoom.step(dt, o.calm)) { set(stand()); dirty = 2; if (!zoom.to && !zoom.s) drift.tpan = drift.ttilt = 0; api.onzoom?.(); }
+    if (!tween && atBase && zoom.step(Math.min(0.1, Math.max(0, real)), o.calm)) { set(stand()); dirty = 2; if (!zoom.to && !zoom.s) drift.tpan = drift.ttilt = 0; api.onzoom?.(); }
     const f = 1 - Math.exp(-dt * 3.2); drift.x += (drift.tx - drift.x) * f; drift.y += (drift.ty - drift.y) * f; { const q = 1 - Math.exp(-dt * 8); drift.pan += (drift.tpan - drift.pan) * q; drift.tilt += (drift.ttilt - drift.tilt) * q; }
     if (Math.abs(drift.tpan - drift.pan) + Math.abs(drift.ttilt - drift.tilt) > 5e-4) dirty = 2;
     if (o.calm) swing.amp = 0; else if (!flew) { const goal = swing.still ? 0 : 1; if (swing.k !== goal) { swing.k = goal ? Math.min(1, swing.k + real / 1.2) : Math.max(0, swing.k - real / 1.2); dirty = 2; busy = performance.now(); } swing.amp = ease(swing.k) * (1 - 0.9 * (atBase ? zoom.near : 0)); }
@@ -278,17 +279,17 @@ export async function createEngine(canvas: HTMLCanvasElement, D: RoomData, o: En
   }
 
   // ---- what is under the pointer
-  const ray = new THREE.Raycaster(), hit: THREE.Object3D[] = [...meshes.values(), glass, lcd]; const v2 = new THREE.Vector2();
+  const ray = new THREE.Raycaster(), v2 = new THREE.Vector2(), rays = createRays([...meshes.values(), glass, lcd].map((m) => ({ id: m.name, pos: m.geometry.getAttribute('position').array, idx: m.geometry.index?.array ?? null, two: (m.material as THREE.Material).side === THREE.DoubleSide, m: () => m.matrixWorld.elements })));
+  const sight = (x: number, y: number) => { v2.set((x / W) * 2 - 1, 1 - (y / H) * 2); ray.setFromCamera(v2, camera); return rays.first(ray.ray.origin.toArray() as P3, ray.ray.direction.toArray() as P3); };
   function pick(x: number, y: number): Pick | null {
-    v2.set((x / W) * 2 - 1, 1 - (y / H) * 2); ray.setFromCamera(v2, camera); const h = ray.intersectObjects(hit, false)[0]; 
-    if (!h) return { id: 'window', book: -1 }; const id = h.object.name; return { id, book: id === 'books' && h.face ? books.ids[h.face.a] : -1 };
+    const h = sight(x, y); return h ? { id: h.id, book: h.id === 'books' ? books.ids[h.corner] : -1 } : { id: 'window', book: -1 };
   }
   // a phone starts with drawings of half the size, which is plenty from across the room. Once somebody comes close they are drawn again, finer
   let sharp = false, finer = 0; const sharpen = (now = false) => { if (sharp || (!now && zoom.to < 0.9)) return; sharp = true; const old = artTex; artTex = drawing(paintArt(D, 3072)); renderer.initTexture(artTex); base.uniforms.uArt.value = artTex; for (const m of tuned.values()) m.uniforms.uArt.value = artTex; old.dispose(); dirty = 2; };
   // closer to what is under this place of the window, or back out. The panes of the window are as far as anybody can go in that direction
   function closer(x: number, y: number, amount: number) {
-    if (!atBase) return false; v2.set((x / W) * 2 - 1, 1 - (y / H) * 2); ray.setFromCamera(v2, camera); const h = amount > 0 ? ray.intersectObjects(hit, false)[0] : undefined, d = ray.ray.direction, a = ray.ray.origin, pane = !h && d.x < -0.05 ? (WIN.x - a.x) / d.x : 0;
-    const to = h ? h.point : pane > 0 ? a.clone().addScaledVector(d, pane) : null, fine = Math.min(1.7, Math.max(1, (H * Math.min(2, devicePixelRatio || 1)) / 1000)); if (o.phone && !sharp && renderer.capabilities.maxTextureSize >= 4096) { clearTimeout(finer); finer = window.setTimeout(() => sharpen(), 450); } const went = zoom.by(amount, to && (to.toArray() as P3), o.phone ? 0.6 : 0.36 * Math.sqrt(fine)); if (went) dirty = 2; return went;
+    if (!atBase) return false; const h = amount > 0 ? sight(x, y) : null, d = ray.ray.direction, a = ray.ray.origin, pane = amount > 0 && !h && d.x < -0.05 ? (WIN.x - a.x) / d.x : 0;
+    const to = h ? h.at : pane > 0 ? (a.clone().addScaledVector(d, pane).toArray() as P3) : null, fine = Math.min(1.7, Math.max(1, (H * Math.min(2, devicePixelRatio || 1)) / 1000)); if (o.phone && !sharp && renderer.capabilities.maxTextureSize >= 4096) { clearTimeout(finer); finer = window.setTimeout(() => sharpen(), 450); } const went = zoom.by(amount, to, o.phone ? 0.6 : 0.36 * Math.sqrt(fine)); if (went) dirty = 2; return went;
   }
   // where a thing is on the page, for somebody who comes closer without a pointer
   const where = (id: string) => { const m = meshes.get(id); if (!m) return null; m.geometry.boundingBox ?? m.geometry.computeBoundingBox(); const c = m.geometry.boundingBox!.getCenter(new THREE.Vector3()).applyMatrix4(m.matrixWorld).project(camera); return Math.abs(c.x) < 0.98 && Math.abs(c.y) < 0.98 && c.z < 1 ? [((c.x + 1) / 2) * W, ((1 - c.y) / 2) * H] as const : null; };
@@ -414,7 +415,7 @@ export async function createEngine(canvas: HTMLCanvasElement, D: RoomData, o: En
   sheet.show(); resize(); set(home()); const start = home(); if (!o.calm) { pose.p.set(start.p[0] + 0.12, start.p[1] + 0.05, 2.62); pose.fov = start.fov + 5; } relight(10); now.lamp = 0;
   addEventListener('resize', () => { resize(); zoom.again(); api.onresize?.(); });
   const api = {
-    begin() { last = performance.now(); calmSpell(2500); requestAnimationFrame(tick); return fly(stand(), 2.6); },
+    begin() { last = performance.now(); calmSpell(2500); requestAnimationFrame(tick); const more = () => { if (rays.more()) later(more); }, later = (f: () => void) => { if (typeof requestIdleCallback === 'function') requestIdleCallback(f); else setTimeout(f, 50); }; later(more); return fly(stand(), 2.6); },
     get tier() { return tier; }, get size() { return `${main.width}x${main.height}`; }, get fx() { return { edge, squeeze, fin, resize, main, set(n: number) { tier = n; resize(); } }; }, get calm() { return o.calm; }, fly, home, stand, closer, where, finer() { if (o.phone && renderer.capabilities.maxTextureSize >= 4096) sharpen(true); }, get near() { return atBase ? zoom.near : 0; }, get atBase() { return atBase; }, parked, screenRect, portrait, pick, hover, act, resize, meshes, stats, screenDirty() { scrTex.needsUpdate = true; dirty = 2; }, clockDirty() { lcdTex.needsUpdate = true; dirty = 2; },
     showBook: hero.show, hideBook: hero.hide, get bookShown() { return hero.at; }, light(ids: string[], v: number) { for (const id of ids) if (meshes.has(id)) boost.set(id, v); dirty = 2; },
     setRain(on: boolean) { level.rain = on ? 1 : 0; envAge = 0; }, get rain() { return level.rain > 0; }, setQuiet(on: boolean) { level.quiet = on ? 1 : 0; envAge = 0; }, get quiet() { return level.quiet > 0; },
