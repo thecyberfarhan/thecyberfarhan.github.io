@@ -107,6 +107,8 @@ Handy links: `/room/?open=labs` or `/room/?open=labs/parcel` (also `library`, `b
 
 Everything in the room was made for this site: no copied models, textures, icons or sounds. Third party: three.js (MIT); Caveat (SIL OFL 1.1); small subsets of DejaVu Sans Condensed and DejaVu Sans Mono in `src/room/fonts/` (free licence, included there), used only where Tahoma is missing. The idea of a portfolio inside an old computer in a 3D room comes from [Kayzee XP](https://github.com/lefotugrapher/kayzee-xp) by Kshitiz Mittal; none of its code or art is used.
 
+Everybody starts sitting at the desk, and the label under the button leads into the whole room (so does one step back with the wheel). Both views, the way of the chair, the moment each small bulb comes on and what one step of the wheel does are in `src/room/seat.ts`, tried against the real shapes in `scripts/room/seat.test.mjs`. The string lights are off at the desk. `/room/?at=ball` starts in the room when a thing cannot be seen from the desk.
+
 Coming closer (wheel, two fingers, plus and minus) is in `src/room/zoom.ts`: the eye walks along the line of sight and back the same way. `npm run room:test` sends 600 visitors through the room and fails if one of them gets too near to anything. `src/room/rays.ts` finds what a line of sight meets first, quickly enough for the first turn of the wheel.
 
 What a surface shows from close by (pores of the wood, threads, grains of cork, creases of paper, the lines of the pages) is in `src/room/fine.ts`. It is worked out in the browser the first time somebody comes near, costs no download, and is faded out beyond 1.75 m, so the starting view never changes with it. A new kind of surface gets a name in `MAT` (`src/room/geo.ts`) and a line in `FINE`. The shape of a book is in `src/room/book.ts`, the wear on its back in `paintSpine` (`src/room/art.ts`).
@@ -124,7 +126,8 @@ How the room stays quick, for whoever changes it:
 - Near things are drawn first, walls and the street last (`LATE`). A new large piece of furniture belongs in that list.
 - The six light pictures are put into two on the graphics card, so each point needs two look-ups instead of six.
 - The wallpaper of the computer is fetched after the room is up, and Spotify's cards when the pointer reaches the radio or the tapes, or after five seconds in the room, but never while somebody is at the computer.
-- `still-blur.webp` is what lies blurred behind the loading screen. `npm run room:stills` makes it with the others.
+- `still-blur.webp` is what lies blurred behind the loading screen, the view from the desk. `npm run room:stills` makes it with the others, and `npm run room:stills -- <address> start` only this one.
+- The loading screen only waits for what can be seen from the desk. The rest is drawn along in the first pictures, three things in each (`prepareRest` in `engine.ts`), so that nothing is sent to the graphics card during the flight into the room.
 
 # The minimal site
 

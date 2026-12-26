@@ -54,7 +54,9 @@ const top = D.projects.filter((p) => p.slug && D.top.includes(p.slug));
   <nav id="spots" aria-label="Things in the room"></nav>
   <p id="tip" aria-hidden="true"></p>
   <p id="toast" role="status"></p>
-  <p id="hint"><button type="button" id="b-enter">Use the computer</button><span id="found"></span></p>
+  <div id="hint"><button type="button" id="b-enter">Use the computer</button>
+    <button type="button" id="b-scope" aria-label="Scope: this desk. Change it to the whole room"><span aria-hidden="true">Scope: <s>this desk<svg viewBox="0 0 100 20" preserveAspectRatio="none"><path pathLength="1" d="M1 12C17 5 30 16 49 9S82 5 99 11" /></svg></s><b><i>the whole room</i></b></span></button>
+    <p class="row1"><button type="button" class="hud-btn" id="b-sit">Sit down</button><span id="found"></span></p></div>
 
   <aside id="card" aria-live="polite" tabindex="-1" hidden></aside>
   <section id="screen" aria-label="The computer" hidden></section>

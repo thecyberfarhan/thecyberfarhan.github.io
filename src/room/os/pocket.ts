@@ -13,14 +13,14 @@ import type { RoomData } from '../types';
 
 export type PocketId = 'today' | 'programs' | 'about' | 'boxes' | 'works' | 'cv' | 'read' | 'papers' | 'ink' | 'setup';
 type Screen = (w: Win, os: PocketOs, arg?: string) => unknown;
-export interface PocketOs extends Os { show(id: PocketId, arg?: string): Win | null; put(): void; computer(): void; paint(): void }
+export interface PocketOs extends Os { show(id: PocketId, arg?: string): Win | null; put(): void; computer(): void; around(): void; paint(): void }
 const own = () => import('./apps/pocket') as Promise<unknown> as Promise<Record<PocketId, Screen>>;
 const MINE: Record<PocketId, [string, string]> = { today: ['Today', 'home'], programs: ['Programs', 'projects'], about: ['Farhan', 'user'], boxes: ['Writeups', 'writeups'], works: ['Projects', 'projects'], cv: ['Résumé', 'resume'], read: ['Reader', 'wri'], papers: ['Certificates', 'certs'], ink: ['Ink', 'paint'], setup: ['Settings', 'control'] };
 // programs the computer has in a wide form, and what the handheld opens instead
 const INSTEAD: Partial<Record<AppId, PocketId>> = { writeups: 'boxes', projects: 'works', resume: 'cv', reader: 'read', certs: 'papers', welcome: 'today', computer: 'programs', control: 'setup' };
 const SIGNS = ["'", '"', '-', '=', '<', '>', '/', '(', ')', ';', ':', '.', '+', '{', '}', '#'];
 
-export function createPocket(root: HTMLElement, D: RoomData, hooks: Hooks & { computer(): void }) {
+export function createPocket(root: HTMLElement, D: RoomData, hooks: Hooks & { computer(): void; around(): void }) {
   const wins: Win[] = [], stack: Win[] = []; let n = 0, active: Win | null = null, typing: HTMLInputElement | HTMLTextAreaElement | null = null;
   const area = h('div.area'), title = h('b', { id: 'pk-title' }, 'Today'), clock = h('button.pk-clock', { type: 'button', 'aria-label': 'Time' , onclick: () => open('clock') }), bubble = h('div.balloon', { role: 'status', hidden: true });
   const hard = (id: string, label: string, run: () => void, cls = '') => h('button', { type: 'button', class: 'pk-hb ' + cls, 'aria-label': label, title: label, onclick: () => { sfx('click'); run(); } }, icon(id, 24));
@@ -39,7 +39,7 @@ export function createPocket(root: HTMLElement, D: RoomData, hooks: Hooks & { co
   const dress = () => { root.dataset.case = store.get('set-case') || 'silver'; root.dataset.text = store.get('set-pktext') || 'm'; };
 
   const os: PocketOs = {
-    D, root, area, wins, phone: () => true, open, window: make, notify, leave: () => put(), wide: { get: () => false, set() { /* it has one size */ } }, active: () => active, user: 'Guest', changed: new Set(), show, put, computer: () => hooks.computer(), paint: dress,
+    D, root, area, wins, phone: () => true, open, window: make, notify, leave: () => put(), wide: { get: () => false, set() { /* it has one size */ } }, active: () => active, user: 'Guest', changed: new Set(), show, put, computer: () => hooks.computer(), around: () => hooks.around(), paint: dress,
     crt() { /* no tube in here */ }, look: { get: () => ({ scheme: 'blue', wall: 'meadow', saver: 'none', wait: 4, big: false, ...JSON.parse(store.get('look') ?? '{}') }), set(p) { store.set('look', JSON.stringify({ ...os.look.get(), ...p })); } },
     room: hooks.room, sky: hooks.sky, air: hooks.air, found: { get list() { return hooks.found(); }, reset: hooks.resetFound }, power: () => put(), crash() { notify('Clover', 'Nothing happened. A handheld has no lawn to run out of.'); }, idle() { /* the phone has its own screensaver */ },
   };

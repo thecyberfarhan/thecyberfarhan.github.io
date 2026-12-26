@@ -31,7 +31,7 @@ function hiss(t: number, len: number, vol: number, freq: number, type: BiquadFil
 // a struck bell (partials that do not line up, like metal) and a slow warm chord
 const chime = (f: number, t: number, len: number, vol: number) => { for (const [m, v, l] of [[1, 1, 1], [2.01, 0.42, 0.6], [2.99, 0.2, 0.42], [5.4, 0.07, 0.18]]) tone(f * m, t, len * l, vol * v); };
 const pad = (fs: number[], t: number, len: number, vol: number) => { for (const f of fs) for (const d of [0.997, 1.003]) tone(f * d, t, len, vol, { type: 'sawtooth', attack: len * 0.28, cut: 900 }); };
-type Sfx = 'menu' | 'nav' | 'ding' | 'warn' | 'balloon' | 'logon' | 'logoff' | 'recycle' | 'mini' | 'restore' | 'bump' | 'flip' | 'bell' | 'card' | 'click' | 'open' | 'close' | 'key' | 'quack' | 'lamp' | 'ring' | 'pin' | 'drop' | 'win' | 'lose' | 'paper' | 'drawer' | 'boot' | 'error' | 'eat' | 'print' | 'feed' | 'kick' | 'pat' | 'inbin' | 'deck' | 'keys' | 'snap' | 'floppy';
+type Sfx = 'menu' | 'nav' | 'ding' | 'warn' | 'balloon' | 'logon' | 'logoff' | 'recycle' | 'mini' | 'restore' | 'bump' | 'flip' | 'bell' | 'card' | 'click' | 'open' | 'close' | 'key' | 'quack' | 'lamp' | 'ring' | 'pin' | 'drop' | 'win' | 'lose' | 'paper' | 'drawer' | 'boot' | 'error' | 'eat' | 'print' | 'feed' | 'kick' | 'pat' | 'inbin' | 'deck' | 'keys' | 'snap' | 'floppy' | 'creak';
 export function sfx(n: Sfx) {
   if (muted || !allowed()) return; const c = up(), t = c.currentTime + 0.005;
   switch (n) {
@@ -43,6 +43,8 @@ export function sfx(n: Sfx) {
     case 'pin': hiss(t, 0.02, 0.35, 3800, 'bandpass', fx, 5); tone(2100, t, 0.05, 0.05); break; case 'drop': tone(420, t, 0.12, 0.09, { type: 'square', slide: 130, cut: 1200 }); break;
     case 'keys': for (let i = 0; i < 9; i++) { const q = t + i * 0.045 + Math.random() * 0.03; tone(3600 + Math.random() * 2600, q, 0.09, 0.028, { type: 'triangle' }); hiss(q, 0.012, 0.06, 7200, 'highpass', fx); } break;
     case 'snap': tone(240, t, 0.16, 0.12, { type: 'triangle', slide: 560 }); hiss(t, 0.02, 0.2, 2600, 'bandpass', fx, 2); break;
+    // an office chair: the spring under the seat sticks and slips, then the castors roll
+    case 'creak': for (let i = 0, q = t; i < 13; i++) { q += 0.052 - i * 0.0026 + Math.random() * 0.008; tone(205 + i * 9 + Math.random() * 26, q, 0.045, 0.03, { type: 'sawtooth', slide: 150, cut: 1100 }); hiss(q, 0.014, 0.05, 1500, 'bandpass', fx, 6); } hiss(t + 0.34, 1.1, 0.1, 240, 'lowpass', fx); break;
     case 'floppy': hiss(t, 0.03, 0.25, 900, 'lowpass', fx); for (let i = 0; i < 7; i++) { hiss(t + 0.14 + i * 0.07, 0.035, 0.1, 1100 + (i % 2) * 500, 'bandpass', fx, 4); tone(94 + (i % 3) * 16, t + 0.14 + i * 0.07, 0.05, 0.05, { type: 'square', cut: 700 }); } break;
     case 'win': [523, 659, 784, 1047].forEach((f, i) => tone(f, t + i * 0.09, 0.3, 0.1, { type: 'triangle' })); break; case 'lose': [330, 262, 196].forEach((f, i) => tone(f, t + i * 0.13, 0.28, 0.1, { type: 'triangle' })); break;
     case 'drawer': hiss(t, 0.35, 0.16, 500, 'lowpass', fx); break; case 'error': pad([196, 233, 277], t, 0.34, 0.03); chime(392, t, 0.4, 0.07); tone(98, t, 0.2, 0.14, { slide: 70 }); break; case 'eat': tone(660, t, 0.07, 0.08, { type: 'square', slide: 990, cut: 2500 }); break;

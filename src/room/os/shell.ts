@@ -117,7 +117,7 @@ export function createOs(root: HTMLElement, D: RoomData, hooks: Hooks) {
     left.replaceChildren(h('div.smp', null, PIN.map(([id, t, s]) => entry(id, { top: t, sub: s, mine: true })), lists.pins.filter((x) => x in APPS).map((x) => entry(x, { mine: true }))), h('hr'), ...L.map((x) => entry(x, { mine: true })), h('div.sm-fill'), h('hr'), allBtn);
     side.replaceChildren(h('div.big', null, entry('docs', { size: 24 }), recent, entry('pics', { size: 24 }), entry('media', { size: 24, top: 'My Music' }), entry('games', { size: 24, top: 'My Games' }), entry('computer', { size: 24 }), entry('search', { size: 24 })), h('hr'), entry('control', { size: 24 }), entry('taskmgr', { size: 24 }), h('hr'), entry('help', { size: 24 }), act('run', 'Run...', () => open('run')), h('hr'), act('room', leaveText, () => hooks.leave()));
   }
-  let leaveText = 'Back to the room';
+  let leaveText = 'Leave the computer';
   const menu = h('div.sm', { hidden: true, role: 'menu', 'aria-label': 'Start menu' }, me, h('div.sm-mid', null, left, side), h('div.sm-foot', null, h('button', { type: 'button', role: 'menuitem', onclick: () => run(() => void logOff()) }, icon('logoff', 24), h('span', null, 'Log Off')), h('button', { type: 'button', role: 'menuitem', onclick: () => run(turnOff) }, icon('power', 24), h('span', null, 'Turn Off Computer')))); paintMenu();
   root.append(menu, balloon);
   function startMenu(on: boolean) { if (on === !menu.hidden) return; closeMenus(); menu.hidden = !on; startBtn.setAttribute('aria-expanded', String(on)); startBtn.classList.toggle('on', on); if (on) { paintMenu(); sfx('menu'); menu.querySelector<HTMLElement>('.smi')?.focus({ preventScroll: true }); } }

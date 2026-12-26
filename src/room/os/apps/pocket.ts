@@ -34,7 +34,7 @@ export function today(w: Win, os: PocketOs) {
       W ? line('writeups', `Latest writeup: ${W.title}`, `${W.platform}, ${W.level}`, () => os.show('read', 'writeups/' + W.slug)) : null,
       line('contact', 'Write to Farhan', D.facts.find(([k]) => k === 'Location')?.[1] ?? D.email, () => os.open('contact')),
       L.length ? h('div.pk-note', null, h('b', null, 'Now'), L.map((x) => h('p', null, x.title))) : null,
-      h('div.pk-ways', null, h('button', { type: 'button', onclick: () => os.put() }, 'Look around the room'), h('button', { type: 'button', onclick: () => os.computer() }, 'Use the computer'), h('a', { href: '/' }, 'The normal site')));
+      h('div.pk-ways', null, h('button', { type: 'button', onclick: () => os.around() }, 'Look around the room'), h('button', { type: 'button', onclick: () => os.computer() }, 'Use the computer'), h('a', { href: '/' }, 'The normal site')));
     return el;
   }; let el = paint(); const again = () => { const y = el.scrollTop; el = paint(); el.scrollTop = y; }; progress.on.add(again); w.onclose.push(() => progress.on.delete(again)); return () => { again(); };
 }

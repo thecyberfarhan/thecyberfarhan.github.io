@@ -3,11 +3,12 @@ import * as THREE from 'three';
 import { buildRoom } from './scene';
 import { MAT, type P3 } from './geo';
 import { BALL, floorAt, nearRug, paperAt } from './ball';
-import { ROOM, WIN, DESK, MON, SHELF as S, SUN_DIR, TUBE, LIP, CHAIR, ATLAS, ATLAS_H } from './layout';
+import { ROOM, WIN, DESK, MON, SHELF as S, SUN_DIR, TUBE, LIP, CHAIR, BULBS, ATLAS, ATLAS_H } from './layout';
 import { detailTexture, roomMaterial, skyMaterial, skyUniforms, crtMaterial, lights, squeeze, OPEN } from './materials';
 import { loadFonts, paintArt, paintSpine, paintCover } from './art';
 import { paintTown } from './town';
 import { createZoom } from './zoom';
+import { deskView, roomView, before, upright, chairAt, bulbTimes, ease, FLIGHT, type Seat } from './seat';
 import { createRays } from './rays';
 import { bookShape } from './book';
 import { fine, fineTexture } from './fine';
@@ -30,7 +31,6 @@ const SKIES: Record<Sky, Look> = {
   day: { sun: '#fff0d6', sunK: 3.2, sky: '#d6e4f8', skyK: 7, low: '#e9f1f4', mid: '#a9cdea', high: '#5c98d4', far: '#b9c8d2', near: '#9a978c', tone: '#c4bcac', glow: '#fff0d0', lit: 0, stars: 0, expo: 1.1, door: 6 },
 };
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
-const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 
 export interface EngineOpts { gl: WebGL2RenderingContext; calm: boolean; phone: boolean; force?: boolean; file(name: string): Promise<Response>; onProgress(p: number): void; screen: HTMLCanvasElement; clock: HTMLCanvasElement }
 
@@ -243,8 +243,9 @@ export async function createEngine(canvas: HTMLCanvasElement, D: RoomData, o: En
   }
 
   // ---- camera
-  const portrait = () => W / H < 0.85;
-  const home = (): Pose => portrait() ? { p: [0.12, 1.44, 2.5], l: [-0.08, 1.12, -0.95], fov: 60 } : { p: [0.52, 1.8, 2.62], l: [-0.05 + Math.max(0, 1.5 - W / H) * 0.05, 0.78, -0.9], fov: W / H < 1.35 ? 56 : 50 };
+  const portrait = () => upright(W / H);
+  // the starting view: at the desk, or standing in the room (seat.ts)
+  let seat: Seat = 'desk'; const home = (): Pose => (seat === 'desk' ? deskView(W / H) : roomView(W / H));
   const pose = { p: new THREE.Vector3(), l: new THREE.Vector3(), fov: 43 }; const set = (q: Pose) => { pose.p.set(...q.p); pose.l.set(...q.l); pose.fov = q.fov; };
   // how close the visitor has come (zoom.ts). stand() is the view he has chosen: the starting view, or closer. Everything that flies away comes back there
   const look0 = () => { const q = home(); return [q.l[0] - q.p[0], q.l[1] - q.p[1], q.l[2] - q.p[2]] as P3; }, eyeA = new THREE.Vector3(), eyeD = new THREE.Vector3(), box3 = new THREE.Box3();
@@ -297,7 +298,7 @@ export async function createEngine(canvas: HTMLCanvasElement, D: RoomData, o: En
     renderer.initTexture(t); const m = share(roomMaterial(maps)), one = new THREE.Mesh(bookMesh.geometry, m); mats.pop(); m.defines.CLOSE = 1; renderer.setRenderTarget(main); const done = renderer.compileAsync(one, camera, scene); renderer.setRenderTarget(null); await done; // made beside the picture, then everything takes it over at once
     for (const x of [base, ...mats]) { x.defines.CLOSE = 1; x.needsUpdate = true; } fine.map.value = t; if (o.calm) fine.on.value = 1; dirty = 2; }); }; // the finest detail, made when somebody comes close for the first time (fine.ts)
   function closer(x: number, y: number, amount: number) {
-    if (!atBase) return false; if (amount > 0) grow(); const h = amount > 0 ? sight(x, y) : null, d = ray.ray.direction, a = ray.ray.origin, pane = amount > 0 && !h && d.x < -0.05 ? (WIN.x - a.x) / d.x : 0;
+    if (!atBase || seat === 'desk') return false; if (amount > 0) grow(); const h = amount > 0 ? sight(x, y) : null, d = ray.ray.direction, a = ray.ray.origin, pane = amount > 0 && !h && d.x < -0.05 ? (WIN.x - a.x) / d.x : 0;
     const to = h ? h.at : pane > 0 ? (a.clone().addScaledVector(d, pane).toArray() as P3) : null, fine = Math.min(1.7, Math.max(1, (H * Math.min(2, devicePixelRatio || 1)) / 1000)); if (o.phone && !sharp && renderer.capabilities.maxTextureSize >= 4096) { clearTimeout(finer); finer = window.setTimeout(() => sharpen(), 450); } const went = zoom.by(amount, to, o.phone ? 0.6 : 0.36 * Math.sqrt(fine)); if (went) dirty = 2; return went;
   }
   // where a thing is on the page, for somebody who comes closer without a pointer
@@ -326,6 +327,21 @@ export async function createEngine(canvas: HTMLCanvasElement, D: RoomData, o: En
   let ballWas = false;
   const moves = new Map<string, { t: number; d: number; f: (m: THREE.Mesh, k: number, r: THREE.Vector3) => void }>();
   const act = (ids: string | string[], d: number, f: (m: THREE.Mesh, k: number, r: THREE.Vector3) => void) => { if (o.calm) d = 0.001; for (const id of [ids].flat()) if (meshes.has(id)) moves.set(id, { t: 0, d, f }); };
+
+  // ---- getting up and sitting down. The chair is under the visitor while he sits. If something lies in its way it only turns, and does not roll
+  let sat = 1; const clearRug = () => ['ball', 'paper'].every((id) => { const m = meshes.get(id)!; return !m.visible || Math.hypot(m.position.x - CHAIR.p[0], m.position.z - CHAIR.p[2]) > 0.6; });
+  const chair = (up: boolean, d: number) => { const from = sat, eye = deskView(W / H).p[2], roll = clearRug() ? 0.16 : 0; act(['chair', 'bag'], d, (m, k, r) => { sat = up ? from * (1 - k) : from + (1 - from) * k; const c = chairAt(1 - sat, eye, roll); m.position.set(r.x, r.y, r.z + c.z); m.rotation.set(0, c.turn, 0); }); };
+  // the small bulbs, one by one. They all share the light of the string (materials.ts), a bulb that is still off is only dark glass
+  const bulbs = (() => {
+    const tint = meshes.get('string')!.geometry.getAttribute('tint') as THREE.BufferAttribute, mat = meshes.get('string')!.geometry.getAttribute('mat'), all: number[] = []; for (let i = 0; i < tint.count; i++) if (mat.getX(i) * 255 > MAT.glow - 0.5 && tint.getY(i) > 0.9) all.push(i); const each = all.length / BULBS.length;
+    const put = (n: number, on: boolean) => { for (let i = n * each; i < (n + 1) * each; i++) tint.setXYZ(all[i], on ? 1 : 0.06, on ? 1 : 0.05, on ? 1 : 0.035); tint.needsUpdate = true; }; let when: number[] = [], t = 0, lit = BULBS.length;
+    const stop = () => { if (lit < BULBS.length) for (let n = 0; n < BULBS.length; n++) put(n, true); lit = BULBS.length; when = []; };
+    return { stop, start(at: number[]) { stop(); when = at; t = 0; lit = 0; for (let n = 0; n < BULBS.length; n++) put(n, false); }, step(dt: number) { if (!when.length) return; t += dt; let on = lit; when.forEach((w, n) => { if (w <= t) { put(n, true); when[n] = Infinity; on++; } }); if (on === lit) return; lit = on; level.strip = Math.sqrt(on / BULBS.length); envAge = 0; dirty = 2; if (on === BULBS.length) when = []; } };
+  })();
+  // lights: whether the string comes on as it comes into the picture
+  const go = (to: Seat, lights: boolean) => {
+    const a = snap(); seat = to; zoom.out(); drift.tpan = drift.ttilt = 0; const b = stand(), d = to === 'room' ? FLIGHT : 2; chair(to === 'room', d * 0.94); if (lights && to === 'room' && !level.strip) { if (o.calm) { level.strip = 1; envAge = 0; } else bulbs.start(bulbTimes(a, b, W / H)); } return fly(b, d);
+  };
 
   // ---- the crumpled paper: it follows the hand, falls, tumbles and stays where it stops (the sums are in paper.ts)
   const sheet = (() => {
@@ -401,6 +417,9 @@ export async function createEngine(canvas: HTMLCanvasElement, D: RoomData, o: En
       else if (usual > 70 && !o.force) { o.calm = true; go(1); }
     } else { gov.bad = 0; gov.good += usual < 22 ? 1 : 0.34; if (tier > top && gov.good >= gov.wait) { gov.up = ts; go(tier - 1); } }
   }
+  // What cannot be seen from the desk is drawn along all the same during the first pictures, a few things in each. So it is on the graphics card before
+  // anybody flies into the room, and the loading screen does not have to wait for it
+  const unseen: THREE.Object3D[] = []; let along: THREE.Object3D[] = []; const prepareRest = () => { for (const x of along) x.frustumCulled = true; along = unseen.splice(0, 3); for (const x of along) x.frustumCulled = false; if (along.length) dirty = 2; };
   function tick(ts: number) {
     if (!running) return; requestAnimationFrame(tick); const raw = (ts - last) / 1000; last = ts; const dt = Math.min(0.05, Math.max(0, raw)), t = ts / 1000; govern(ts, raw);
     relight(dt); moveCamera(dt, t, Math.min(0.4, Math.max(0, raw))); shine(dt, t);
@@ -408,7 +427,7 @@ export async function createEngine(canvas: HTMLCanvasElement, D: RoomData, o: En
     if (mon.on && now.crt > 0.02 && tier < TIERS.length - 1 + (mon.last < 0 ? 1 : 0)) { camera.updateMatrixWorld(); frust.setFromProjectionMatrix(pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); ballS.center.copy(glass.position); ballS.radius = TUBE.hw * 1.3; if (tween || frust.intersectsSphere(ballS)) { const wide = (H * Math.min(2, devicePixelRatio || 1) * TUBE.hw) / (Math.tan((camera.fov * Math.PI) / 360) * camera.position.distanceTo(glass.position)); if (mon.step(ts, wide, monFull, !!tween)) dirty = 2; } }
     for (const id of meshes.keys()) { const want = lit.includes(id) ? 1 : 0, g = glowNow.get(id) ?? 0; if (g !== want) { const n = Math.abs(g - want) < 0.02 ? want : lerp(g, want, 1 - Math.exp(-dt * 14)); glowNow.set(id, n); tune(id, 'uHover', n); dirty = 2; } }
     for (const [id, want] of boost) { const v = boosted.get(id) ?? 0; if (v === want) continue; const n = Math.abs(v - want) < 0.01 || o.calm ? want : lerp(v, want, 1 - Math.exp(-dt * 5)); boosted.set(id, n); tune(id, 'uBoost', n); dirty = 2; }
-    if (hero.step(dt)) dirty = 2; if (fine.map.value && fine.on.value < 1) { fine.on.value = Math.min(1, fine.on.value + dt * 2.5); dirty = 2; }
+    if (hero.step(dt)) dirty = 2; bulbs.step(dt); if (fine.map.value && fine.on.value < 1) { fine.on.value = Math.min(1, fine.on.value + dt * 2.5); dirty = 2; }
     for (const [id, a] of moves) { a.t = Math.min(1, a.t + dt / a.d); a.f(meshes.get(id)!, a.t, rest.get(id)!); dirty = 2; if (a.t >= 1) moves.delete(id); } if (moves.has('ball') || ballWas) { follow(); ballWas = moves.has('ball'); } sheet.step(dt);
     if (!o.calm) { dirty = 2; skyUniforms.uTime.value = dustU.uTime.value = crtMat.uniforms.uTime.value = edge.uniforms.time.value = t % 1000; breathe(dt, t); const kt = t * 0.35; kite.position.set(-7.6, 2.55 + Math.sin(kt) * 0.16 + Math.sin(kt * 2.7) * 0.05, -5.7 + Math.sin(kt * 0.7) * 0.5); kite.rotation.z = Math.sin(kt * 2.1) * 0.35; } else kite.position.set(-7.6, 2.55, -5.7);
     steam.rotation.y = Math.atan2(camera.position.x - steam.position.x, camera.position.z - steam.position.z); kite.visible = level.sky !== 'night' && !level.rain && base.uniforms.uMode.value < 2;
@@ -416,25 +435,28 @@ export async function createEngine(canvas: HTMLCanvasElement, D: RoomData, o: En
     if (envAge === 1) { reflections(); envAge = 2; dirty = 2; }
     // on a slow card, half the frames are enough while the visitor is only looking
     if (tween || moves.size || sheet.held || sheet.where.awake || Math.abs(drift.tx - drift.x) + Math.abs(drift.ty - drift.y) > 0.02 || Math.abs(drift.tpan - drift.pan) + Math.abs(drift.ttilt - drift.tilt) > 1e-3) busy = ts; const idle = ts - busy > 700 ? TIERS[tier].idle || 60 : 0; // (a screen with 120 or more pictures a second gets about 60 of them)
-    if (dirty > 0 && !document.hidden && !(idle && ts - drawn < 1000 / idle - 4)) { drawn = ts; render(); stats.ms = lerp(stats.ms || raw * 1000, raw * 1000, 0.1); }
+    if (dirty > 0 && !document.hidden && !(idle && ts - drawn < 1000 / idle - 4)) { drawn = ts; if (unseen.length || along.length) prepareRest(); render(); stats.ms = lerp(stats.ms || raw * 1000, raw * 1000, 0.1); }
     boot = 1;
   }
   ready.push(renderer.compileAsync(scene, camera)); await Promise.all(ready); did(0.05); await pause();
-  sheet.show(); resize(); set(home()); const start = home(); if (!o.calm) { pose.p.set(start.p[0] + 0.12, start.p[1] + 0.05, 2.62); pose.fov = start.fov + 5; } relight(10); now.lamp = 0;
-  addEventListener('resize', () => { resize(); zoom.again(); api.onresize?.(); });
+  sheet.show(); resize();
+  // where the visitor starts. Called again before begin() for somebody who starts in the room
+  const place = (at: Seat) => { seat = at; zoom.out(); sat = at === 'desk' ? 1 : 0; for (const id of ['chair', 'bag']) { const m = meshes.get(id)!, r = rest.get(id)!, c = chairAt(1 - sat, home().p[2]); m.position.set(r.x, r.y, r.z + c.z); m.rotation.set(0, c.turn, 0); } bulbs.stop(); level.strip = at === 'room' ? 1 : 0; set(o.calm ? home() : before(at, home())); relight(10); now.lamp = 0; dirty = 2; };
+  place('desk');
+  addEventListener('resize', () => { resize(); zoom.again(); if (seat === 'desk' && sat === 1 && !moves.has('chair')) chair(false, 0.001); api.onresize?.(); });
   const api = {
     begin() { last = performance.now(); calmSpell(2500); requestAnimationFrame(tick); const more = () => { if (rays.more()) later(more); }, later = (f: () => void) => { if (typeof requestIdleCallback === 'function') requestIdleCallback(f); else setTimeout(f, 50); }; later(more); return fly(stand(), 2.6); },
-    get tier() { return tier; }, get size() { return `${main.width}x${main.height}`; }, get fx() { return { edge, squeeze, fin, resize, main, set(n: number) { tier = n; resize(); } }; }, get calm() { return o.calm; }, fly, home, stand, closer, where, finer() { if (o.phone && renderer.capabilities.maxTextureSize >= 4096) sharpen(true); }, get near() { return atBase ? zoom.near : 0; }, get atBase() { return atBase; }, parked, screenRect, portrait, pick, hover, act, resize, meshes, stats, screenDirty() { scrTex.needsUpdate = true; dirty = 2; }, clockDirty() { lcdTex.needsUpdate = true; dirty = 2; },
+    get tier() { return tier; }, get size() { return `${main.width}x${main.height}`; }, get fx() { return { edge, squeeze, fin, resize, main, set(n: number) { tier = n; resize(); } }; }, get calm() { return o.calm; }, fly, home, stand, place, go, get seat() { return seat; }, closer, where, finer() { if (o.phone && renderer.capabilities.maxTextureSize >= 4096) sharpen(true); }, get near() { return atBase ? zoom.near : 0; }, get atBase() { return atBase; }, parked, screenRect, portrait, pick, hover, act, resize, meshes, stats, screenDirty() { scrTex.needsUpdate = true; dirty = 2; }, clockDirty() { lcdTex.needsUpdate = true; dirty = 2; },
     showBook: hero.show, hideBook: hero.hide, get bookShown() { return hero.at; }, light(ids: string[], v: number) { for (const id of ids) if (meshes.has(id)) boost.set(id, v); dirty = 2; },
     setRain(on: boolean) { level.rain = on ? 1 : 0; envAge = 0; }, get rain() { return level.rain > 0; }, setQuiet(on: boolean) { level.quiet = on ? 1 : 0; envAge = 0; }, get quiet() { return level.quiet > 0; },
     // the 3D glasses: 0 the room, 1 only its light, 2 only its lines
     see(m: 0 | 1 | 2) { base.uniforms.uMode.value = m; for (const x of mats) x.wireframe = m === 2; base.wireframe = m === 2; outside.visible = kite.visible = m !== 2; envAge = 0; dirty = 2; }, get seeing() { return base.uniforms.uMode.value as number; },
-    setSky(s: Sky) { level.sky = s; envAge = 0; }, get sky() { return level.sky; }, setLamp(on: boolean) { level.lamp = on ? 1 : 0; envAge = 0; }, get lamp() { return level.lamp > 0; }, setStrip(on: boolean) { level.strip = on ? 1 : 0; envAge = 0; }, get strip() { return level.strip > 0; }, stripTint(c: [number, number, number]) { stripC = c; relight(0); envAge = 0; dirty = 2; }, setCrt(k: number) { level.crt = k; },
+    setSky(s: Sky) { level.sky = s; envAge = 0; }, get sky() { return level.sky; }, setLamp(on: boolean) { level.lamp = on ? 1 : 0; envAge = 0; }, get lamp() { return level.lamp > 0; }, setStrip(on: boolean) { bulbs.stop(); level.strip = on ? 1 : 0; envAge = 0; }, get strip() { return level.strip > 0; }, stripTint(c: [number, number, number]) { stripC = c; relight(0); envAge = 0; dirty = 2; }, setCrt(k: number) { level.crt = k; },
     point(x: number, y: number) { drift.tx = x; drift.ty = y; beam.tx = x; beam.ty = y; if (beam.on) dirty = 2; }, aimTorch(x: number, y: number) { beam.tx = x; beam.ty = y; dirty = 2; }, torch(on: boolean, weak = false) { beam.on = on ? 1 : 0; beam.weak = weak; dirty = 2; }, get torchOn() { return beam.on > 0; }, pan(dx: number, dy = 0) { drift.tpan = Math.max(-0.95, Math.min(2.3, drift.tpan + dx)); drift.ttilt = Math.max(-1.7, Math.min(0.5, drift.ttilt + dy)); }, get panned(): [number, number] { return [drift.tpan, drift.ttilt]; }, panTo(p: [number, number]) { [drift.tpan, drift.ttilt] = p; }, monitor: { get on() { return mon.on; }, get last() { return mon.last; }, async set(p: Picture, front: HTMLCanvasElement, back: HTMLCanvasElement | null) { const first = !mon.on; if (!(await mon.set(p, front, back, first ? o.screen : null, async () => { await pause(); }))) return; monFull = [front.width, Math.abs(p.H - p.W * 0.75) < 2.5 ? front.height : Math.round(front.width * 0.75)]; edge.uniforms.pic.value = mon.rt.texture; crtMat.uniforms.uMap.value = mon.rt.texture; crtMat.uniforms.uRaw.value = 1; mon.touch(); mon.step(performance.now(), 9999, monFull, true); dirty = 2; }, off() { mon.off(); edge.uniforms.pw.value = 0; crtMat.uniforms.uMap.value = scrTex; crtMat.uniforms.uRaw.value = 0; dirty = 2; } }, paper: sheet, onpaper: null as null | ((what: 'bin' | 'hit', v: number) => void), unpan() { drift.tpan = drift.ttilt = 0; }, still(on: boolean, atOnce = false) { swing.still = on; if (atOnce) swing.k = on ? 0 : 1; dirty = 2; },
     pause() { running = false; }, resume() { if (running) return; running = true; last = performance.now(); dirty = 2; calmSpell(800); requestAnimationFrame(tick); }, set level01(f: () => number) { level01 = f; }, onresize: null as null | (() => void), onzoom: null as null | (() => void), snapTo(q: Pose) { tween = null; atBase = 'base' in q; set(q); dirty = 2; },
   };
   // the first pictures cost the most. They are drawn while the loading screen is still up, so it opens onto a room that already moves
-  moveCamera(0, 0, 0); relight(0); reflections(); envAge = 2; await pause(); render(); dirty = 2; await pause(); o.onProgress(1);
+  moveCamera(0, 0, 0); relight(0); reflections(); envAge = 2; await pause(); render(); dirty = 2; scene.traverse((x) => { if (x.frustumCulled && (x as THREE.Mesh).isMesh) unseen.push(x); }); await pause(); o.onProgress(1);
   void boot; return api;
 }
 export type Engine = Awaited<ReturnType<typeof createEngine>>;
