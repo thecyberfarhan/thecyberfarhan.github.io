@@ -584,6 +584,118 @@
    ]
   },
   {
+   "slug": "surfaceproof",
+   "name": "surfaceproof",
+   "tagline": "Proves which of an Android app's exported components, deep links and WebView bridges are exploitable by firing real intents at a device.",
+   "kind": "Original",
+   "status": "Active",
+   "language": "Python",
+   "requires": "Python 3.10+ and `adb` (Android platform-tools)",
+   "license": "MIT",
+   "upstream": null,
+   "upstreamStars": null,
+   "scope": "Authorized testing only",
+   "skillArea": "Exploitation",
+   "stars": 0,
+   "pushedAt": "2026-12-26",
+   "href": "https://github.com/thecyberfarhan/surfaceproof",
+   "stats": {
+    "fixes": 0,
+    "additions": 0,
+    "tests": 61
+   },
+   "ci": {
+    "conclusion": "success",
+    "url": "https://github.com/thecyberfarhan/surfaceproof/actions/runs/51971214941"
+   },
+   "sections": [
+    {
+     "id": "why",
+     "label": "Why",
+     "known": true,
+     "html": "<p>Exported components, deep links and WebView bridges are where an Android app meets everything else on the phone, and they are OWASP MASVS-PLATFORM territory — the MASTG has dedicated tests for <a href=\"https://mas.owasp.org/MASTG-TEST-0028/\" target=\"_blank\" rel=\"noopener noreferrer\">deep links</a>, <a href=\"https://mas.owasp.org/MASTG-TEST-0251/\" target=\"_blank\" rel=\"noopener noreferrer\">content provider access</a> and <a href=\"https://mas.owasp.org/MASTG-KNOW-0018/\" target=\"_blank\" rel=\"noopener noreferrer\">WebViews</a>. The usual tools stop at listing them: MobSF and apkleaks read the manifest and the code and print what *could* be exposed, which leaves a tester to confirm by hand whether a given component is actually reachable and whether reaching it does anything. That confirmation step — craft the intent, fire it, see if a protected screen opened or a file came back — is the slow, error-prone part, and a status code or a launched activity on its own does not prove impact. surfaceproof is for an app-security tester who wants that step done and evidenced: it is the Android counterpart of <a href=\"https://github.com/thecyberfarhan/authzcheck\" target=\"_blank\" rel=\"noopener noreferrer\">authzcheck</a>, which does the same confirm-don't-guess job for web and API access control.</p>"
+    },
+    {
+     "id": "what-this-shows",
+     "label": "What this shows",
+     "known": true,
+     "html": "<p>Written for someone deciding whether to interview me. Each point is backed by something in this repo:</p>\n<ul><li><strong>I read the binary formats myself, not through a wrapper.</strong> The manifest reader decodes Android's binary XML (both the UTF-8 and UTF-16 string-pool layouts), and the DEX reader parses the string, type and method tables to reconstruct API references like <code>Landroid/webkit/WebView;-&gt;addJavascriptInterface</code>. No aapt, no apktool, no third-party library. See <a href=\"https://github.com/thecyberfarhan/surfaceproof/blob/main/surfaceproof/axml.py\" target=\"_blank\" rel=\"noopener noreferrer\"><code>surfaceproof/axml.py</code></a> and <a href=\"https://github.com/thecyberfarhan/surfaceproof/blob/main/surfaceproof/dex.py\" target=\"_blank\" rel=\"noopener noreferrer\"><code>surfaceproof/dex.py</code></a>.</li><li><strong>It confirms, it does not guess.</strong> A component being reachable is a lead, not a bug. A finding is CONFIRMED only with proof in hand — attacker input reflected in the app's own log, data returned from a provider that should have refused, a traversal path that read a file — and a reachable-but-unproven probe is SUSPECTED, a working guard NOT_EXPLOITABLE, a probe that never ran NOT_TESTED. See <a href=\"https://github.com/thecyberfarhan/surfaceproof/blob/main/surfaceproof/confirm.py\" target=\"_blank\" rel=\"noopener noreferrer\"><code>surfaceproof/confirm.py</code></a>.</li><li><strong>It is tested for its false-positive rate.</strong> A deliberately vulnerable app ships in <a href=\"https://github.com/thecyberfarhan/surfaceproof/blob/main/testbed/\" target=\"_blank\" rel=\"noopener noreferrer\"><code>testbed/</code></a> as a real binary APK built with no Android SDK, with a correctly guarded sibling next to every broken component. The suite asserts the broken ones are CONFIRMED *with evidence* and the guarded ones stay NOT_EXPLOITABLE, so the test measures false positives, not just that the tool runs. See <a href=\"https://github.com/thecyberfarhan/surfaceproof/blob/main/tests/test_falsepositive.py\" target=\"_blank\" rel=\"noopener noreferrer\"><code>tests/test_falsepositive.py</code></a>.</li><li><strong>It drops into a pipeline.</strong> Console, JSON, a Markdown pentest appendix and SARIF 2.1.0, plus a configurable exit code and a coverage receipt that lists every component and whether it was probed, so a thin run can never read as a clean bill of health. See <a href=\"https://github.com/thecyberfarhan/surfaceproof/blob/main/surfaceproof/report.py\" target=\"_blank\" rel=\"noopener noreferrer\"><code>surfaceproof/report.py</code></a>.</li></ul>"
+    },
+    {
+     "id": "requirements",
+     "label": "Requirements",
+     "known": true,
+     "html": "<ul><li>Python 3.10 or newer</li><li>No third-party Python packages; the standard library only</li><li><code>adb</code> (Android platform-tools) on your PATH, and a device or emulator you are authorized to test, for the confirm step. Without one, <code>--static</code> still parses the surface</li><li>Tested on Linux; the code is OS-independent</li></ul>"
+    },
+    {
+     "id": "install",
+     "label": "Install",
+     "known": true,
+     "html": "<h3>Arch Linux, Kali Linux, Parrot OS, macOS</h3>\n<pre><code class=\"language-bash\">pipx install git+https://github.com/thecyberfarhan/surfaceproof\nsurfaceproof --version</code></pre>\n<p>Or from a clone:</p>\n<pre><code class=\"language-bash\">git clone https://github.com/thecyberfarhan/surfaceproof\ncd surfaceproof\npip install .\nsurfaceproof --version</code></pre>\n<p>No third-party dependencies; the Python standard library is all it needs.</p>"
+    },
+    {
+     "id": "usage",
+     "label": "Usage",
+     "known": true,
+     "html": "<h3>Confirm against a connected device</h3>\n<p>Point it at an APK with one device/emulator attached (it is picked automatically):</p>\n<pre><code class=\"language-bash\">surfaceproof app.apk</code></pre>\n<p>Read-only by default: it launches exported activities, opens deep links and reads content providers, but does not broadcast or write.</p>\n<h3>Pick a device, and test the write-paths too</h3>\n<pre><code class=\"language-bash\">surfaceproof --serial emulator-5554 --include-writes app.apk</code></pre>\n<p><code>--include-writes</code> also fires broadcasts and provider inserts, which can change device state — use a disposable test device.</p>\n<h3>Static only (no device)</h3>\n<pre><code class=\"language-bash\">surfaceproof --static app.apk</code></pre>\n<p>Parses the surface and reports what is exposed; nothing is CONFIRMED because nothing was fired.</p>\n<h3>Feed a pipeline</h3>\n<pre><code class=\"language-bash\">surfaceproof --serial emulator-5554 --sarif surface.sarif --json surface.json app.apk</code></pre>\n<h3>Try it against the bundled testbed</h3>\n<p>No device needed — a recorded session is replayed:</p>\n<pre><code class=\"language-bash\">python3 -m testbed.build_apk vulnerable.apk\nsurfaceproof --replay examples/testbed-session.json --include-writes vulnerable.apk</code></pre>"
+    },
+    {
+     "id": "options",
+     "label": "Options",
+     "known": true,
+     "html": "<div class=\"table-wrap\"><table><thead><tr><th>Flag</th><th>What it does</th><th>Default</th></tr></thead><tbody><tr><td><code>--serial ID</code></td><td>adb serial of the device/emulator to probe</td><td>the single attached device</td></tr><tr><td><code>--static</code></td><td>do not touch a device: static analysis only (nothing can be CONFIRMED)</td><td>off</td></tr><tr><td><code>--replay FILE</code></td><td>replay a recorded session instead of a live device</td><td>—</td></tr><tr><td><code>--include-writes</code></td><td>also fire broadcasts and provider inserts (they change device state)</td><td>off</td></tr><tr><td><code>--adb PATH</code></td><td>path to the adb binary</td><td><code>adb</code></td></tr><tr><td><code>--timeout SECONDS</code></td><td>per-probe timeout</td><td>20</td></tr><tr><td><code>--list-devices</code></td><td>list attached devices and exit</td><td>—</td></tr><tr><td><code>--json FILE</code></td><td>write findings + coverage as JSON</td><td>—</td></tr><tr><td><code>--md FILE</code></td><td>write a Markdown report (pentest appendix)</td><td>—</td></tr><tr><td><code>--sarif FILE</code></td><td>write SARIF 2.1.0 (CI code scanning)</td><td>—</td></tr><tr><td><code>--fail-on LEVEL</code></td><td>exit 1 at <code>confirmed</code>, <code>suspected</code>, or never (<code>none</code>). Exit 2 = nothing testable</td><td>confirmed</td></tr><tr><td><code>--no-color</code></td><td>disable coloured output</td><td>off</td></tr></tbody></table></div>"
+    },
+    {
+     "id": "example-output",
+     "label": "Example output",
+     "known": true,
+     "html": "<p>Against the bundled testbed (trimmed):</p>\n<pre><code>surfaceproof - Android exposed-surface exploit confirmer\n  package com.example.vault (targetSdk 33), testbed (simulated device) (replayed)\n  15 candidates probed: 9 confirmed, 0 suspected, 6 not exploitable\n\n  [CONFIRMED] content provider: .VaultFilesProvider\n         content provider com.example.vault.files exported grantUriPermissions=true\n         probe content read --uri content://com.example.vault.files/..%2f..%2f..%2fdatabases%2fsecret.db\n         leaked SECRET_TOKEN=cafebabe (databases/secret.db)\n  [CONFIRMED] deep link: .DeepLinkActivity\n         deep link vault://open handled by com.example.vault.DeepLinkActivity\n         probe am start -a VIEW -d vault://open/go?next=https://evil.example/steal\n         attacker input honoured evil.example/steal, evil.example, next\n         in app log I/vault  : REDIRECT opening vault://open/go?next=https://evil.example/steal\n  [CONFIRMED] WebView bridge: .WebActivity\n         a WebView enables JavaScript and registers a native bridge via addJavascriptInterface\n         with @JavascriptInterface methods; file URLs may reach any origin\n         probe am start -a VIEW -d vault://web/open?url=https://evil.example/steal\n         bridge reached readFile, evil.example, SECRET\n\n  Coverage\n    components           : 14 (12 exported, 2 internal, not probed)\n    exported activity    : 5 probed\n    deep link            : 3 probed\n    content provider     : 2 probed\n    exported receiver    : 2 probed\n    exported service     : 2 probed\n    WebView bridge       : 1 probed</code></pre>\n<p>The guarded siblings in the same testbed (<code>GuardedTransferActivity</code> behind a signature permission, the <code>AppLinkActivity</code> that validates its redirect, <code>SafeFilesProvider</code>, <code>GuardedReceiver</code>, <code>GuardedSyncService</code>) are all reported NOT_EXPLOITABLE, not flagged.</p>"
+    },
+    {
+     "id": "what-it-checks",
+     "label": "What it checks",
+     "known": true,
+     "html": "<div class=\"table-wrap\"><table><thead><tr><th>Surface</th><th>How it is parsed</th><th>How it is confirmed</th></tr></thead><tbody><tr><td>Exported activities</td><td>manifest: <code>exported</code>, implicit export via intent filter, Android-12 rule</td><td><code>am start</code> with hostile extras; CONFIRMED when the app acts on them</td></tr><tr><td>Exported services</td><td>manifest</td><td><code>am startservice</code> with hostile extras</td></tr><tr><td>Exported receivers</td><td>manifest</td><td><code>am broadcast</code> (write-gated)</td></tr><tr><td>Content providers</td><td>manifest: <code>authorities</code>, <code>grantUriPermissions</code>, read/write permission, path-permission</td><td><code>content read</code>/<code>query</code>, including a path-traversal URI; CONFIRMED when data comes back</td></tr><tr><td>Deep links / app links</td><td>manifest: <code>VIEW</code>+<code>BROWSABLE</code> filters, scheme/host/path, <code>autoVerify</code></td><td><code>am start -a VIEW -d</code> with a hostile parameter; CONFIRMED when it is honoured, NOT_EXPLOITABLE when refused</td></tr><tr><td>WebView JS bridges</td><td>DEX: <code>addJavascriptInterface</code>, <code>setJavaScriptEnabled</code>, <code>setAllowUniversalAccessFromFileURLs</code>, <code>@JavascriptInterface</code></td><td>drive the hosting deep link; CONFIRMED when the bridge is reached</td></tr></tbody></table></div>\n<p>Guard strength is read, not assumed: a signature/internal permission is treated as a real barrier, a normal/dangerous one as little barrier (any app can request it).</p>"
+    },
+    {
+     "id": "how-it-works",
+     "label": "How it works",
+     "known": true,
+     "html": "<ol><li>Open the APK (a ZIP), parse the binary <code>AndroidManifest.xml</code> and merge the <code>classes*.dex</code> tables.</li><li>Build the surface model: which components are exported (explicitly, or implicitly through an intent filter), what intent filters and deep links point at them, what permission guards each one and how strong it is.</li><li>Enumerate candidates — one per externally reachable thing — each with the exact probe to fire. A signature-guarded or non-exported component is marked reachable-behind-a-guard, and still probed so a working guard is proven, not assumed.</li><li>Fire each probe through adb, injecting attacker-controlled sentinels (an inflated amount, a wipe command, a traversal path, an <code>evil.example</code> redirect). Observe the result: a denial, a launched screen, rows or bytes returned, and the app's own log after a marker.</li><li>Decide the verdict from the evidence: CONFIRMED when a sentinel is honoured or data leaks, NOT_EXPLOITABLE when the guard refuses (even if the app logs that it refused), SUSPECTED when reachable but unproven, NOT_TESTED when nothing ran. Write it all to the console, JSON, Markdown and SARIF, ending with a coverage receipt.</li></ol>"
+    },
+    {
+     "id": "comparison",
+     "label": "Comparison",
+     "known": true,
+     "html": "<div class=\"table-wrap\"><table><thead><tr><th></th><th>surfaceproof</th><th>drozer</th><th>MobSF</th><th>apkleaks</th></tr></thead><tbody><tr><td>Confirms by firing real intents</td><td>yes, evidence-based</td><td>yes, interactive</td><td>no (static)</td><td>no (static)</td></tr><tr><td>Needs an agent app on the device</td><td>no — stock adb only</td><td>yes — the drozer agent APK</td><td>n/a</td><td>n/a</td></tr><tr><td>CONFIRMED / SUSPECTED / NOT_EXPLOITABLE ladder</td><td>yes</td><td>no</td><td>no</td><td>no</td></tr><tr><td>Parses manifest + DEX in the same run</td><td>yes</td><td>no</td><td>yes</td><td>strings only</td></tr><tr><td>SARIF / CI output</td><td>yes</td><td>no</td><td>JSON report</td><td>no</td></tr><tr><td>False-positive tested testbed</td><td>yes</td><td>no</td><td>no</td><td>no</td></tr><tr><td>Runs offline, free, scriptable</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td></tr><tr><td>Use that instead when…</td><td>—</td><td>you want an interactive on-device exploration shell</td><td>you want a broad one-shot static report</td><td>you only want secrets/endpoints from strings</td></tr></tbody></table></div>\n<p>The closest tool is <a href=\"https://github.com/ReversecLabs/drozer\" target=\"_blank\" rel=\"noopener noreferrer\">drozer</a> (maintained by Reversec), which can fire intents and query providers from an on-device agent — but it is an interactive framework that leaves the verdict to you and needs its agent installed. surfaceproof is a one-shot, agentless confirmer: it drives stock <code>adb</code>, decides each case from the evidence, and emits a report a pipeline can read. <a href=\"https://github.com/MobSF/Mobile-Security-Framework-MobSF\" target=\"_blank\" rel=\"noopener noreferrer\">MobSF</a> and <a href=\"https://github.com/dwisiswant0/apkleaks\" target=\"_blank\" rel=\"noopener noreferrer\">apkleaks</a> are static and do not confirm.</p>"
+    },
+    {
+     "id": "limitations",
+     "label": "Limitations",
+     "known": true,
+     "html": "<ul><li><code>adb shell</code> runs as the <code>shell</code> user, which already holds some permissions a third-party app would not. surfaceproof reports what it can observe and bases CONFIRMED on returned data and reflected attacker input, never on a bare exit code; but a provider that only <code>shell</code> can read may read differently from a real malicious app. The output says which probe produced each verdict so you can judge.</li><li>Effect inference is honest about its reach: CONFIRMED needs an observable effect (a sentinel reflected in the log, data returned). An app that is vulnerable but silent — it acts on your input without logging or returning anything — is reported SUSPECTED, for a human to drive further (e.g. with Frida).</li><li>The WebView check is a DEX reference scan plus a deep-link drive. It shows a bridge is wired and reachable; it does not do taint analysis of the bridge method's body.</li><li>It tests the surface the manifest declares. Components registered at runtime (a receiver from <code>registerReceiver</code>) are not in the manifest and are not seen.</li><li>The confirm step was developed and validated against the bundled testbed through a simulated adb transport that models that app's behaviour; see <a href=\"#testing\">Testing</a>. The same engine drives a real device through <code>adb</code> unchanged.</li></ul>"
+    },
+    {
+     "id": "testing",
+     "label": "Testing",
+     "known": true,
+     "html": "<pre><code class=\"language-bash\">pip install pytest &amp;&amp; python3 -m pytest</code></pre>\n<p>61 tests. They build the vulnerable testbed as a real binary APK (no Android SDK needed), run the tool against it, and assert the result of every probe: each broken component must be CONFIRMED *with the attacker's input or the leaked data as evidence*, and the correctly guarded sibling beside it must stay NOT_EXPLOITABLE — so the false-positive rate is tested, not just that the tool runs. The confirm engine runs against a simulated adb transport (<a href=\"https://github.com/thecyberfarhan/surfaceproof/blob/main/testbed/fake_device.py\" target=\"_blank\" rel=\"noopener noreferrer\"><code>testbed/fake_device.py</code></a>) that models the testbed app's real behaviour, so the verdicts are deterministic; the same engine drives a physical device through <code>adb</code> with the exact commands shown in each finding's <code>probe</code> line. Other tests cover the binary AXML and DEX readers, the exported/guard logic, the write gate, and the JSON, Markdown, SARIF and coverage-receipt output. CI runs them on Python 3.10, 3.12 and 3.13.</p>"
+    },
+    {
+     "id": "responsible-use",
+     "label": "Responsible use",
+     "known": true,
+     "html": "<p>surfaceproof fires intents and reads providers on a device you point it at, against an APK you supply. Run it only against apps and devices you own or are explicitly authorized to test. <code>--include-writes</code> sends broadcasts and provider writes that change device state, so use it only on a disposable test device. It is a tool for finding your own app's exposed surface before someone else does.</p>"
+    },
+    {
+     "id": "license",
+     "label": "License",
+     "known": true,
+     "html": "<p>MIT. See <a href=\"https://github.com/thecyberfarhan/surfaceproof/blob/main/LICENSE\" target=\"_blank\" rel=\"noopener noreferrer\">LICENSE</a>.</p>"
+    }
+   ]
+  },
+  {
    "slug": "arjun",
    "name": "Arjun",
    "tagline": "An HTTP parameter discovery tool: sends a huge wordlist against an endpoint and reports which parameter names actually change the response.",
@@ -835,7 +947,7 @@
    "requires": "Python 3.11+",
    "license": "GPL-3.0 (upstream's own licence file; see License)",
    "upstream": "ticarpi/jwt_tool",
-   "upstreamStars": 6859,
+   "upstreamStars": 6860,
    "scope": "Authorized testing only",
    "skillArea": "Web and API testing",
    "stars": 0,
@@ -1186,7 +1298,7 @@
    "requires": "Python 3.10+",
    "license": "MIT",
    "upstream": "sherlock-project/sherlock",
-   "upstreamStars": 124337,
+   "upstreamStars": 124354,
    "scope": "Authorized testing only",
    "skillArea": "OSINT",
    "stars": 0,
