@@ -165,8 +165,8 @@ const BANK = {
   at_journey: ['Five fields: web, marketing, video, design, even a Godot game. Then hacking stuck.', 'Everyone has a winding road. His has DaVinci Resolve on it.'],
   // the journey's string story. Some of these come with a button to one of the other versions of the site
   j_fields: ['Five strings, five careers. I would have stopped at two.', 'One of these strings has DaVinci Resolve on it. He still visits.'],
-  j_old: ['He built this site once before. The first one is still down there, matrix rain and all. I am not supposed to say.'],
-  j_plain: ['All these knots are writeups. There is a version of this site that is mostly them. No strings, no robot. I try not to take it personally.', 'Dizzy yet? Same writeups, no moving parts, one door over.'],
+  j_old: ['His first site is still down there, matrix rain and all. I am not supposed to say.'],
+  j_plain: ['There is a version of this site with no strings and no robot. I try not to take it personally.', 'Dizzy yet? Same writeups, no moving parts, one door over.'],
   j_room: ['After all this he sat down at a desk. It is still there. The computer is on.', 'You walked past a door further up, the one with the string lights. It opens.'],
   j_hacking: ['Notice the red line. A client may be reading.', 'He crossed out "hacking". I would have kept it.'],
   j_next: ['The green part has not happened yet. You could be in it. There is an email button right below.'],

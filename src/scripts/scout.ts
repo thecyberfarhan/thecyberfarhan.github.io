@@ -506,6 +506,14 @@ export function boot() {
     if (!key || (innerWidth < 600 && !door)) return;
     toldAt = Date.now(); told.add(at);
     say(line(key), { state: door ? 'suspicious' : 'playful', gesture: door ? 'nod' : undefined, ms: door ? 8000 : 5000, priority: !!door, actions: door ? [{ label: door[1], onClick: () => { location.href = door[0]; } }] : undefined });
+    // the line belongs to this step: once a phone has scrolled on, it must not lie over the next one
+    if (innerWidth >= 600) return;
+    const said = lastSaid, from = scrollY, moved = () => {
+      if (said === lastSaid && Math.abs(scrollY - from) < innerHeight * 0.5) return;
+      removeEventListener('scroll', moved);
+      if (said === lastSaid) quiet();
+    };
+    addEventListener('scroll', moved, { passive: true });
   });
 
   // reactions
