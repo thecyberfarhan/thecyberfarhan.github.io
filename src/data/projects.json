@@ -102,6 +102,112 @@
    ]
   },
   {
+   "slug": "authzcheck",
+   "name": "authzcheck",
+   "tagline": "Proves broken access control (BOLA/BFLA) and business-logic flaws by replaying several users' traffic against each other, with evidence.",
+   "kind": "Original",
+   "status": "Active",
+   "language": "Python",
+   "requires": "Python 3.10+, no dependencies",
+   "license": "MIT",
+   "upstream": null,
+   "upstreamStars": null,
+   "scope": "Authorized testing only",
+   "skillArea": "Web and API testing",
+   "stars": 0,
+   "pushedAt": "2026-12-26",
+   "href": "https://github.com/thecyberfarhan/authzcheck",
+   "stats": {
+    "fixes": 0,
+    "additions": 0,
+    "tests": 32
+   },
+   "ci": {
+    "conclusion": "success",
+    "url": "https://github.com/thecyberfarhan/authzcheck/actions/runs/51949981919"
+   },
+   "sections": [
+    {
+     "id": "why",
+     "label": "Why",
+     "known": true,
+     "html": "<p>In October 2026 a benchmark called <a href=\"https://arxiv.org/abs/2610.17542\" target=\"_blank\" rel=\"noopener noreferrer\">AnonVul</a> put six of the strongest AI agents (Claude Opus 4.8 and Sonnet 4.6, GPT-5.4, GLM 5.2, Kimi K2.6, MiniMax M2.5) against 132 real business-logic vulnerabilities. The best, Opus 4.8, found 23%. Across every agent and both the black-box and grey-box tracks, only 63 of the 132 were ever found.</p>\n<p>The paper's failure analysis says why, and it is not a lack of effort. The two largest failure classes are <strong>policy inference</strong> (the agent cannot work out the rule: which principal may do which operation on which object in which state) and <strong>process control</strong> (the agent never manages to build and hold the identity and workflow state needed to even ask the authorization question). A third, self-assessment, is agents mistaking an HTTP 200 for impact.</p>\n<p>A deterministic tool can take all three. The human states the policy it cannot infer (who owns what, which roles are privileged). The tool keeps each identity's session alive and rebuilds workflow state exactly, which an agent loses. And it decides every case from the data that came back, never from a status code. authzcheck is the successor to <a href=\"https://github.com/thecyberfarhan/idorproof\" target=\"_blank\" rel=\"noopener noreferrer\">idorproof</a>, which did this for single-object reads between two users; authzcheck adds roles, function-level checks, stateful workflows and business-logic tampering.</p>"
+    },
+    {
+     "id": "what-this-shows",
+     "label": "What this shows",
+     "known": true,
+     "html": "<p>Written for someone deciding whether to interview me. Each point is backed by something in this repo:</p>\n<ul><li><strong>Authorization is modelled, not guessed.</strong> The tool infers object ownership from the traffic and takes the rest (roles, privilege order, extra ownership) from a small seed file, so it tests a real policy. See <a href=\"https://github.com/thecyberfarhan/authzcheck/blob/main/authzcheck/model.py\" target=\"_blank\" rel=\"noopener noreferrer\"><code>authzcheck/model.py</code></a> and <a href=\"https://github.com/thecyberfarhan/authzcheck/blob/main/examples/seed.json\" target=\"_blank\" rel=\"noopener noreferrer\"><code>examples/seed.json</code></a>.</li><li><strong>Four classes of access-control bug, with evidence for each.</strong> Object-level (BOLA, incl. cross-tenant), function-level (BFLA), parameter tampering, and workflow step-skip. A finding is CONFIRMED only with the leaked field or changed state in hand; a bare 2xx is SUSPECTED. See <a href=\"https://github.com/thecyberfarhan/authzcheck/blob/main/authzcheck/evidence.py\" target=\"_blank\" rel=\"noopener noreferrer\"><code>authzcheck/evidence.py</code></a>.</li><li><strong>It is stateful.</strong> Each identity's session is checked before every probe and, when it has expired, logged back in by replaying the recorded login. A dead session is reported NOT TESTED, never a silent pass. See <a href=\"https://github.com/thecyberfarhan/authzcheck/blob/main/authzcheck/engine.py\" target=\"_blank\" rel=\"noopener noreferrer\"><code>authzcheck/engine.py</code></a>.</li><li><strong>It is tested for its false-positive rate.</strong> A deliberately vulnerable multi-role app ships in <a href=\"https://github.com/thecyberfarhan/authzcheck/blob/main/testbed/vulnerable_app.py\" target=\"_blank\" rel=\"noopener noreferrer\"><code>testbed/</code></a> with a correct control next to every broken one; 32 tests assert the broken ones are CONFIRMED with evidence and the correct ones stay BLOCKED. See <a href=\"https://github.com/thecyberfarhan/authzcheck/blob/main/tests/\" target=\"_blank\" rel=\"noopener noreferrer\"><code>tests/</code></a>.</li><li><strong>It drops into a pipeline.</strong> JSON, a Markdown pentest appendix, and SARIF 2.1.0 for CI code scanning, plus a configurable exit code and a coverage receipt. See <a href=\"https://github.com/thecyberfarhan/authzcheck/blob/main/authzcheck/report.py\" target=\"_blank\" rel=\"noopener noreferrer\"><code>authzcheck/report.py</code></a>.</li></ul>"
+    },
+    {
+     "id": "requirements",
+     "label": "Requirements",
+     "known": true,
+     "html": "<ul><li>Python 3.10 or newer</li><li>No third-party packages; the standard library only</li><li>Two or more accounts on the app you are testing (ideally across roles and tenants), and a HAR capture from each</li><li>Tested on Linux; the code is OS-independent</li></ul>"
+    },
+    {
+     "id": "install",
+     "label": "Install",
+     "known": true,
+     "html": "<h3>Arch Linux, Kali Linux, Parrot OS, macOS</h3>\n<pre><code class=\"language-bash\">pipx install git+https://github.com/thecyberfarhan/authzcheck\nauthzcheck --version</code></pre>\n<p>Or from a clone:</p>\n<pre><code class=\"language-bash\">git clone https://github.com/thecyberfarhan/authzcheck\ncd authzcheck\npip install .\nauthzcheck --version</code></pre>\n<p>No third-party dependencies; the Python standard library is all it needs.</p>"
+    },
+    {
+     "id": "usage",
+     "label": "Usage",
+     "known": true,
+     "html": "<h3>1. Capture each identity</h3>\n<p>Log in as each user with your browser's DevTools (or Burp) recording, browse so each user reads their own data (and, for a role test, so a privileged user uses their admin pages once), then <strong>Save as HAR</strong>. One file per identity. Exports from Chrome, Firefox and Burp work as-is.</p>\n<h3>2. Describe the identities</h3>\n<p>Write a small seed file naming each identity's role and capture. This is the policy the tool should not have to guess.</p>\n<pre><code class=\"language-json\">{\n  &quot;roles&quot;: { &quot;order&quot;: [&quot;anonymous&quot;, &quot;user&quot;, &quot;manager&quot;, &quot;admin&quot;], &quot;admin&quot;: [&quot;admin&quot;] },\n  &quot;principals&quot;: {\n    &quot;alice&quot;: { &quot;role&quot;: &quot;user&quot;,  &quot;har&quot;: &quot;alice.har&quot;, &quot;tenant&quot;: &quot;orgA&quot; },\n    &quot;bob&quot;:   { &quot;role&quot;: &quot;user&quot;,  &quot;har&quot;: &quot;bob.har&quot;,   &quot;tenant&quot;: &quot;orgA&quot; },\n    &quot;carol&quot;: { &quot;role&quot;: &quot;user&quot;,  &quot;har&quot;: &quot;carol.har&quot;, &quot;tenant&quot;: &quot;orgB&quot; },\n    &quot;admin&quot;: { &quot;role&quot;: &quot;admin&quot;, &quot;har&quot;: &quot;admin.har&quot; }\n  }\n}</code></pre>\n<h3>3. Run</h3>\n<pre><code class=\"language-bash\">authzcheck --seed seed.json</code></pre>\n<p>Reads only (BOLA) by default, so nothing is changed. To also test function-level writes, parameter tampering and workflow step-skips, add <code>--include-writes</code> (it changes data: disposable environments only):</p>\n<pre><code class=\"language-bash\">authzcheck --seed seed.json --include-writes --sarif report.sarif</code></pre>\n<p>Without a seed, give the captures directly; roles are then unknown and only object-level checks are fully meaningful:</p>\n<pre><code class=\"language-bash\">authzcheck --session alice:user:alice.har --session bob:user:bob.har</code></pre>\n<p>Point it at a different environment with <code>--target http://localhost:8099</code>, or through Burp with <code>--proxy http://127.0.0.1:8080</code>.</p>\n<h3>Try it against the bundled testbed</h3>\n<pre><code class=\"language-bash\">python3 testbed/vulnerable_app.py 8099 &amp;\nfor n in alice bob carol mgr admin; do python3 testbed/record.py http://127.0.0.1:8099 $n examples/$n.har; done\nauthzcheck --seed examples/seed.json --include-writes --unauth</code></pre>"
+    },
+    {
+     "id": "options",
+     "label": "Options",
+     "known": true,
+     "html": "<div class=\"table-wrap\"><table><thead><tr><th>Flag</th><th>What it does</th><th>Default</th></tr></thead><tbody><tr><td><code>--seed FILE</code></td><td>JSON seed naming each identity's role, HAR and ownership</td><td>—</td></tr><tr><td><code>--session LABEL:ROLE:HAR</code></td><td>An identity's capture; repeat for each (use instead of <code>--seed</code>)</td><td>—</td></tr><tr><td><code>--include-writes</code></td><td>Also replay writes: enables BFLA on writes, tampering and step-skip. Changes data</td><td>off</td></tr><tr><td><code>--unauth</code></td><td>Also replay every object read with no credentials</td><td>off</td></tr><tr><td><code>--scope HOST</code></td><td>Only use requests to this host</td><td>most common host</td></tr><tr><td><code>--target URL</code></td><td>Override scheme+host of replayed requests</td><td>from capture</td></tr><tr><td><code>--proxy URL</code></td><td>Send replays through a proxy such as Burp</td><td>none</td></tr><tr><td><code>--delay SECONDS</code></td><td>Pause between requests</td><td>0</td></tr><tr><td><code>--timeout SECONDS</code></td><td>Per-request timeout</td><td>10</td></tr><tr><td><code>--insecure</code></td><td>Skip TLS certificate verification</td><td>off</td></tr><tr><td><code>--json FILE</code></td><td>Write findings + coverage as JSON</td><td>—</td></tr><tr><td><code>--md FILE</code></td><td>Write a Markdown report (pentest appendix)</td><td>—</td></tr><tr><td><code>--sarif FILE</code></td><td>Write SARIF 2.1.0 (CI code scanning)</td><td>—</td></tr><tr><td><code>--fail-on LEVEL</code></td><td>Exit 1 at <code>confirmed</code>, <code>suspected</code>, or never (<code>none</code>). Exit 2 means nothing could be tested</td><td>confirmed</td></tr><tr><td><code>--no-color</code></td><td>Disable coloured output</td><td>off</td></tr></tbody></table></div>"
+    },
+    {
+     "id": "example-output",
+     "label": "Example output",
+     "known": true,
+     "html": "<p>Against the bundled testbed (trimmed):</p>\n<pre><code>authzcheck - broken access control &amp; business-logic audit\n  5 identities, roles: admin, manager, user\n  56 checks ran: 38 confirmed, 2 suspected, 46 blocked\n\n  [CONFIRMED] function-level (BFLA): GET /api/admin/users\n         alice (user) reached GET /api/admin/users held by admin, HTTP 200\n         leaked email = bob@orga.test\n         http://127.0.0.1:8099/api/admin/users\n  [CONFIRMED] object-level (BOLA): GET /api/documents/{id}\n         alice read carol's object (id 11 -&gt; 33) cross-tenant, HTTP 200\n         leaked body = secret-carol-EF56\n         http://127.0.0.1:8099/api/documents/33\n  [CONFIRMED] parameter tampering: PATCH /api/orders/{id}\n         bob set price = 0.01 (was 300) and the server accepted it, HTTP 200\n         leaked price = 0.01\n         http://127.0.0.1:8099/api/orders/2002\n  [CONFIRMED] workflow step-skip: POST /api/orders/{id}/pay\n         alice reached /api/orders/{id}/pay on a fresh object skipping /api/orders/{id}/submit, HTTP 200\n         leaked status = paid\n         http://127.0.0.1:8099/api/orders/1004/pay\n\n  Coverage\n    BOLA cross-identity reads : 30\n    BFLA role escalations     : 15\n    parameter tamper attempts : 9\n    workflow step-skips       : 2\n    No access-control bypasses found; every testable attempt was denied.   # &lt;- only when there are none</code></pre>\n<p>The correctly-implemented controls in the same testbed (<code>GET /api/users/{id}/settings</code>, <code>GET /api/admin/audit</code>, the rejected role change, the ticket that cannot be closed without being escalated) are all reported BLOCKED, not flagged.</p>"
+    },
+    {
+     "id": "how-it-works",
+     "label": "How it works",
+     "known": true,
+     "html": "<ol><li>Parse each HAR into requests, in the order they happened. Static assets, preflights, other hosts and HTTP/2 pseudo-headers are dropped; base64 bodies are decoded; the login and the response cookies are kept.</li><li>Build the model: per identity, the object ids it legitimately used, a fingerprint of its own data, and its role. Ownership is inferred from the traffic; roles and anything the capture missed come from the seed.</li><li><strong>BOLA</strong> — replay each identity's object requests with every other identity's ids, in its own live session. CONFIRMED when the victim's fingerprint or a distinguishing value from the victim's own captured object comes back.</li><li><strong>BFLA</strong> — for an operation only a higher role used, replay it as each lower role. CONFIRMED when the privileged response's data comes back to the lower role.</li><li><strong>Tampering</strong> — replay an identity's own write with a price, quantity or status it should not control. CONFIRMED when the server accepts and reflects the changed value.</li><li><strong>Step-skip</strong> — create a fresh object, jump straight to a later workflow step skipping its predecessors, and read the object back. CONFIRMED when the step took effect though its precondition was skipped.</li><li>Before every probe the identity's own baseline request is replayed to prove the session is alive; a dead one is re-logged-in from the recorded login, or the check is NOT TESTED. Each verdict and a coverage receipt are written to the console, JSON, Markdown and SARIF.</li></ol>"
+    },
+    {
+     "id": "comparison",
+     "label": "Comparison",
+     "known": true,
+     "html": "<div class=\"table-wrap\"><table><thead><tr><th></th><th>authzcheck</th><th>idorproof</th><th>Burp Autorize</th><th>Cloudflare API Shield</th></tr></thead><tbody><tr><td>Object-level (BOLA)</td><td>yes, evidence-based</td><td>yes, evidence-based</td><td>yes, by response diff</td><td>yes (traffic anomaly / active scan)</td></tr><tr><td>Function-level (BFLA)</td><td>yes, role-aware</td><td>no</td><td>partial</td><td>partial</td></tr><tr><td>Business-logic tampering</td><td>yes (price/qty/status)</td><td>no</td><td>no</td><td>no</td></tr><tr><td>Workflow step-skip</td><td>yes (stateful)</td><td>no</td><td>no</td><td>sequence rules, not a test</td></tr><tr><td>More than two identities / roles</td><td>yes</td><td>two users</td><td>two sessions</td><td>n/a</td></tr><tr><td>Re-login when a session dies</td><td>yes</td><td>detects, does not re-login</td><td>manual</td><td>n/a</td></tr><tr><td>Runs offline, free, scriptable</td><td>yes</td><td>yes</td><td>needs Burp Pro</td><td>closed, commercial</td></tr><tr><td>Use that instead when…</td><td>—</td><td>you only need a quick two-user IDOR check</td><td>you live in Burp and want it interactive</td><td>you want always-on detection in production, not a pre-release test</td></tr></tbody></table></div>\n<p>The closest thing that exists is Cloudflare's API Shield, whose active scanner &quot;builds API call graphs to simulate attacker and owner contexts, then testing these contexts by sending real HTTP requests&quot; — the same idea, but closed, commercial and tied to their platform. The open-source tools in this space (<a href=\"https://github.com/Steven5233/BLfinder\" target=\"_blank\" rel=\"noopener noreferrer\">BLfinder</a>, <a href=\"https://github.com/ekomsSavior/bizlogic\" target=\"_blank\" rel=\"noopener noreferrer\">bizlogic</a>, <a href=\"https://github.com/Mutasem-mk4/Vex\" target=\"_blank\" rel=\"noopener noreferrer\">Vex</a>) are small and lightly maintained; authzcheck's difference is that it proves each finding and never calls a dead session a pass.</p>"
+    },
+    {
+     "id": "limitations",
+     "label": "Limitations",
+     "known": true,
+     "html": "<ul><li>It tests what you captured. An endpoint no identity visited is never probed; coverage depends on the captures, which is why the run ends with a coverage receipt.</li><li>Session re-login works for cookie sessions whose login is in the capture. A login that needs a one-time code, a CAPTCHA or an out-of-band step cannot be replayed; the check is reported NOT TESTED.</li><li>Step-skip needs a create step whose response returns the new object's id, and at least two later action steps, to detect the workflow. More unusual workflows are left to a manual look.</li><li>SUSPECTED is not a bug and not an all-clear; it marks a 2xx that got through without provable impact, for a human to judge.</li><li>Writes (<code>--include-writes</code>) change data. Use a disposable environment.</li></ul>"
+    },
+    {
+     "id": "testing",
+     "label": "Testing",
+     "known": true,
+     "html": "<pre><code class=\"language-bash\">pip install pytest &amp;&amp; python3 -m pytest</code></pre>\n<p>32 tests. They stand up the bundled vulnerable app, capture each identity against it, and assert the result of every check: the broken endpoints must be CONFIRMED *with the leaked value as evidence*, and the correctly-implemented controls beside them must stay BLOCKED, so the false-positive rate is tested, not just that the tool runs. Other tests kill a session mid-run and require it to be re-logged-in (and, when it can't be, reported NOT TESTED with exit code 2), feed it messy Chrome/Firefox/Burp exports with pseudo-headers and base64 bodies, and check the JSON, Markdown and SARIF output and the coverage receipt. CI runs them on Python 3.10, 3.12 and 3.13.</p>"
+    },
+    {
+     "id": "responsible-use",
+     "label": "Responsible use",
+     "known": true,
+     "html": "<p>authzcheck only replays requests you supply, from accounts you control, against a target you choose. Run it only against systems you own or are explicitly authorized to test. <code>--include-writes</code> sends real writes and will change or create data, so use it only on a disposable environment. It is a tool for finding your own access-control bugs before someone else does.</p>"
+    },
+    {
+     "id": "license",
+     "label": "License",
+     "known": true,
+     "html": "<p>MIT. See <a href=\"https://github.com/thecyberfarhan/authzcheck/blob/main/LICENSE\" target=\"_blank\" rel=\"noopener noreferrer\">LICENSE</a>.</p>"
+    }
+   ]
+  },
+  {
    "slug": "idorproof",
    "name": "idorproof",
    "tagline": "Prove broken object-level authorization (BOLA / IDOR) by replaying one user's requests with another user's object ids, and confirm every finding with the exact data that leaked.",
@@ -1080,7 +1186,7 @@
    "requires": "Python 3.10+",
    "license": "MIT",
    "upstream": "sherlock-project/sherlock",
-   "upstreamStars": 124324,
+   "upstreamStars": 124337,
    "scope": "Authorized testing only",
    "skillArea": "OSINT",
    "stars": 0,
