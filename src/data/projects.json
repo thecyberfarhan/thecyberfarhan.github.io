@@ -309,7 +309,7 @@
    "scope": "Defensive: checks what someone sent you",
    "skillArea": "Threat analysis, phishing and malware triage",
    "stars": 0,
-   "pushedAt": "2026-12-14",
+   "pushedAt": "2026-12-27",
    "href": "https://github.com/thecyberfarhan/isitatrap",
    "stats": {
     "fixes": 0,
@@ -318,7 +318,7 @@
    },
    "ci": {
     "conclusion": "success",
-    "url": "https://github.com/thecyberfarhan/isitatrap/actions/runs/49346988815"
+    "url": "https://github.com/thecyberfarhan/isitatrap/actions/runs/52079886860"
    },
    "sections": [
     {
@@ -1492,7 +1492,7 @@
    "requires": "Python 3.10+",
    "license": "MIT",
    "upstream": "sherlock-project/sherlock",
-   "upstreamStars": 124392,
+   "upstreamStars": 124400,
    "scope": "Authorized testing only",
    "skillArea": "OSINT",
    "stars": 0,
