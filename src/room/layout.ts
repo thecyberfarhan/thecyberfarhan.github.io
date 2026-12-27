@@ -15,7 +15,8 @@ export const ART = {
   game1: [0, 2060, 440, 600], game2: [450, 2060, 800, 600], game3: [1260, 2060, 440, 600], cheats: [1714, 2066, 320, 400],
 } as const;
 export type ArtKey = keyof typeof ART;
-export const tex = (k: ArtKey): [number, number, number, number] => { const [x, y, w, h] = ART[k]; return [x / ATLAS, 1 - (y + h) / ATLAS_H, (x + w) / ATLAS, 1 - y / ATLAS_H]; };
+// a little inside the drawing, so that the empty paper between the drawings never shows as a light line round a dark one
+export const tex = (k: ArtKey): [number, number, number, number] => { const [x, y, w, h] = ART[k], e = 1.5; return [(x + e) / ATLAS, 1 - (y + h - e) / ATLAS_H, (x + w - e) / ATLAS, 1 - (y + e) / ATLAS_H]; };
 
 export const ROOM = { x0: -2.05, x1: 2.15, z0: -1.35, z1: 2.7, h: 2.65 };
 export const WIN = { x: -2.05, y0: 0.98, y1: 2.16, z0: -0.98, z1: 0.3 };

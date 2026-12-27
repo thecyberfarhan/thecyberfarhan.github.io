@@ -316,7 +316,7 @@ function showDesk(then?: () => void) { const on = () => { mode = 'desk'; documen
 
 // ---------------------------------------------------------------- keeping count of what has been found
 const seen = new Set((store.get('found') ?? '').split(',').filter((x) => x in things)); const total = Object.keys(things).length;
-const paintFound = () => { foundEl.textContent = seen.size ? `${seen.size} of ${total} things found` : touch() ? 'Drag to look around, pinch to get closer. Tap anything.' : 'Or look around, and scroll to get closer. Most things here react.'; };
+const paintFound = () => { foundEl.textContent = seen.size || document.body.dataset.seat === 'desk' ? `${seen.size} of ${total} things found` : touch() ? 'Drag to look around, pinch to get closer. Tap anything.' : 'Or look around, and scroll to get closer. Most things here react.'; };
 function found(id: string) { if (seen.has(id)) return; seen.add(id); store.set('found', [...seen].join(',')); paintFound(); if (seen.size === total) setTimeout(() => toast('That is everything. Full coverage, no findings missed.'), 3200); }
 // what lies in a drawer can be clicked while the camera looks into it. Asked for from the keyboard, the drawer opens first
 const homeOf = (id: string) => Object.keys(WITH).find((k) => k !== id && WITH[k].includes(id)), inDrawer = (id: string | null) => { const k = id && homeOf(id); return !!k && pulled.has(k); };
@@ -361,7 +361,7 @@ const scope = $('b-scope'), sitBtn = $('b-sit'), seat = createSeat(async (to) =>
   const t = [setTimeout(() => document.body.classList.add('far'), 1500)]; if (!up && strings === null) t.push(setTimeout(() => E?.setStrip(false), still ? 0 : 1300)); await E.go(to, strings !== false); clearTimeout(t[0]); E.snapTo(E.stand());
   mode = 'room'; document.body.dataset.mode = 'room'; seated(); document.body.classList.remove(cls, 'far'); byKey = false; if (had) (up ? sitBtn : scope).focus({ preventScroll: true });
 }, () => things.computer.run());
-const seated = () => { const at = seat.at === 'desk'; document.body.dataset.seat = seat.at; if (E) { back.querySelector('.wide')!.textContent = at ? 'Back to the desk' : 'Back to the room'; back.querySelector('.slim')!.textContent = at ? 'Desk' : 'Room'; } paintSpots(); };
+const seated = () => { const at = seat.at === 'desk'; document.body.dataset.seat = seat.at; if (E) { back.querySelector('.wide')!.textContent = at ? 'Back to the desk' : 'Back to the room'; back.querySelector('.slim')!.textContent = at ? 'Desk' : 'Room'; } paintSpots(); paintFound(); };
 scope.addEventListener('click', (e) => { if (mode === 'room') { byKey = !e.detail; void seat.out(); } }); sitBtn.addEventListener('click', (e) => { if (mode === 'room') { byKey = !e.detail; void seat.sit(); } }); scope.addEventListener('wheel', (e) => wheel(e), { passive: false });
 
 // ---------------------------------------------------------------- walking up to the monitor and back

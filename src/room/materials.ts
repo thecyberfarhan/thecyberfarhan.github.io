@@ -90,7 +90,7 @@ ${FINE}
         if (uMode > 0.5) { if (uMode < 1.5) outc = vec3(0.62) * L + (vM.w > 0.0 ? cLamp * 4.0 * step(0.9, vC.g) : vec3(0.0)); else { float k = 0.35 + 0.65 * abs(dot(N, V)); outc = mix(vec3(0.02, 0.16, 0.42), vec3(0.35, 0.95, 1.5), k) * (0.55 + 0.45 * smoothstep(5.0, 0.5, length(cameraPosition - vW))); } }
         float hov = max(uHover, vPick);
         if (hov > 0.0) { float rim = pow(1.0 - max(dot(N, V), 0.0), 2.0); outc += hov * (col * 0.10 + vec3(1.0, 0.72, 0.5) * (0.035 + 0.30 * rim)); }
-        gl_FragColor = vec4(sq(outc), 1.0);
+        gl_FragColor = vec4(sq(outc), 1.0 / gl_FragCoord.w);
       }`,
     side: THREE.DoubleSide,
   });
@@ -127,7 +127,7 @@ export const skyMaterial = () => new THREE.ShaderMaterial({
       c = c * (1.0 - n.a) + mix(n.rgb * uTone, uNear * n.a, 0.24) + LAMP * ln * uLit * 0.85;
       // rain: a greyer sky, and two sheets of thin falling lines
       if (uRain > 0.001) { float g = dot(c, vec3(0.3, 0.59, 0.11)); c = mix(c, mix(c * 0.5, vec3(g * 0.42, g * 0.46, g * 0.54), 0.75), uRain); for (int i = 0; i < 2; i++) { float z = i == 0 ? 1.0 : 1.7; vec2 q = vec2(az * 150.0, up * 5.0) * z; q.x += up * 18.0 * z; float col = floor(q.x), r1 = hs(vec2(col, 3.0 + z)); q.y += uTime * (6.5 + 3.0 * r1) * z + r1 * 17.0; float cell = hs(vec2(col, floor(q.y))), h = fract(q.y); c += uRain * step(0.62, cell) * smoothstep(0.0, 0.25, h) * smoothstep(0.62, 0.3, h) * smoothstep(0.5, 0.1, abs(fract(q.x) - 0.5)) * (0.06 + g * 0.5) / z; } }
-      gl_FragColor = vec4(sq(c), 1.0);
+      gl_FragColor = vec4(sq(c), 1.0 / gl_FragCoord.w);
     }`,
 });
 
@@ -150,6 +150,6 @@ export const crtMaterial = (map: THREE.Texture) => new THREE.ShaderMaterial({
       vec3 c = texture2D(uMap, clamp(uv, 0.001, 0.999)).rgb; if (uRaw > 0.5) c = mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); vec3 same = before(c) * on; float line = 0.9 + 0.1 * sin(uv.y * 480.0 * 3.14159) * (1.0 - smoothstep(0.25, 0.6, fwidth(uv.y) * 480.0)); float roll = 1.0 + (1.0 - uCalm) * 0.035 * smoothstep(0.12, 0.0, abs(fract(uv.y + uTime * 0.09) - 0.5));
       c *= line * roll * (1.0 - 0.35 * dot(q, q)) * on; c += vec3(0.03, 0.05, 0.08) * (1.0 - on) * exp(-max(d, 0.0) * 900.0);
       vec3 V = normalize(cameraPosition - vW), N = normalize(vN), r = reflect(-V, N); vec3 sp = textureLod(uEnv, r, 1.2).rgb;
-      vec3 lit = c * uGain * 1.25 + vec3(0.004) / max(uOn, 0.02) + sp * (0.045 + 0.4 * pow(1.0 - max(dot(N, V), 0.0), 5.0)) / max(uOn, 0.02); gl_FragColor = vec4(sq(mix(lit, mix(lit, same, on), uNear) * uOn), 1.0);
+      vec3 lit = c * uGain * 1.25 + vec3(0.004) / max(uOn, 0.02) + sp * (0.045 + 0.4 * pow(1.0 - max(dot(N, V), 0.0), 5.0)) / max(uOn, 0.02); gl_FragColor = vec4(sq(mix(lit, mix(lit, same, on), uNear) * uOn), 1.0 / gl_FragCoord.w);
     }`,
 });
