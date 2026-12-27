@@ -24,7 +24,7 @@
    },
    "ci": {
     "conclusion": "success",
-    "url": "https://github.com/thecyberfarhan/airkit/actions/runs/52049779087"
+    "url": "https://github.com/thecyberfarhan/airkit/actions/runs/52091756482"
    },
    "sections": [
     {
@@ -1141,7 +1141,7 @@
    "requires": "Python 3.11+",
    "license": "GPL-3.0 (upstream's own licence file; see License)",
    "upstream": "ticarpi/jwt_tool",
-   "upstreamStars": 6858,
+   "upstreamStars": 6859,
    "scope": "Authorized testing only",
    "skillArea": "Web and API testing",
    "stars": 0,
@@ -1492,7 +1492,7 @@
    "requires": "Python 3.10+",
    "license": "MIT",
    "upstream": "sherlock-project/sherlock",
-   "upstreamStars": 124413,
+   "upstreamStars": 124421,
    "scope": "Authorized testing only",
    "skillArea": "OSINT",
    "stars": 0,
