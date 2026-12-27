@@ -61,11 +61,15 @@ export const WRITEUP_LINES: Record<string, string> = {
 };
 
 export const PROJECT_LINES: Record<string, string> = {
+  airkit: 'Checks the Wi-Fi around you for weak security.',
   apicheck: 'Read-only checks for web and API misconfigurations.',
+  authzcheck: 'Proves broken access control across users and roles.',
   idorproof: 'Proves broken access control between two users.',
   isitatrap: 'Paste a job offer, find out if it is a scam.',
   reconkit: 'Recon for a host or a list, in one clean report.',
   resumap: 'nmap scans that pick up where they stopped.',
+  scry: 'Shows what one Allow click or login gives away.',
+  surfaceproof: 'Proves which parts of an Android app can be exploited.',
   arjun: 'Finds hidden HTTP parameters.',
   corsy: 'Finds CORS mistakes.',
   'jwt-tool': 'Tests and attacks JSON Web Tokens.',
