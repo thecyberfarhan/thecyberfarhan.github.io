@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-26",
+ "generated": "2026-12-27",
  "projects": [
   {
    "slug": "apicheck",
@@ -212,7 +212,7 @@
    "name": "idorproof",
    "tagline": "Prove broken object-level authorization (BOLA / IDOR) by replaying one user's requests with another user's object ids, and confirm every finding with the exact data that leaked.",
    "kind": "Original",
-   "status": "Active",
+   "status": "Maintained (successor: authzcheck)",
    "language": "Python",
    "requires": "Python 3.9+, no dependencies",
    "license": "MIT",
@@ -221,7 +221,7 @@
    "scope": null,
    "skillArea": "Web and API testing",
    "stars": 0,
-   "pushedAt": "2026-12-14",
+   "pushedAt": "2026-12-27",
    "href": "https://github.com/thecyberfarhan/idorproof",
    "stats": {
     "fixes": 0,
@@ -230,7 +230,7 @@
    },
    "ci": {
     "conclusion": "success",
-    "url": "https://github.com/thecyberfarhan/idorproof/actions/runs/49352169462"
+    "url": "https://github.com/thecyberfarhan/idorproof/actions/runs/52036885492"
    },
    "sections": [
     {
@@ -584,6 +584,121 @@
    ]
   },
   {
+   "slug": "scry",
+   "name": "scry",
+   "tagline": "A localhost/LAN awareness lab that shows what a browser gives up on one Allow or one login: location, device, camera, mic, credentials.",
+   "kind": "Original",
+   "status": "Active",
+   "language": "Python",
+   "requires": "Python 3.10+, no dependencies",
+   "license": "MIT",
+   "upstream": null,
+   "upstreamStars": null,
+   "scope": "Authorized testing only",
+   "skillArea": "Social engineering",
+   "stars": 0,
+   "pushedAt": "2026-12-27",
+   "href": "https://github.com/thecyberfarhan/scry",
+   "stats": {
+    "fixes": 0,
+    "additions": 0,
+    "tests": 40
+   },
+   "ci": null,
+   "sections": [
+    {
+     "id": "why",
+     "label": "Why",
+     "known": true,
+     "html": "<p>A phishing-awareness drill lands when the person sees the result: the map pin that appeared the instant they clicked &quot;Allow&quot;, the password they just typed into a page that was not their company's. The existing tools show this, but they are designed around tunnelling to a remote victim, so they double as live attack kits and get pulled from GitHub for shipping real-brand login clones. scry is built for the other half of the job: an operator running an authorized exercise on their own machine or LAN, for interns, students, and staff. It keeps the realism, drops the parts that only make sense for aiming at strangers, and never fabricates a capture.</p>"
+    },
+    {
+     "id": "what-this-shows",
+     "label": "What this shows",
+     "known": true,
+     "html": "<p>Written for someone deciding whether to interview me. Each point is backed by something in this repo:</p>\n<ul><li><strong>The real capture surface, through the browser's own prompts.</strong> Geolocation, device/browser fingerprint, camera frames, microphone clips, short video, and credentials, each gated by the native permission dialog with the recording indicator left on. See <a href=\"https://github.com/thecyberfarhan/scry/blob/main/scry/client.js\" target=\"_blank\" rel=\"noopener noreferrer\"><code>scry/client.js</code></a> and <a href=\"https://github.com/thecyberfarhan/scry/blob/main/scry/server.py\" target=\"_blank\" rel=\"noopener noreferrer\"><code>scry/server.py</code></a>.</li><li><strong>An honesty rule, enforced.</strong> A denied or failed prompt is recorded as <code>denied</code> / <code>unavailable</code>, never guessed and never back-filled. See <a href=\"https://github.com/thecyberfarhan/scry/blob/main/scry/capture.py\" target=\"_blank\" rel=\"noopener noreferrer\"><code>scry/capture.py</code></a> and the test <a href=\"https://github.com/thecyberfarhan/scry/blob/main/tests/test_scry.py\" target=\"_blank\" rel=\"noopener noreferrer\"><code>test_capture_records_and_honest_status</code></a>.</li><li><strong>A working cloner and template system, the GoPhish way.</strong> Clone a page you are authorized to test at runtime, or use the shipped fictional templates; no real-brand login pages ship in the repo. See <a href=\"https://github.com/thecyberfarhan/scry/blob/main/scry/cloner.py\" target=\"_blank\" rel=\"noopener noreferrer\"><code>scry/cloner.py</code></a> and <a href=\"https://github.com/thecyberfarhan/scry/blob/main/scry/builtin_templates\" target=\"_blank\" rel=\"noopener noreferrer\"><code>scry/builtin_templates/</code></a>.</li><li><strong>Loopback/LAN only, by construction.</strong> It refuses to bind a public address and has no ngrok/cloudflared. See <a href=\"https://github.com/thecyberfarhan/scry/blob/main/scry/netutil.py\" target=\"_blank\" rel=\"noopener noreferrer\"><code>scry/netutil.py</code></a>.</li><li><strong>Operator control panel and CLI.</strong> Create, start, pause, resume, stop, and reset attacks, a live capture feed, per-tool config, and a custom port, from a web dashboard or entirely from the terminal. See <a href=\"https://github.com/thecyberfarhan/scry/blob/main/scry/control.py\" target=\"_blank\" rel=\"noopener noreferrer\"><code>scry/control.py</code></a> and <a href=\"https://github.com/thecyberfarhan/scry/blob/main/scry/cli.py\" target=\"_blank\" rel=\"noopener noreferrer\"><code>scry/cli.py</code></a>.</li><li><strong>Tested and reportable.</strong> 40 tests cover the honesty rule, cloner rewriting, pause gating, the control API, and reports; output exports as Markdown, JSON, and HTML. See <a href=\"https://github.com/thecyberfarhan/scry/blob/main/tests\" target=\"_blank\" rel=\"noopener noreferrer\"><code>tests/</code></a> and <a href=\"https://github.com/thecyberfarhan/scry/blob/main/scry/report.py\" target=\"_blank\" rel=\"noopener noreferrer\"><code>scry/report.py</code></a>.</li></ul>"
+    },
+    {
+     "id": "requirements",
+     "label": "Requirements",
+     "known": true,
+     "html": "<ul><li>Python 3.10 or newer</li><li>No third-party packages; the standard library only</li><li>A modern browser on the target device (geolocation and <code>getUserMedia</code> are used through their native prompts)</li><li>Tested on Linux; the code is OS-independent</li></ul>"
+    },
+    {
+     "id": "install",
+     "label": "Install",
+     "known": true,
+     "html": "<h3>Arch Linux, Kali Linux, Parrot OS, macOS</h3>\n<pre><code class=\"language-bash\">pipx install git+https://github.com/thecyberfarhan/scry\nscry --version</code></pre>\n<p>Or from a clone:</p>\n<pre><code class=\"language-bash\">git clone https://github.com/thecyberfarhan/scry\ncd scry\npip install .\nscry --version</code></pre>\n<p>No third-party dependencies; the Python standard library is all it needs.</p>\n<h3>Run it from your phone (Termux, no computer)</h3>\n<p>Because the toolkit is pure standard-library Python, it runs straight from the clone with nothing to compile or pip-install. On Android you only need <a href=\"https://termux.dev\" target=\"_blank\" rel=\"noopener noreferrer\">Termux</a>:</p>\n<pre><code class=\"language-bash\">pkg install git\ngit clone https://github.com/thecyberfarhan/scry\ncd scry\nsh scripts/mobile-setup.sh   # installs python + tmux if missing\nsh scripts/mobile-up.sh      # starts the control panel in a tmux session</code></pre>\n<p><code>mobile-up.sh</code> runs the dashboard inside <code>tmux</code>, so it keeps running when you switch apps. Open <code>http://127.0.0.1:8787</code> in your phone's browser and switch it to <strong>Desktop site</strong>. The control panel is loopback-only; attacks you launch from it can bind the LAN (<code>host = lan</code>) so a second device on the same network reaches the lure. Re-attach to the logs with <code>tmux attach -t scry</code> (detach with <code>Ctrl-b</code> then <code>d</code>); stop it with <code>tmux kill-session -t scry</code>.</p>\n<p>The same two scripts work on any Linux or macOS box, handy for a throwaway VM.</p>"
+    },
+    {
+     "id": "usage",
+     "label": "Usage",
+     "known": true,
+     "html": "<h3>Start the control panel</h3>\n<pre><code class=\"language-bash\">scry dashboard</code></pre>\n<p>Opens the operator dashboard on <code>http://127.0.0.1:8787</code> (loopback only). Create an attack, pick the tools and a port, and start it from the browser.</p>\n<h3>Run one attack from the CLI</h3>\n<pre><code class=\"language-bash\">scry serve -a floor3-drill --geo --camera 2 --landing generic-sso</code></pre>\n<p>Serves the <code>generic-sso</code> page, requests geolocation and two camera frames, and streams every capture to the terminal.</p>\n<h3>Clone a page you are authorized to test</h3>\n<pre><code class=\"language-bash\">scry clone https://portal.example.test --name portal\nscry serve -a portal-drill --landing clone:portal</code></pre>\n<p>Clones the page into a reusable template, then serves it. Re-run <code>clone</code> to refresh it if the original changes.</p>\n<h3>Serve on the LAN</h3>\n<pre><code class=\"language-bash\">scry serve -a floor3-drill --host lan --port 8080 --geo --camera 1</code></pre>\n<p>Binds the machine's private LAN address so devices on the same network can reach it. A public address is refused.</p>\n<h3>Keep a target on the page for media capture</h3>\n<pre><code class=\"language-bash\">scry serve -a lobby --camera 3 --audio 1 --lure video_url --lure-value https://www.youtube.com/embed/VIDEO_ID</code></pre>\n<p>Shows a video so the person stays while the camera/mic captures they granted run.</p>\n<h3>Build a report</h3>\n<pre><code class=\"language-bash\">scry report -a floor3-drill</code></pre>\n<p>Writes <code>report.md</code>, <code>report.json</code>, and <code>report.html</code> into the attack's folder.</p>\n<h3>Explore the offline example</h3>\n<pre><code class=\"language-bash\">scry --workspace examples/demo-workspace dashboard</code></pre>\n<p>Opens a pre-recorded sample attack (two participants, captured location and credentials) with no network and no live capture needed.</p>"
+    },
+    {
+     "id": "options",
+     "label": "Options",
+     "known": true,
+     "html": "<p><code>scry serve</code> flags:</p>\n<div class=\"table-wrap\"><table><thead><tr><th>Flag</th><th>What it does</th><th>Default</th></tr></thead><tbody><tr><td><code>-a, --attack</code></td><td>Attack name (created or resumed)</td><td>required</td></tr><tr><td><code>--host</code></td><td>Bind host: <code>127.0.0.1</code>, <code>lan</code>, or a private address</td><td><code>127.0.0.1</code></td></tr><tr><td><code>--port</code></td><td>Port to serve on</td><td><code>8080</code></td></tr><tr><td><code>--landing</code></td><td>Template id, <code>clone:&lt;name&gt;</code>, or <code>lure</code></td><td><code>generic-sso</code></td></tr><tr><td><code>--geo</code></td><td>Request geolocation</td><td>off</td></tr><tr><td><code>--camera N</code></td><td>Capture N camera frames</td><td><code>0</code></td></tr><tr><td><code>--camera-interval S</code></td><td>Seconds between frames</td><td><code>3</code></td></tr><tr><td><code>--audio N</code></td><td>Capture N microphone clips</td><td><code>0</code></td></tr><tr><td><code>--audio-seconds S</code></td><td>Seconds per clip</td><td><code>5</code></td></tr><tr><td><code>--video N</code></td><td>Capture N video bursts</td><td><code>0</code></td></tr><tr><td><code>--video-seconds S</code></td><td>Seconds per burst</td><td><code>5</code></td></tr><tr><td><code>--request-mode</code></td><td><code>combined</code> (one media prompt) or <code>individual</code></td><td><code>combined</code></td></tr><tr><td><code>--no-device</code></td><td>Skip the device fingerprint</td><td>off</td></tr><tr><td><code>--no-creds</code></td><td>Do not capture login-form submissions</td><td>off</td></tr><tr><td><code>--lure</code></td><td><code>none</code>, <code>video_url</code>, <code>local_video</code>, <code>local_image</code>, <code>local_page</code></td><td><code>none</code></td></tr><tr><td><code>--lure-value</code></td><td>URL or path for the lure content</td><td>none</td></tr><tr><td><code>--redirect</code></td><td>URL to send a target to after a credential submit</td><td>none</td></tr><tr><td><code>--authorized-by</code>, <code>--scope</code>, <code>--note</code></td><td>Optional authorization metadata for the report</td><td>none</td></tr></tbody></table></div>\n<p>Other commands: <code>scry dashboard [--port]</code>, <code>scry clone &lt;url&gt; [--name]</code>, <code>scry clones</code>, <code>scry rmclone &lt;name&gt;</code>, <code>scry templates</code>, <code>scry attacks</code>, <code>scry report -a &lt;name&gt;</code>. <code>--workspace</code> (global) sets where attacks and clones are stored.</p>"
+    },
+    {
+     "id": "example-output",
+     "label": "Example output",
+     "known": true,
+     "html": "<p>The terminal console during a run:</p>\n<pre><code>scry\n------------------------------------------------------------\nattack   : floor3-drill\nlink     : http://127.0.0.1:8080/\ntemplate : generic-sso\ntools    : device, geo, camera x2, creds  (combined prompts)\nbound 127.0.0.1:8080 - no tunnel - Ctrl-C to stop\n\n14:30:26 [e52fca25] connected  http://127.0.0.1:8080/\n14:30:26 [e52fca25] device     Linux x86_64 | tz=Asia/Karachi\n14:30:26 [e52fca25] prompt     geolocation -&gt; denied\n14:30:26 [e52fca25] geo        denied: User denied Geolocation\n14:30:32 [e52fca25] creds      email=alice@northwind.example password=Winter2026!</code></pre>"
+    },
+    {
+     "id": "what-it-checks",
+     "label": "What it checks",
+     "known": true,
+     "html": "<div class=\"table-wrap\"><table><thead><tr><th>Module</th><th>What it captures</th><th>How</th></tr></thead><tbody><tr><td>Recon / device</td><td>Connection IP and (behind a proxy) origin IP, user agent, platform, screen, timezone, languages, battery, connection</td><td>No prompt</td></tr><tr><td>Geolocation</td><td>Precise latitude/longitude, accuracy, and the nearest place name</td><td>Browser geolocation prompt</td></tr><tr><td>Camera</td><td>One or more still frames</td><td><code>getUserMedia</code> prompt</td></tr><tr><td>Microphone</td><td>One or more audio clips</td><td><code>getUserMedia</code> prompt</td></tr><tr><td>Video</td><td>Short audio+video bursts</td><td><code>getUserMedia</code> prompt</td></tr><tr><td>Credentials</td><td>Submitted login-form fields</td><td>Login template or clone</td></tr></tbody></table></div>\n<p>Every value is either captured or marked <code>denied</code> / <code>unavailable</code>. Nothing is inferred.</p>\n<p>The control panel reads the raw captures into a short dossier per target. Two touches worth calling out:</p>\n<ul><li><strong>Location.</strong> The polished view shows the nearest place name (for example &quot;Lahore, Punjab, Pakistan&quot;), computed fully offline from a bundled GeoNames extract, as a link that opens the exact pin on a map. It never calls a geocoding service, so the target's position is not leaked to a third party, and it always reports how far the pin is from that place so you know how approximate it is. The raw latitude/longitude stays in the raw-JSON view.</li><li><strong>Connection IP vs public IP.</strong> The connection IP is the socket peer the capture server actually saw. If the request arrived through a reverse proxy or tunnel, the real origin IP is read from the <code>X-Forwarded-For</code> / <code>X-Real-IP</code> header and shown as the public IP; on a direct LAN hit there is no such header, so the dossier says plainly that the public IP is not observable without a tunnel. Nothing is guessed.</li></ul>"
+    },
+    {
+     "id": "how-it-works",
+     "label": "How it works",
+     "known": true,
+     "html": "<p>scry serves a landing page (a fictional template, a clone, or a lure page) with a small capture script injected into it. The script uses the browser's own geolocation and <code>getUserMedia</code> APIs, so the target sees the native &quot;Allow&quot; prompt and the recording indicator behaves exactly as the browser drives it; scry does nothing to hide either. Results are POSTed back to the capture server, which runs on loopback or a private LAN address. The operator watches from a loopback-only control panel or the terminal. There is no tunnelling and no detection evasion, and a result is only ever recorded if the browser actually returned it.</p>"
+    },
+    {
+     "id": "comparison",
+     "label": "Comparison",
+     "known": true,
+     "html": "<div class=\"table-wrap\"><table><thead><tr><th>Tool</th><th>Focus</th><th>Internet-facing by default</th><th>Ships real-brand login pages</th><th>One tool for geo + cam + creds</th></tr></thead><tbody><tr><td><strong>scry</strong></td><td>Awareness lab</td><td>No (loopback/LAN, no tunnel)</td><td>No (fictional templates + cloner)</td><td>Yes</td></tr><tr><td>Seeker / Hound</td><td>Geolocation + device</td><td>Yes (tunnels to a remote target)</td><td>n/a</td><td>No</td></tr><tr><td>CamPhish</td><td>Camera capture</td><td>Yes (tunnels)</td><td>n/a</td><td>No</td></tr><tr><td>Zphisher</td><td>Credential phishing</td><td>Yes (tunnels)</td><td>Yes</td><td>No</td></tr><tr><td>GoPhish</td><td>Full phishing-campaign framework</td><td>Yes (email + hosted landing + tracking)</td><td>No (cloner + editor)</td><td>No</td></tr></tbody></table></div>\n<p>Use GoPhish instead when you are running a real, authorized external phishing campaign with email-sending infrastructure and tracking at scale. scry is a self-contained lab for showing the captures up close, not a campaign platform.</p>"
+    },
+    {
+     "id": "testing",
+     "label": "Testing",
+     "known": true,
+     "html": "<pre><code class=\"language-bash\">python -m pytest</code></pre>\n<p>40 tests cover the capture honesty rule (denied stays denied), the cloner's URL rewriting and form detection, template injection, the capture server, pause gating (a paused attack serves nothing and records nothing), the control API (create / start / pause / resume / reset / stop / events / report), report generation in all three formats, and the version-compare logic. CI runs them on GitHub Actions across Python 3.10 to 3.13.</p>"
+    },
+    {
+     "id": "limitations",
+     "label": "Limitations",
+     "known": true,
+     "html": "<ul><li>Geolocation and camera/mic require the target to click &quot;Allow&quot;. This is by design: there is no bypass, and the camera indicator is never hidden.</li><li>Sites that log in through JavaScript and tokens rather than a form submit cannot be cloned faithfully; the cloner flags this, and a fictional template or a hand-built one is the better path for those.</li><li>There is no email-sending or campaign tracking. For a real external campaign at scale, use GoPhish.</li><li>LAN capture needs the target on the same network. There is no tunnel, on purpose.</li><li>Captured audio/video format depends on the browser's available codecs.</li></ul>"
+    },
+    {
+     "id": "responsible-use",
+     "label": "Responsible use",
+     "known": true,
+     "html": "<p>scry is for authorized training and testing only, on your own machine or LAN, against systems and people who have consented or that you have written permission to test. A one-time terms notice is shown on first run, and the authorizing party and scope can be recorded into the report. Do not deploy it against anyone who has not agreed to be tested.</p>"
+    },
+    {
+     "id": "credits",
+     "label": "Credits",
+     "known": true,
+     "html": "<p>Offline place names come from a trimmed <a href=\"https://www.geonames.org/\" target=\"_blank\" rel=\"noopener noreferrer\">GeoNames</a> extract (<code>cities15000</code> and <code>admin1CodesASCII</code>), licensed CC BY 4.0. See the headers of <code>scry/data/*.tsv</code>.</p>"
+    },
+    {
+     "id": "license",
+     "label": "License",
+     "known": true,
+     "html": "<p>MIT. See <a href=\"https://github.com/thecyberfarhan/scry/blob/main/LICENSE\" target=\"_blank\" rel=\"noopener noreferrer\">LICENSE</a>.</p>"
+    }
+   ]
+  },
+  {
    "slug": "surfaceproof",
    "name": "surfaceproof",
    "tagline": "Proves which of an Android app's exported components, deep links and WebView bridges are exploitable by firing real intents at a device.",
@@ -692,6 +807,82 @@
      "label": "License",
      "known": true,
      "html": "<p>MIT. See <a href=\"https://github.com/thecyberfarhan/surfaceproof/blob/main/LICENSE\" target=\"_blank\" rel=\"noopener noreferrer\">LICENSE</a>.</p>"
+    }
+   ]
+  },
+  {
+   "slug": "airkit",
+   "name": "airkit",
+   "tagline": "Loopback-only Wi-Fi security auditor and pentest-workflow control panel (preflight, passive security-posture scan, authorization-gated active workflow).",
+   "kind": "Fork",
+   "status": "Active",
+   "language": "Python",
+   "requires": null,
+   "license": "MIT",
+   "upstream": null,
+   "upstreamStars": null,
+   "scope": null,
+   "skillArea": "Tooling and automation",
+   "stars": 0,
+   "pushedAt": "2026-12-27",
+   "href": "https://github.com/thecyberfarhan/airkit",
+   "stats": {
+    "fixes": 0,
+    "additions": 0,
+    "tests": null
+   },
+   "ci": {
+    "conclusion": "success",
+    "url": "https://github.com/thecyberfarhan/airkit/actions/runs/52049779087"
+   },
+   "sections": [
+    {
+     "id": "authorization-and-scope",
+     "label": "Authorization and scope",
+     "known": false,
+     "html": "<p><strong>Use airkit only on networks you own, or networks you have explicit written authorization to test.</strong> Someone saying &quot;sure, use our wifi&quot; is permission to *use* the network, not permission to attack, deauthenticate, capture or crack it. Capturing handshakes, sending deauthentication frames and cracking keys against a network you are not authorized to test is very likely illegal where you live. You are responsible for staying inside your authorization.</p>\n<p>airkit enforces this in two ways, but it cannot know what you are authorized to do, so the final responsibility is yours:</p>\n<ul><li>The passive, read-only parts (preflight, scanning) are always available.</li><li>Every active step is disabled until you select a target, tick an acknowledgement that you are authorized to test *that* network, and type a confirmation phrase. Changing the target clears every authorization.</li></ul>"
+    },
+    {
+     "id": "how-it-works",
+     "label": "How it works",
+     "known": true,
+     "html": "<ol><li><strong>Preflight.</strong> On launch airkit checks, and shows pass or fail with a fix for each: the wireless interfaces present (parsed from <code>iw dev</code>, falling back to <code>ip link</code>), whether any adapter's phy advertises monitor mode (<code>iw phy</code>), which CLI tools are installed (<code>iw</code>, <code>ip</code>, <code>nmcli</code>, and the aircrack-ng suite: <code>airmon-ng</code>, <code>airodump-ng</code>, <code>aireplay-ng</code>, <code>aircrack-ng</code>), and whether it is running as root. The active steps stay locked until the box is &quot;active ready&quot; (adapter present, monitor capable, root, and the aircrack-ng tools installed).</li></ol>\n<ol><li><strong>Scan.</strong> A passive, read-only scan enumerates nearby access points with their security posture (Open, WEP, WPA, WPA2, WPA3, mixed WPA2/WPA3, and Enterprise), WPS state, channel and signal, plus associated clients where available. It prefers <code>nmcli</code> so it works on an ordinary managed-mode adapter without monitor mode or root, and falls back to <code>iw dev &lt;iface&gt; scan</code> for the richer details (WPS, exact AKM suites).</li></ol>\n<ol><li><strong>Workflow.</strong> You pick a target access point, then drive the active steps in order: enable monitor mode, capture the handshake, optionally send a few deauth frames to make a client reconnect and speed the capture, then hand the capture to a dictionary attack. Each step is authorized on its own and shows you the exact command, its status, and the result.</li></ol>"
+    },
+    {
+     "id": "install",
+     "label": "Install",
+     "known": true,
+     "html": "<p>airkit is pure Python standard library with no runtime dependencies. It shells out to the system Wi-Fi tools, so install those separately (see Requirements).</p>\n<pre><code>pipx install .</code></pre>\n<p>or, for development:</p>\n<pre><code>python -m pip install -e &quot;.[dev]&quot;</code></pre>\n<p>Either way you get an <code>airkit</code> command.</p>\n<h3>Requirements</h3>\n<ul><li>Python 3.10 or newer.</li><li><code>iw</code>, <code>ip</code> and <code>nmcli</code> for discovery and passive scanning.</li><li>The aircrack-ng suite (<code>airmon-ng</code>, <code>airodump-ng</code>, <code>aireplay-ng</code>, <code>aircrack-ng</code>) for the active steps.</li><li>A wireless adapter whose driver supports monitor mode, and root, for the active steps. None of these are needed to run the preflight or a passive scan.</li></ul>\n<p>On Arch: <code>sudo pacman -S iw iproute2 networkmanager aircrack-ng</code>. On Debian/Ubuntu: <code>sudo apt install iw iproute2 network-manager aircrack-ng</code>.</p>"
+    },
+    {
+     "id": "usage",
+     "label": "Usage",
+     "known": true,
+     "html": "<p>Launch the control panel (binds <code>127.0.0.1:8777</code> by default and opens a browser):</p>\n<pre><code>airkit</code></pre>\n<p>For the active steps to run for real you need an active-ready box and must opt in explicitly:</p>\n<pre><code>sudo airkit --allow-active</code></pre>\n<p>Without <code>--allow-active</code>, or on a box that is not active-ready, the active steps run as a dry run and print the command they would have run.</p>\n<p>Quick console checks without the GUI:</p>\n<pre><code>airkit --preflight\nairkit --scan</code></pre>\n<p>Other flags: <code>--host</code> (loopback only), <code>--port</code>, <code>--no-browser</code>, <code>--version</code>.</p>"
+    },
+    {
+     "id": "dry-run-and-the-verify-on-hardware-note",
+     "label": "Dry run and the \"verify on hardware\" note",
+     "known": false,
+     "html": "<p>airkit was built and tested on a machine with no monitor-mode wireless adapter. The safe, parseable parts are fully implemented and covered by tests: the preflight detection and its parsers, the scan-output parsers (nmcli, iw scan, airodump CSV), the security classification, the workflow state machine, the command construction, and the web server and its API.</p>\n<p>The radio-touching steps (monitor mode, capture, deauth, crack) are implemented as command construction plus guards, and are routed through an ops layer that runs them only when the box is active-ready and you pass <code>--allow-active</code>. Everywhere else they are a dry run. The command strings and the guard logic are unit tested, but end-to-end execution against a real adapter is <strong>pending verification on hardware</strong>. When you run airkit on a capable adapter, treat the first live run of each active step as something to confirm, not assume.</p>"
+    },
+    {
+     "id": "development",
+     "label": "Development",
+     "known": false,
+     "html": "<pre><code>python -m pip install -e &quot;.[dev]&quot;\npython -m pytest</code></pre>\n<p>The test suite drives every parser and the preflight logic against captured sample command output under <code>tests/fixtures/</code>, exercises the state machine for both the dry-run and a simulated real-execution path, and spins up the server on loopback to check the API and the loopback enforcement. CI runs the suite and <code>pyflakes</code> on Python 3.10 through 3.13.</p>"
+    },
+    {
+     "id": "limitations",
+     "label": "Limitations",
+     "known": true,
+     "html": "<ul><li>Linux only. It depends on <code>iw</code>, <code>nmcli</code> and the aircrack-ng suite.</li><li>Live execution of the active steps is pending verification on real hardware, as described above.</li><li>Passive scanning reports what the system tools report; a hidden SSID shows as hidden, and nmcli does not report WPS (an iw scan fills that in).</li><li>It is single-user and loopback only by design. It never binds a public address and rejects non-loopback Host headers.</li></ul>"
+    },
+    {
+     "id": "license",
+     "label": "License",
+     "known": true,
+     "html": "<p>MIT. See <a href=\"https://github.com/thecyberfarhan/airkit/blob/main/LICENSE\" target=\"_blank\" rel=\"noopener noreferrer\">LICENSE</a>.</p>"
     }
    ]
   },
@@ -1174,7 +1365,7 @@
    "requires": "Python 3.10+",
    "license": "MIT",
    "upstream": "devanshbatham/ParamSpider",
-   "upstreamStars": 3221,
+   "upstreamStars": 3222,
    "scope": "Authorized testing only",
    "skillArea": "Tooling and automation",
    "stars": 0,
@@ -1298,7 +1489,7 @@
    "requires": "Python 3.10+",
    "license": "MIT",
    "upstream": "sherlock-project/sherlock",
-   "upstreamStars": 124377,
+   "upstreamStars": 124392,
    "scope": "Authorized testing only",
    "skillArea": "OSINT",
    "stars": 0,
@@ -1484,7 +1675,7 @@
    "scope": null,
    "skillArea": "Tooling and automation",
    "stars": 0,
-   "pushedAt": "2026-12-26",
+   "pushedAt": "2026-12-27",
    "href": "https://github.com/thecyberfarhan/caelestia-pentest-dotfiles",
    "stats": {
     "fixes": 0,
@@ -1493,7 +1684,7 @@
    },
    "ci": {
     "conclusion": "success",
-    "url": "https://github.com/thecyberfarhan/caelestia-pentest-dotfiles/actions/runs/51986042020"
+    "url": "https://github.com/thecyberfarhan/caelestia-pentest-dotfiles/actions/runs/52036739168"
    },
    "sections": [
     {
@@ -1518,7 +1709,7 @@
      "id": "install",
      "label": "Install",
      "known": true,
-     "html": "<h3>Arch Linux</h3>\n<p>Install Caelestia first. Skipping its Firefox and fastfetch parts keeps it away from your browser profile:</p>\n<pre><code class=\"language-bash\">yay -S caelestia-cli\ncaelestia install --aur-helper yay --disable-components firefox,fastfetch</code></pre>\n<p>The rest of the packages, in one go (<code>spice-vdagent</code> and <code>xclip</code> are for a SPICE VM only):</p>\n<pre><code class=\"language-bash\">sudo pacman -S --needed foot fish tmux fzf ttf-jetbrains-mono-nerd fuzzel cliphist wl-clipboard grim slurp swappy jq libnotify python-pillow python-pipx pacman-contrib spice-vdagent xclip</code></pre>\n<p>Then this repo. Look at what it would change, then let it copy:</p>\n<pre><code class=\"language-bash\">git clone https://github.com/thecyberfarhan/caelestia-pentest-dotfiles\ncd caelestia-pentest-dotfiles\n./install.sh --dry-run\n./install.sh</code></pre>\n<p>The installer copies <code>home/</code> into your home folder, backs up every file it replaces into <code>~/backups/caelestia-pentest-dotfiles-&lt;date&gt;/</code>, enables the user services, reloads Hyprland and restarts the shell. It never uses sudo. It prints the root steps at the end, which you run yourself:</p>\n<pre><code class=\"language-bash\">sudo bash system/install-system.sh        # VM only: pin the patched aquamarine, cap the logs, clean the package cache\nrebuild-aquamarine                         # VM only: build and install aquamarine with the cursor patch\nsudo bash system/fix-notification-icons.sh # notifications never show a magenta checkerboard icon\nsudo systemctl mask sleep.target suspend.target hibernate.target hybrid-sleep.target   # VM only: never suspend\nsudo install -Dm644 system/10-wayland-greeter.conf /etc/sddm.conf.d/10-wayland-greeter.conf   # VM only, optional: smooth login-screen cursor</code></pre>\n<p>Check that it worked. This lists missing programs and exits 0 when none are missing:</p>\n<pre><code class=\"language-bash\">./install.sh --check</code></pre>\n<p>Open a new terminal afterwards: it starts inside tmux with the new prompt.</p>\n<h3>CachyOS, EndeavourOS and other Arch-based distros</h3>\n<p>These are Arch underneath, so every command above is the same: the <code>pacman -S</code> line, <code>caelestia install</code>, and <code>./install.sh</code> all work unchanged, and the installer detects the distro and treats it like Arch. Two small differences:</p>\n<ul><li>Use your distro's AUR helper for Caelestia: <code>paru -S caelestia-cli</code> on CachyOS, <code>yay -S caelestia-cli</code> on EndeavourOS (then <code>caelestia install --aur-helper paru</code> or <code>--aur-helper yay</code> to match).</li><li>The <code>system/</code> scripts (the aquamarine cursor patch, suspend masking, log caps) are written for a KVM VM. On bare metal, or a different hypervisor, skip the VM-only steps the installer flags at the end.</li></ul>\n<p>I test on Arch itself, so if something distro-specific trips on CachyOS or EndeavourOS, open an issue.</p>\n<h3>Let an AI agent do it</h3>\n<p><a href=\"https://github.com/thecyberfarhan/caelestia-pentest-dotfiles/blob/main/DEPLOY_WITH_AI.md\" target=\"_blank\" rel=\"noopener noreferrer\">DEPLOY_WITH_AI.md</a> has a prompt to paste into Claude Code (or a similar agent) on a fresh Arch install. It installs this repo step by step, hands you the root commands, checks the result, and knows which fixes already failed.</p>\n<h3>Firefox colours</h3>\n<p>Optional. Firefox follows the wallpaper through <a href=\"https://github.com/Frewacom/pywalfox\" target=\"_blank\" rel=\"noopener noreferrer\">Pywalfox</a>:</p>\n<pre><code class=\"language-bash\">pipx install pywalfox\npywalfox install</code></pre>\n<p>Install the Pywalfox add-on in Firefox, restart it, and press &quot;Fetch Pywal colors&quot; in the add-on. After that, every wallpaper change updates it. The installer already links the colour file Pywalfox reads (<code>~/.cache/wal/colors.json</code>). If you clear <code>~/.cache</code>, run <code>./install.sh</code> again.</p>\n<h3>Restoring after a broken VM</h3>\n<p>By hand, without an agent:</p>\n<ol><li>Fresh Arch, then Hyprland and Caelestia as above.</li><li><code>./install.sh</code>, then the root steps.</li><li>Log out and pick the plain <strong>Hyprland</strong> session at the login screen.</li><li>Wallpapers are not in this repo. Mine are in <code>~/Pictures/Wallpapers</code> (most from <a href=\"https://github.com/fr0st-xyz/wallz\" target=\"_blank\" rel=\"noopener noreferrer\">fr0st-xyz/wallz</a>). Pick one with SUPER, then the wallpaper view, and every colour follows.</li></ol>\n<h3>Keeping the repo in sync with the machine</h3>\n<pre><code class=\"language-bash\">tools/sync-status            # what changed on the machine since this copy, and new files worth adding\ntools/sync-status --diff .local/bin/shot\ntools/sync-status --pull     # copy the changed tracked files into the repo, then run the checks</code></pre>\n<p>It only reads the machine, <code>--pull</code> only writes inside the repo, and new files are listed for a decision instead of being added blindly. Files that belong to other projects are listed in <code>tools/sync-ignore.txt</code>.</p>\n<p><code>backup-setup</code> makes a single archive of the live setup (configs, the shell copy, clipboard pins, wallpapers and the package lists) into <code>~/backups/setup/</code>, keeping the 10 newest.</p>"
+     "html": "<h3>Arch Linux</h3>\n<p>Install Caelestia first. Skipping its Firefox and fastfetch parts keeps it away from your browser profile:</p>\n<pre><code class=\"language-bash\">yay -S caelestia-cli\ncaelestia install --aur-helper yay --disable-components firefox,fastfetch</code></pre>\n<p>The rest of the packages, in one go (<code>spice-vdagent</code> and <code>xclip</code> are for a SPICE VM only):</p>\n<pre><code class=\"language-bash\">sudo pacman -S --needed foot fish tmux fzf ttf-jetbrains-mono-nerd fuzzel cliphist wl-clipboard grim slurp swappy jq libnotify python-pillow python-pipx pacman-contrib spice-vdagent xclip</code></pre>\n<p>Then this repo. Look at what it would change, then let it copy:</p>\n<pre><code class=\"language-bash\">git clone https://github.com/thecyberfarhan/caelestia-pentest-dotfiles\ncd caelestia-pentest-dotfiles\n./install.sh --dry-run\n./install.sh</code></pre>\n<p>The installer copies <code>home/</code> into your home folder, backs up every file it replaces into <code>~/backups/caelestia-pentest-dotfiles-&lt;date&gt;/</code>, enables the user services, reloads Hyprland and restarts the shell. It never uses sudo. It prints the root steps at the end, which you run yourself:</p>\n<pre><code class=\"language-bash\">sudo bash system/install-system.sh        # VM only: pin the patched aquamarine, cap the logs, clean the package cache\nrebuild-aquamarine                         # VM only: build and install aquamarine with the cursor patch\nsudo bash system/fix-notification-icons.sh # notifications never show a magenta checkerboard icon\nsudo systemctl mask sleep.target suspend.target hibernate.target hybrid-sleep.target   # VM only: never suspend\nsudo install -Dm644 system/10-wayland-greeter.conf /etc/sddm.conf.d/10-wayland-greeter.conf   # VM only, optional: smooth login-screen cursor</code></pre>\n<p>Check that it worked. This lists missing programs and exits 0 when none are missing:</p>\n<pre><code class=\"language-bash\">./install.sh --check</code></pre>\n<p>Open a new terminal afterwards: it starts inside tmux with the new prompt.</p>\n<h3>CachyOS, EndeavourOS and other Arch-based distros</h3>\n<p>These are Arch underneath, so every command above is the same: the <code>pacman -S</code> line, <code>caelestia install</code>, and <code>./install.sh</code> all work unchanged, and the installer detects the distro and treats it like Arch. Two small differences:</p>\n<ul><li>Use your distro's AUR helper for Caelestia: <code>paru -S caelestia-cli</code> on CachyOS, <code>yay -S caelestia-cli</code> on EndeavourOS (then <code>caelestia install --aur-helper paru</code> or <code>--aur-helper yay</code> to match).</li><li>The <code>system/</code> scripts (the aquamarine cursor patch, suspend masking, log caps) are written for a KVM VM. On bare metal, or a different hypervisor, skip the VM-only steps the installer flags at the end.</li></ul>\n<p>I test on Arch itself, so if something distro-specific trips on CachyOS or EndeavourOS, open an issue.</p>\n<h3>Let an AI agent do it</h3>\n<p><a href=\"https://github.com/thecyberfarhan/caelestia-pentest-dotfiles/blob/main/DEPLOY_WITH_AI.md\" target=\"_blank\" rel=\"noopener noreferrer\">DEPLOY_WITH_AI.md</a> has a prompt to paste into Claude Code (or a similar agent) on a fresh Arch install. It installs this repo step by step, hands you the root commands, checks the result, and knows which fixes already failed.</p>\n<h3>Firefox colours</h3>\n<p>Optional. Firefox follows the wallpaper through <a href=\"https://github.com/Frewacom/pywalfox\" target=\"_blank\" rel=\"noopener noreferrer\">Pywalfox</a>:</p>\n<pre><code class=\"language-bash\">pipx install pywalfox\npywalfox install</code></pre>\n<p>Install the Pywalfox add-on in Firefox, restart it, and press &quot;Fetch Pywal colors&quot; in the add-on. After that, every wallpaper change updates it. The installer already links the colour file Pywalfox reads (<code>~/.cache/wal/colors.json</code>). If you clear <code>~/.cache</code>, run <code>./install.sh</code> again.</p>\n<h3>Restoring after a broken VM</h3>\n<p>By hand, without an agent:</p>\n<ol><li>Fresh Arch, then Hyprland and Caelestia as above.</li><li><code>./install.sh</code>, then the root steps.</li><li>Log out and pick the plain <strong>Hyprland</strong> session at the login screen.</li><li>Wallpapers are not in this repo. Mine are in <code>~/Pictures/Wallpapers</code> (most from <a href=\"https://github.com/fr0st-xyz/wallz\" target=\"_blank\" rel=\"noopener noreferrer\">fr0st-xyz/wallz</a>). Pick one with SUPER, then the wallpaper view, and every colour follows.</li></ol>\n<h3>Keeping the repo in sync with the machine</h3>\n<pre><code class=\"language-bash\">tools/sync-status            # what changed on the machine since this copy, and new files worth adding\ntools/sync-status --diff .local/bin/shot\ntools/sync-status --pull     # copy the changed tracked files into the repo, then run the checks</code></pre>\n<p>It only reads the machine, <code>--pull</code> only writes inside the repo, and new files are listed for a decision instead of being added blindly. Files that belong to other projects are listed in <code>tools/sync-ignore.txt</code>.</p>\n<p>To keep that current on its own, <code>tools/weekly-sync.sh</code> runs the pull once a week, commits the tracked changes and pushes them. It never adds new or untracked files; those are left in the run log at <code>~/.local/state/dotfiles-sync/last-run.log</code> for you to add by hand or ignore. Wire it to a weekly systemd user timer with the two units in <code>system/</code>:</p>\n<pre><code class=\"language-bash\">cp system/dotfiles-sync.service system/dotfiles-sync.timer ~/.config/systemd/user/\nsystemctl --user daemon-reload\nsystemctl --user enable --now dotfiles-sync.timer\ntools/weekly-sync.sh --dry     # try the whole cycle without committing</code></pre>\n<p><code>backup-setup</code> makes a single archive of the live setup (configs, the shell copy, clipboard pins, wallpapers and the package lists) into <code>~/backups/setup/</code>, keeping the 10 newest.</p>"
     },
     {
      "id": "usage",
