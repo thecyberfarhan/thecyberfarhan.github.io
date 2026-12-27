@@ -2,6 +2,82 @@
  "generated": "2026-12-27",
  "projects": [
   {
+   "slug": "airkit",
+   "name": "airkit",
+   "tagline": "Loopback-only Wi-Fi security auditor and pentest-workflow control panel (preflight, passive security-posture scan, authorization-gated active workflow).",
+   "kind": "Original",
+   "status": "Active",
+   "language": "Python",
+   "requires": "Python 3.10+ on Linux, plus the system Wi-Fi tools",
+   "license": "MIT",
+   "upstream": null,
+   "upstreamStars": null,
+   "scope": "Authorized testing only",
+   "skillArea": "Tooling and automation",
+   "stars": 0,
+   "pushedAt": "2026-12-27",
+   "href": "https://github.com/thecyberfarhan/airkit",
+   "stats": {
+    "fixes": 0,
+    "additions": 0,
+    "tests": null
+   },
+   "ci": {
+    "conclusion": "success",
+    "url": "https://github.com/thecyberfarhan/airkit/actions/runs/52049779087"
+   },
+   "sections": [
+    {
+     "id": "authorization-and-scope",
+     "label": "Authorization and scope",
+     "known": false,
+     "html": "<p><strong>Use airkit only on networks you own, or networks you have explicit written authorization to test.</strong> Someone saying &quot;sure, use our wifi&quot; is permission to *use* the network, not permission to attack, deauthenticate, capture or crack it. Capturing handshakes, sending deauthentication frames and cracking keys against a network you are not authorized to test is very likely illegal where you live. You are responsible for staying inside your authorization.</p>\n<p>airkit enforces this in two ways, but it cannot know what you are authorized to do, so the final responsibility is yours:</p>\n<ul><li>The passive, read-only parts (preflight, scanning) are always available.</li><li>Every active step is disabled until you select a target, tick an acknowledgement that you are authorized to test *that* network, and type a confirmation phrase. Changing the target clears every authorization.</li></ul>"
+    },
+    {
+     "id": "how-it-works",
+     "label": "How it works",
+     "known": true,
+     "html": "<ol><li><strong>Preflight.</strong> On launch airkit checks, and shows pass or fail with a fix for each: the wireless interfaces present (parsed from <code>iw dev</code>, falling back to <code>ip link</code>), whether any adapter's phy advertises monitor mode (<code>iw phy</code>), which CLI tools are installed (<code>iw</code>, <code>ip</code>, <code>nmcli</code>, and the aircrack-ng suite: <code>airmon-ng</code>, <code>airodump-ng</code>, <code>aireplay-ng</code>, <code>aircrack-ng</code>), and whether it is running as root. The active steps stay locked until the box is &quot;active ready&quot; (adapter present, monitor capable, root, and the aircrack-ng tools installed).</li></ol>\n<ol><li><strong>Scan.</strong> A passive, read-only scan enumerates nearby access points with their security posture (Open, WEP, WPA, WPA2, WPA3, mixed WPA2/WPA3, and Enterprise), WPS state, channel and signal, plus associated clients where available. It prefers <code>nmcli</code> so it works on an ordinary managed-mode adapter without monitor mode or root, and falls back to <code>iw dev &lt;iface&gt; scan</code> for the richer details (WPS, exact AKM suites).</li></ol>\n<ol><li><strong>Workflow.</strong> You pick a target access point, then drive the active steps in order: enable monitor mode, capture the handshake, optionally send a few deauth frames to make a client reconnect and speed the capture, then hand the capture to a dictionary attack. Each step is authorized on its own and shows you the exact command, its status, and the result.</li></ol>"
+    },
+    {
+     "id": "install",
+     "label": "Install",
+     "known": true,
+     "html": "<p>airkit is pure Python standard library with no runtime dependencies. It shells out to the system Wi-Fi tools, so install those separately (see Requirements).</p>\n<pre><code>pipx install .</code></pre>\n<p>or, for development:</p>\n<pre><code>python -m pip install -e &quot;.[dev]&quot;</code></pre>\n<p>Either way you get an <code>airkit</code> command.</p>\n<h3>Requirements</h3>\n<ul><li>Python 3.10 or newer.</li><li><code>iw</code>, <code>ip</code> and <code>nmcli</code> for discovery and passive scanning.</li><li>The aircrack-ng suite (<code>airmon-ng</code>, <code>airodump-ng</code>, <code>aireplay-ng</code>, <code>aircrack-ng</code>) for the active steps.</li><li>A wireless adapter whose driver supports monitor mode, and root, for the active steps. None of these are needed to run the preflight or a passive scan.</li></ul>\n<p>On Arch: <code>sudo pacman -S iw iproute2 networkmanager aircrack-ng</code>. On Debian/Ubuntu: <code>sudo apt install iw iproute2 network-manager aircrack-ng</code>.</p>"
+    },
+    {
+     "id": "usage",
+     "label": "Usage",
+     "known": true,
+     "html": "<p>Launch the control panel (binds <code>127.0.0.1:8777</code> by default and opens a browser):</p>\n<pre><code>airkit</code></pre>\n<p>For the active steps to run for real you need an active-ready box and must opt in explicitly:</p>\n<pre><code>sudo airkit --allow-active</code></pre>\n<p>Without <code>--allow-active</code>, or on a box that is not active-ready, the active steps run as a dry run and print the command they would have run.</p>\n<p>Quick console checks without the GUI:</p>\n<pre><code>airkit --preflight\nairkit --scan</code></pre>\n<p>Other flags: <code>--host</code> (loopback only), <code>--port</code>, <code>--no-browser</code>, <code>--version</code>.</p>"
+    },
+    {
+     "id": "dry-run-and-the-verify-on-hardware-note",
+     "label": "Dry run and the \"verify on hardware\" note",
+     "known": false,
+     "html": "<p>airkit was built and tested on a machine with no monitor-mode wireless adapter. The safe, parseable parts are fully implemented and covered by tests: the preflight detection and its parsers, the scan-output parsers (nmcli, iw scan, airodump CSV), the security classification, the workflow state machine, the command construction, and the web server and its API.</p>\n<p>The radio-touching steps (monitor mode, capture, deauth, crack) are implemented as command construction plus guards, and are routed through an ops layer that runs them only when the box is active-ready and you pass <code>--allow-active</code>. Everywhere else they are a dry run. The command strings and the guard logic are unit tested, but end-to-end execution against a real adapter is <strong>pending verification on hardware</strong>. When you run airkit on a capable adapter, treat the first live run of each active step as something to confirm, not assume.</p>"
+    },
+    {
+     "id": "development",
+     "label": "Development",
+     "known": false,
+     "html": "<pre><code>python -m pip install -e &quot;.[dev]&quot;\npython -m pytest</code></pre>\n<p>The test suite drives every parser and the preflight logic against captured sample command output under <code>tests/fixtures/</code>, exercises the state machine for both the dry-run and a simulated real-execution path, and spins up the server on loopback to check the API and the loopback enforcement. CI runs the suite and <code>pyflakes</code> on Python 3.10 through 3.13.</p>"
+    },
+    {
+     "id": "limitations",
+     "label": "Limitations",
+     "known": true,
+     "html": "<ul><li>Linux only. It depends on <code>iw</code>, <code>nmcli</code> and the aircrack-ng suite.</li><li>Live execution of the active steps is pending verification on real hardware, as described above.</li><li>Passive scanning reports what the system tools report; a hidden SSID shows as hidden, and nmcli does not report WPS (an iw scan fills that in).</li><li>It is single-user and loopback only by design. It never binds a public address and rejects non-loopback Host headers.</li></ul>"
+    },
+    {
+     "id": "license",
+     "label": "License",
+     "known": true,
+     "html": "<p>MIT. See <a href=\"https://github.com/thecyberfarhan/airkit/blob/main/LICENSE\" target=\"_blank\" rel=\"noopener noreferrer\">LICENSE</a>.</p>"
+    }
+   ]
+  },
+  {
    "slug": "apicheck",
    "name": "apicheck",
    "tagline": "A read-only web and API misconfiguration checker: headers, cookies, CORS, leftover sensitive files, verbose errors, GraphQL introspection, TLS, and endpoints that answer without authentication.",
@@ -814,82 +890,6 @@
    ]
   },
   {
-   "slug": "airkit",
-   "name": "airkit",
-   "tagline": "Loopback-only Wi-Fi security auditor and pentest-workflow control panel (preflight, passive security-posture scan, authorization-gated active workflow).",
-   "kind": "Fork",
-   "status": "Active",
-   "language": "Python",
-   "requires": null,
-   "license": "MIT",
-   "upstream": null,
-   "upstreamStars": null,
-   "scope": null,
-   "skillArea": "Tooling and automation",
-   "stars": 0,
-   "pushedAt": "2026-12-27",
-   "href": "https://github.com/thecyberfarhan/airkit",
-   "stats": {
-    "fixes": 0,
-    "additions": 0,
-    "tests": null
-   },
-   "ci": {
-    "conclusion": "success",
-    "url": "https://github.com/thecyberfarhan/airkit/actions/runs/52049779087"
-   },
-   "sections": [
-    {
-     "id": "authorization-and-scope",
-     "label": "Authorization and scope",
-     "known": false,
-     "html": "<p><strong>Use airkit only on networks you own, or networks you have explicit written authorization to test.</strong> Someone saying &quot;sure, use our wifi&quot; is permission to *use* the network, not permission to attack, deauthenticate, capture or crack it. Capturing handshakes, sending deauthentication frames and cracking keys against a network you are not authorized to test is very likely illegal where you live. You are responsible for staying inside your authorization.</p>\n<p>airkit enforces this in two ways, but it cannot know what you are authorized to do, so the final responsibility is yours:</p>\n<ul><li>The passive, read-only parts (preflight, scanning) are always available.</li><li>Every active step is disabled until you select a target, tick an acknowledgement that you are authorized to test *that* network, and type a confirmation phrase. Changing the target clears every authorization.</li></ul>"
-    },
-    {
-     "id": "how-it-works",
-     "label": "How it works",
-     "known": true,
-     "html": "<ol><li><strong>Preflight.</strong> On launch airkit checks, and shows pass or fail with a fix for each: the wireless interfaces present (parsed from <code>iw dev</code>, falling back to <code>ip link</code>), whether any adapter's phy advertises monitor mode (<code>iw phy</code>), which CLI tools are installed (<code>iw</code>, <code>ip</code>, <code>nmcli</code>, and the aircrack-ng suite: <code>airmon-ng</code>, <code>airodump-ng</code>, <code>aireplay-ng</code>, <code>aircrack-ng</code>), and whether it is running as root. The active steps stay locked until the box is &quot;active ready&quot; (adapter present, monitor capable, root, and the aircrack-ng tools installed).</li></ol>\n<ol><li><strong>Scan.</strong> A passive, read-only scan enumerates nearby access points with their security posture (Open, WEP, WPA, WPA2, WPA3, mixed WPA2/WPA3, and Enterprise), WPS state, channel and signal, plus associated clients where available. It prefers <code>nmcli</code> so it works on an ordinary managed-mode adapter without monitor mode or root, and falls back to <code>iw dev &lt;iface&gt; scan</code> for the richer details (WPS, exact AKM suites).</li></ol>\n<ol><li><strong>Workflow.</strong> You pick a target access point, then drive the active steps in order: enable monitor mode, capture the handshake, optionally send a few deauth frames to make a client reconnect and speed the capture, then hand the capture to a dictionary attack. Each step is authorized on its own and shows you the exact command, its status, and the result.</li></ol>"
-    },
-    {
-     "id": "install",
-     "label": "Install",
-     "known": true,
-     "html": "<p>airkit is pure Python standard library with no runtime dependencies. It shells out to the system Wi-Fi tools, so install those separately (see Requirements).</p>\n<pre><code>pipx install .</code></pre>\n<p>or, for development:</p>\n<pre><code>python -m pip install -e &quot;.[dev]&quot;</code></pre>\n<p>Either way you get an <code>airkit</code> command.</p>\n<h3>Requirements</h3>\n<ul><li>Python 3.10 or newer.</li><li><code>iw</code>, <code>ip</code> and <code>nmcli</code> for discovery and passive scanning.</li><li>The aircrack-ng suite (<code>airmon-ng</code>, <code>airodump-ng</code>, <code>aireplay-ng</code>, <code>aircrack-ng</code>) for the active steps.</li><li>A wireless adapter whose driver supports monitor mode, and root, for the active steps. None of these are needed to run the preflight or a passive scan.</li></ul>\n<p>On Arch: <code>sudo pacman -S iw iproute2 networkmanager aircrack-ng</code>. On Debian/Ubuntu: <code>sudo apt install iw iproute2 network-manager aircrack-ng</code>.</p>"
-    },
-    {
-     "id": "usage",
-     "label": "Usage",
-     "known": true,
-     "html": "<p>Launch the control panel (binds <code>127.0.0.1:8777</code> by default and opens a browser):</p>\n<pre><code>airkit</code></pre>\n<p>For the active steps to run for real you need an active-ready box and must opt in explicitly:</p>\n<pre><code>sudo airkit --allow-active</code></pre>\n<p>Without <code>--allow-active</code>, or on a box that is not active-ready, the active steps run as a dry run and print the command they would have run.</p>\n<p>Quick console checks without the GUI:</p>\n<pre><code>airkit --preflight\nairkit --scan</code></pre>\n<p>Other flags: <code>--host</code> (loopback only), <code>--port</code>, <code>--no-browser</code>, <code>--version</code>.</p>"
-    },
-    {
-     "id": "dry-run-and-the-verify-on-hardware-note",
-     "label": "Dry run and the \"verify on hardware\" note",
-     "known": false,
-     "html": "<p>airkit was built and tested on a machine with no monitor-mode wireless adapter. The safe, parseable parts are fully implemented and covered by tests: the preflight detection and its parsers, the scan-output parsers (nmcli, iw scan, airodump CSV), the security classification, the workflow state machine, the command construction, and the web server and its API.</p>\n<p>The radio-touching steps (monitor mode, capture, deauth, crack) are implemented as command construction plus guards, and are routed through an ops layer that runs them only when the box is active-ready and you pass <code>--allow-active</code>. Everywhere else they are a dry run. The command strings and the guard logic are unit tested, but end-to-end execution against a real adapter is <strong>pending verification on hardware</strong>. When you run airkit on a capable adapter, treat the first live run of each active step as something to confirm, not assume.</p>"
-    },
-    {
-     "id": "development",
-     "label": "Development",
-     "known": false,
-     "html": "<pre><code>python -m pip install -e &quot;.[dev]&quot;\npython -m pytest</code></pre>\n<p>The test suite drives every parser and the preflight logic against captured sample command output under <code>tests/fixtures/</code>, exercises the state machine for both the dry-run and a simulated real-execution path, and spins up the server on loopback to check the API and the loopback enforcement. CI runs the suite and <code>pyflakes</code> on Python 3.10 through 3.13.</p>"
-    },
-    {
-     "id": "limitations",
-     "label": "Limitations",
-     "known": true,
-     "html": "<ul><li>Linux only. It depends on <code>iw</code>, <code>nmcli</code> and the aircrack-ng suite.</li><li>Live execution of the active steps is pending verification on real hardware, as described above.</li><li>Passive scanning reports what the system tools report; a hidden SSID shows as hidden, and nmcli does not report WPS (an iw scan fills that in).</li><li>It is single-user and loopback only by design. It never binds a public address and rejects non-loopback Host headers.</li></ul>"
-    },
-    {
-     "id": "license",
-     "label": "License",
-     "known": true,
-     "html": "<p>MIT. See <a href=\"https://github.com/thecyberfarhan/airkit/blob/main/LICENSE\" target=\"_blank\" rel=\"noopener noreferrer\">LICENSE</a>.</p>"
-    }
-   ]
-  },
-  {
    "slug": "arjun",
    "name": "Arjun",
    "tagline": "An HTTP parameter discovery tool: sends a huge wordlist against an endpoint and reports which parameter names actually change the response.",
@@ -1259,7 +1259,7 @@
    "requires": "Python 3.12+ (server side)",
    "license": "BSD-3-Clause",
    "upstream": "CrimsonForge-io/king-phisher",
-   "upstreamStars": 2630,
+   "upstreamStars": 2631,
    "scope": "Authorized testing only",
    "skillArea": "Social engineering",
    "stars": 0,
@@ -1368,7 +1368,7 @@
    "requires": "Python 3.10+",
    "license": "MIT",
    "upstream": "devanshbatham/ParamSpider",
-   "upstreamStars": 3221,
+   "upstreamStars": 3222,
    "scope": "Authorized testing only",
    "skillArea": "Tooling and automation",
    "stars": 0,
@@ -1492,7 +1492,7 @@
    "requires": "Python 3.10+",
    "license": "MIT",
    "upstream": "sherlock-project/sherlock",
-   "upstreamStars": 124400,
+   "upstreamStars": 124413,
    "scope": "Authorized testing only",
    "skillArea": "OSINT",
    "stars": 0,
