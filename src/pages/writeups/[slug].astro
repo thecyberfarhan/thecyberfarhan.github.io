@@ -2,6 +2,9 @@
 import { keepCodeTogether } from '../../lib/inline-code';
 import { highlightBlocks } from '../../lib/highlight';
 import Base from '../../layouts/Base.astro';
+import { writeupAbout } from '../../minimal/short';
+import { ogWriteup } from '../../lib/og-cards';
+import { article, crumbs, graph } from '../../lib/jsonld';
 import { writeups, toneOf, fmtDate, SITE, toolName, type Writeup } from '../../data/site';
 
 export function getStaticPaths() {
@@ -19,18 +22,10 @@ const minutes = Math.max(2, Math.round(words / 220));
 const path = `/writeups/${w.slug}.html`;
 const sections = await Promise.all(w.sections.map(async (s) => ({ ...s, html: await highlightBlocks(keepCodeTogether(s.html)) })));
 const againHtml = w.againHtml ? await highlightBlocks(keepCodeTogether(w.againHtml)) : '';
-const description = w.summary;
-const jsonld = {
-  '@context': 'https://schema.org',
-  '@type': 'TechArticle',
-  headline: `${w.title}: ${w.platform} writeup`,
-  description,
-  datePublished: w.date ?? undefined,
-  author: { '@type': 'Person', '@id': `${SITE.url}/#me`, name: SITE.name, url: `${SITE.url}/` },
-  url: `${SITE.url}${path}`,
-  mainEntityOfPage: `${SITE.url}${path}`,
-  about: w.tools,
-};
+const description = writeupAbout(w);
+const title = `${w.title}: ${w.platform} writeup`;
+const ogImage = ogWriteup(w);
+const jsonld = graph(article({ headline: title, description, path, image: ogImage, published: w.date, about: w.tools }), crumbs(['Writeups', '/writeups/'], [w.title, path]));
 const toc = [
   ...(w.tldrHtml ? [{ id: 'tldr', label: 'TL;DR' }] : []),
   ...w.sections.map((s) => ({ id: s.id, label: s.label })),
@@ -38,7 +33,7 @@ const toc = [
   ...(w.againHtml ? [{ id: 'again', label: 'If I did it again' }] : []),
 ];
 ---
-<Base title={`${w.title}: ${w.platform} writeup | Farhan Hussain`} description={description} path={path} type="article" jsonld={jsonld} tone={tone} ogImage={`/og/writeups/${w.slug}.jpg`}>
+<Base title={`${title} | ${SITE.name}`} description={description} path={path} type="article" jsonld={jsonld} tone={tone} ogImage={ogImage}>
   <div class="progress" aria-hidden="true"><span id="bar"></span></div>
   <article class="wrap doc">
     <header class="head" data-enter="kids">

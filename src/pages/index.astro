@@ -14,7 +14,7 @@ import Journey from '../components/Journey.astro';
 import Contact from '../components/Contact.astro';
 import { SITE, STATS } from '../data/site';
 
-const description = `Farhan Hussain, CPENT-certified penetration tester focused on web and API security. TryHackMe top ${STATS.thmRank}%, ${STATS.writeups} published writeups.`;
+const description = 'Farhan Hussain tests web apps and APIs, builds his own security tools and fixes open-source ones. CPENT certified and open to penetration testing roles.';
 const jsonld = {
   '@context': 'https://schema.org',
   '@graph': [
@@ -24,7 +24,7 @@ const jsonld = {
       name: SITE.name,
       alternateName: 'thecyberfarhan',
       jobTitle: 'Penetration Tester',
-      description: `CPENT-certified web and API penetration tester. TryHackMe top ${STATS.thmRank}%, ${STATS.writeups} published writeups.`,
+      description: `Penetration tester, security tool developer and open-source contributor. CPENT certified, top ${STATS.thmRank}% on TryHackMe.`,
       url: `${SITE.url}/`,
       email: `mailto:${SITE.email}`,
       address: { '@type': 'PostalAddress', addressLocality: 'Bahawalnagar', addressRegion: 'Punjab', addressCountry: 'PK' },
@@ -38,11 +38,12 @@ const jsonld = {
         recognizedBy: { '@type': 'Organization', name: 'EC-Council' },
       },
     },
-    { '@type': 'WebSite', '@id': `${SITE.url}/#site`, url: `${SITE.url}/`, name: `${SITE.name} | Penetration Tester`, author: { '@id': `${SITE.url}/#me` } },
+    { '@type': 'WebSite', '@id': `${SITE.url}/#site`, url: `${SITE.url}/`, name: SITE.name, alternateName: 'thecyberfarhan', author: { '@id': `${SITE.url}/#me` } },
+    { '@type': 'ProfilePage', '@id': `${SITE.url}/#page`, url: `${SITE.url}/`, isPartOf: { '@id': `${SITE.url}/#site` }, mainEntity: { '@id': `${SITE.url}/#me` } },
   ],
 };
 ---
-<Base title="Farhan Hussain | Penetration Tester" description={description} jsonld={jsonld}>
+<Base title="Farhan Hussain | Penetration Tester & Security Tool Developer" description={description} jsonld={jsonld}>
   <Hero />
   <Engagement />
   <About />

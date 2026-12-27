@@ -5,6 +5,7 @@ import '../minimal/minimal.css';
 import title from '../minimal/fonts/departure-mono-400.woff2?url';
 import text from '../minimal/fonts/ibm-plex-sans-400.woff2?url';
 import { SITE } from '../data/site';
+import { shareTitle } from '../lib/share';
 
 interface Props {
   title: string;
@@ -34,12 +35,13 @@ const own = abs(/\/(writeups|projects)\/[^/]+$/.test(here) ? `${here}.html` : `$
   <title>{Astro.props.title}</title>
   <meta name="description" content={Astro.props.description} />
   <link rel="canonical" href={original ? own : abs(full)} />
+  <meta name="robots" content="max-image-preview:large" />
   <meta name="author" content={SITE.name} />
   <meta name="theme-color" content="#000000" />
   <meta name="referrer" content="strict-origin-when-cross-origin" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content={SITE.name} />
-  <meta property="og:title" content={Astro.props.title} />
+  <meta property="og:title" content={shareTitle(Astro.props.title)} />
   <meta property="og:description" content={Astro.props.description} />
   <meta property="og:url" content={own} />
   <meta property="og:image" content={abs(ogImage)} />
@@ -48,7 +50,7 @@ const own = abs(/\/(writeups|projects)\/[^/]+$/.test(here) ? `${here}.html` : `$
   <meta property="og:image:height" content="630" />
   <meta property="og:image:alt" content={ogAlt} />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content={Astro.props.title} />
+  <meta name="twitter:title" content={shareTitle(Astro.props.title)} />
   <meta name="twitter:description" content={Astro.props.description} />
   <meta name="twitter:image" content={abs(ogImage)} />
   <meta name="twitter:image:alt" content={ogAlt} />

@@ -4,7 +4,7 @@
 // kicker (name / platform / difficulty) and a vertical timeline of 3-4 big
 // steps, foothold to root, the final node in the difficulty colour. Pages with
 // no chain (projects, anything new) fall back to one big editorial line. No
-// website URL or brand text: it reads at a glance, nothing small. Rendered with
+// website URL: it reads at a glance, nothing small. The cards of /minimal/ are in og-card-minimal.ts. Rendered with
 // resvg from vendored Inter, supersampled 2x and flattened to JPEG (no alpha,
 // which LinkedIn rejects). Automatic for every page.
 import { Resvg } from '@resvg/resvg-js';
@@ -16,29 +16,17 @@ const FONT_FILES = [
   join(process.cwd(), 'src/assets/og-fonts/Inter-Bold.ttf'),
 ];
 
-const esc = (s: string) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+export const esc = (s: string) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const deDash = (s: string) => String(s).replace(/\s*—\s*/g, ', ').replace(/\s+,/g, ',');
 
-function wrap(text: string, max: number, maxLines: number): string[] {
-  const words = String(text).trim().split(/\s+/);
+// Every line of the text, none longer than `max` characters. Nothing is ever cut: long text gets smaller type instead.
+function wrap(text: string, max: number): string[] {
   const lines: string[] = [];
-  let cur = '';
-  for (let k = 0; k < words.length; k++) {
-    const w = words[k];
-    const t = cur ? cur + ' ' + w : w;
-    if (t.length <= max) { cur = t; continue; }
-    lines.push(cur);
-    if (lines.length === maxLines - 1) {
-      const rest = words.slice(k);
-      let last = ''; let j = 0;
-      for (; j < rest.length; j++) { const tt = last ? last + ' ' + rest[j] : rest[j]; if (tt.length <= max) last = tt; else break; }
-      if (j < rest.length) last = last.replace(/[,.;:\s]+$/, '') + '…';
-      lines.push(last);
-      return lines;
-    }
-    cur = w;
+  for (const w of String(text).trim().split(/\s+/)) {
+    const last = lines.at(-1);
+    if (last !== undefined && `${last} ${w}`.length <= max) lines[lines.length - 1] = `${last} ${w}`;
+    else lines.push(w);
   }
-  if (cur) lines.push(cur);
   return lines;
 }
 
@@ -51,10 +39,14 @@ export interface OgCardInput {
   focus?: string;      // one editorial line, used when there is no chain
 }
 
-// The kicker: NAME · PLATFORM · TAG, the tag in the accent colour.
+// The kicker: NAME · PLATFORM · TAG, the tag in the accent colour. A long one gets smaller type, so it never runs off the card.
 function kickerSvg(name: string, platform: string, tag: string, tagColor: string): string {
-  const sep = `<tspan fill="#5a6472"> &#183; </tspan>`;
-  return `<text x="110" y="112" font-family="Inter" font-weight="700" font-size="33" letter-spacing="3" fill="#9aa4b2">${esc(name.toUpperCase())}${sep}${esc(platform.toUpperCase())}${sep}<tspan fill="${tagColor}">${esc(tag.toUpperCase())}</tspan></text>`;
+  // a long name leaves no room for the middle part
+  const parts = [name, name.length > 24 ? '' : platform, tag].filter(Boolean).map((p) => p.toUpperCase());
+  const fs = Math.min(33, Math.floor((985 / parts.join(' · ').length - 3) / 0.68));
+  const sep = '<tspan fill="#5a6472">&#160;&#183;&#160;</tspan>';
+  const text = parts.map((p, i) => (tag && i === parts.length - 1 ? `<tspan fill="${tagColor}">${esc(p)}</tspan>` : esc(p))).join(sep);
+  return `<text x="110" y="112" font-family="Inter" font-weight="700" font-size="${fs}" letter-spacing="3" fill="#9aa4b2">${text}</text>`;
 }
 
 // Vertical attack-chain timeline. Font scales with step count, then shrinks
@@ -86,8 +78,9 @@ function chainSvg(steps: string[], accent: string): string {
 // accent rule above it. Used for projects and any page without a chain.
 function editorialSvg(focus: string, accent: string): string {
   focus = deDash(focus);
-  const ff = 76;
-  const lines = wrap(focus, Math.floor(990 / (ff * 0.55)), 3);
+  // the biggest type that fits: three lines, or four once it gets smaller
+  const fit = [76, 68, 60, 54, 48, 42].map((size) => ({ size, lines: wrap(focus, Math.floor(990 / (size * 0.55))) }));
+  const { size: ff, lines } = fit.find((f) => f.lines.length <= (f.size > 60 ? 3 : 4)) ?? fit.at(-1)!;
   const lh = ff * 1.14;
   const mid = (192 + 558) / 2;
   const top = Math.round(mid - ((lines.length - 1) * lh) / 2 + ff * 0.32);
@@ -114,11 +107,15 @@ export async function ogCardImage({ platform, title, tag, tagColor, chain, focus
   ${body}
 </svg>`;
 
-  // Supersample: render at 2x, downscale with lanczos3 for crisp edges, then
-  // flatten to high-quality mozjpeg (no alpha).
+  return toJpeg(svg, FONT_FILES);
+}
+
+// Supersample: render at 2x, downscale with lanczos3 for crisp edges, then
+// flatten to high-quality mozjpeg (no alpha).
+export async function toJpeg(svg: string, fontFiles: string[]): Promise<Buffer> {
   const png = new Resvg(svg, {
     fitTo: { mode: 'width', value: 2400 },
-    font: { fontFiles: FONT_FILES, loadSystemFonts: false, defaultFontFamily: 'Inter' },
+    font: { fontFiles, loadSystemFonts: false },
   })
     .render()
     .asPng();

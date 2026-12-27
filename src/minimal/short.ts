@@ -2,7 +2,8 @@ import { toolName } from '../data/site';
 
 // The one line beside each writeup and project in the lists, and at the top of its page. Written from the
 // TL;DR or README itself, short enough to stay on one line at 1280 pixels (about 56 characters).
-// The same line opens the page's description for search engines and link previews.
+// A writeup's line also opens the description of its page, here and on the main site, for search engines and link previews.
+// What search engines and previews say about a project is in src/data/project-seo.ts.
 // Something new works without an entry here: it gets the start of its own text until a line is written.
 export const WRITEUP_LINES: Record<string, string> = {
   'retro-writeup-md': 'A blog post gives away the WordPress password.',
@@ -93,11 +94,11 @@ function opening(html: string) {
 export const writeupLine = (w: { slug: string; tldrHtml: string }) => WRITEUP_LINES[w.slug] ?? opening(w.tldrHtml);
 export const projectLine = (p: { slug?: string; name: string; tagline: string }) => PROJECT_LINES[p.slug ?? p.name] ?? opening(p.tagline);
 
-// descriptions: the line, then what a stranger needs to know about the page
+// the description: the line, then what a stranger needs to know about the page
 export function writeupAbout(w: { slug: string; tldrHtml: string; title: string; platform: string; difficulty: string | null; tools: string[] }) {
   const tools = [...new Set(w.tools.map((t) => toolName(t.split(/\s*[(/+]/)[0].trim())))].filter((t) => /^[\w.-]{3,16}$|^John the Ripper$|^Burp Suite$/.test(t) && !/^CVE|shell|^(browser|file|osint|base64|strings|find|nano|ssh|ftp)$/i.test(t)).slice(0, 3);
   const used = tools.length > 1 ? ` with ${tools.slice(0, -1).join(', ')} and ${tools.at(-1)}` : '';
-  return `${writeupLine(w)} ${w.title} on ${w.platform}${w.difficulty ? ` (${w.difficulty})` : ''}, solved step by step${used}.`;
+  const line = writeupLine(w), box = `${w.title} on ${w.platform}${w.difficulty ? ` (${w.difficulty})` : ''}, solved step by step`;
+  // search engines and previews show about 160 characters, so a long line costs the tools first
+  return [`${line} ${box}${used}.`, `${line} ${box}.`, `${box}${used}.`].find((t) => t.length <= 160) ?? `${box}.`;
 }
-export const projectAbout = (p: { slug?: string; name: string; tagline: string; kind: string }) =>
-  `${projectLine(p)} ${p.name} by Farhan Hussain: ${p.kind === 'Fork' ? 'what I fixed in this fork, what it does and how to use it' : p.kind === 'Field note' ? 'what is inside and why I write them' : 'why I made it, what it does and how to use it'}.`;

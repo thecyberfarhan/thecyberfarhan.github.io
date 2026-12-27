@@ -27,7 +27,9 @@ export default function sitemaps() {
         const dates = new Map([...writeups.map((w) => [`/writeups/${w.slug}.html`, day(w.date)]), ...projects.map((p) => [`/projects/${p.slug}.html`, day(p.pushedAt)])]);
         dates.set('/writeups/', newest(writeups.map((w) => day(w.date)))); dates.set('/projects/', newest(projects.map((p) => day(p.pushedAt))));
         dates.set('/', newest([dates.get('/writeups/'), dates.get('/projects/')]));
-        const lists = { writeups: [], projects: [], pages: [] };
+        // tools with an address of their own on this host, built from their own repository. They need a canonical link to themselves
+        for (const slug of ['isitatrap']) dates.set(`/${slug}/`, day(projects.find((p) => p.slug === slug)?.pushedAt));
+        const lists = { writeups: [], projects: [], pages: ['/isitatrap/'] };
         for (const f of readdirSync(root, { recursive: true, withFileTypes: true })) {
           if (!f.isFile() || !f.name.endsWith('.html')) continue;
           const file = join(f.parentPath, f.name), path = '/' + relative(root, file).replaceAll('\\', '/').replace(/(^|\/)index\.html$/, '$1'), html = readFileSync(file, 'utf8');

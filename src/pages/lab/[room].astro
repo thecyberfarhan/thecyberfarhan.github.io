@@ -1,6 +1,8 @@
 ---
 import Base from '../../layouts/Base.astro';
 import PhoneNote from '../../components/PhoneNote.astro';
+import { crumbs, graph, listPage } from '../../lib/jsonld';
+import { ogPage } from '../../lib/og-cards';
 import { ROOMS, countQuestions, type Room } from '../../data/rooms';
 
 export function getStaticPaths() {
@@ -8,10 +10,14 @@ export function getStaticPaths() {
 }
 interface Props { r: Room; n: number; next: Room | null }
 const { r, n, next } = Astro.props;
+const path = `/lab/${r.slug}.html`;
+const title = `${r.name}: ${r.level.toLowerCase()} CTF room in the browser`;
+const description = `${r.level} practice room: ${r.blurb}`;
+const jsonld = graph(listPage({ type: 'WebPage', name: title, description, path }), crumbs(['The lab', '/lab/'], [r.name, path]));
 const total = countQuestions(r);
 const tone = r.level === 'Hard' ? '#9e1b2c' : r.level === 'Medium' ? '#a8642a' : '#3f6e8c';
 ---
-<Base title={`${r.name} · Lab | Farhan Hussain`} description={`${r.level} practice room: ${r.blurb}`} path={`/lab/${r.slug}.html`} tone={tone}>
+<Base title={`${title} | Farhan Hussain`} description={description} path={path} tone={tone} jsonld={jsonld} ogImage={ogPage(`lab-${r.slug}`)}>
   <div class="room" id="room" data-slug={r.slug} data-view="tasks">
     <header class="head wrap">
       <a class="label back" href="/lab/">← The lab</a>

@@ -2,11 +2,16 @@
 import Base from '../../layouts/Base.astro';
 import PhoneNote from '../../components/PhoneNote.astro';
 import Contact from '../../components/Contact.astro';
+import { crumbs, graph, listPage } from '../../lib/jsonld';
+import { ogPage } from '../../lib/og-cards';
 import { ROOMS, countQuestions } from '../../data/rooms';
 import { BADGES } from '../../scripts/lab/state';
+const title = 'Free hacking practice rooms in your browser';
+const description = 'Three small CTF rooms, from first steps to hard, with an attack box that runs in the browser. Break in, capture the flag, get a certificate. No setup.';
+const jsonld = graph(listPage({ name: title, description, path: '/lab/' }), crumbs(['The lab', '/lab/']));
 const tones: Record<string, string> = { Easy: '#3f6e8c', Medium: '#a8642a', Hard: '#9e1b2c' };
 ---
-<Base title="The lab · Practice rooms | Farhan Hussain" description="Three small, TryHackMe-style practice rooms with a browser-based attack box. Break in, capture the flag, collect a certificate. No setup." path="/lab/">
+<Base title={`${title} | Farhan Hussain`} description={description} path="/lab/" jsonld={jsonld} ogImage={ogPage('lab')}>
   <section class="lab wrap">
     <header class="head" data-enter="kids">
       <p class="label accent">The lab</p>

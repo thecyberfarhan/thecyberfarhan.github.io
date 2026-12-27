@@ -1,14 +1,18 @@
 ---
 import Base from '../../layouts/Base.astro';
 import Contact from '../../components/Contact.astro';
+import { crumbs, graph, listPage } from '../../lib/jsonld';
+import { ogPage } from '../../lib/og-cards';
 import { writeups, DIFFICULTY_ORDER, toneOf, fmtDate, SITE } from '../../data/site';
 
 const platforms = [...new Set(writeups.map((w) => w.platform))];
 const levels = DIFFICULTY_ORDER.filter((d) => writeups.some((w) => w.difficulty === d));
 const counts = Object.fromEntries(levels.map((l) => [l, writeups.filter((w) => w.difficulty === l).length]));
-const description = `All ${writeups.length} of Farhan Hussain's TryHackMe and Hack The Box writeups: recon, foothold, escalation and the fix for each hole. Search or filter by platform and difficulty.`;
+const title = `${platforms.join(' and ')} writeups`;
+const description = `${writeups.length} ${platforms.join(' and ')} writeups by Farhan Hussain, from the first scan to root, dead ends included. Search by tool or filter by difficulty.`;
+const jsonld = graph(listPage({ name: title, description, path: '/writeups/' }), crumbs(['Writeups', '/writeups/']));
 ---
-<Base title="Writeups | Farhan Hussain" description={description} path="/writeups/">
+<Base title={`${title} | ${SITE.name}`} description={description} path="/writeups/" jsonld={jsonld} ogImage={ogPage('writeups')}>
   <section class="hub wrap">
     <header class="head">
       <p class="label accent">Writeups</p>

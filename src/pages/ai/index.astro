@@ -9,12 +9,16 @@ import Flows from '../../components/ai/Flows.astro';
 import RunNotes from '../../components/ai/RunNotes.astro';
 import Heavy from '../../components/ai/Heavy.astro';
 import { MODELS, DRIVERS, FLOWS, VRAM } from '../../data/ai';
+import { crumbs, graph, listPage } from '../../lib/jsonld';
+import { ogPage } from '../../lib/og-cards';
 import '../../styles/ai.css';
 
-const description = `How Farhan Hussain runs AI on his own machine: ${MODELS.length} open models tested on an RX 6800 for tool calling and real security tasks, llama.cpp built with ROCm, and workflows in n8n and with agents.`;
+const title = 'AI workbench: local LLMs for security work';
+const description = `${MODELS.length} open AI models tested on one RX 6800 for tool calling and real security tasks, with llama.cpp on ROCm, plus the n8n and agent workflows built on them.`;
+const jsonld = graph(listPage({ type: 'WebPage', name: title, description, path: '/ai/' }), crumbs(['AI workbench', '/ai/']));
 const PARTS: [string, string][] = [['rig', 'The rig'], ['run', 'Run notes'], ['tests', 'Test log'], ['shelf', 'The shelf'], ['heavy', 'The heavy one'], ['harnesses', 'Harnesses'], ['workflows', 'Workflows']];
 ---
-<Base title="AI workbench | Farhan Hussain" description={description} path="/ai/">
+<Base title={`${title} | Farhan Hussain`} description={description} path="/ai/" jsonld={jsonld} ogImage={ogPage('ai')}>
   <section class="hub wrap" id="ai-hub" aria-labelledby="ai-h1">
     <header class="head">
       <p class="label accent">AI workbench</p>

@@ -4,6 +4,9 @@ import { highlightBlocks } from '../../lib/highlight';
 import { changeCards, terminalFrames } from '../../lib/project-html';
 import Base from '../../layouts/Base.astro';
 import Contact from '../../components/Contact.astro';
+import { projectTitle, projectAbout, isFork } from '../../data/project-seo';
+import { ogProject } from '../../lib/og-cards';
+import { article, crumbs, graph, ME } from '../../lib/jsonld';
 import { syncedProjects, SITE, KIND_LABEL, type SyncedProject } from '../../data/site';
 
 export function getStaticPaths() {
@@ -18,7 +21,7 @@ const { p, newer, older } = Astro.props;
 const TONE: Record<string, string> = { Original: '#3f6e8c', Fork: '#a8642a', 'Field note': '#24704d', Personal: '#6d5296' };
 const tone = TONE[p.kind] ?? TONE.Original;
 const path = `/projects/${p.slug}.html`;
-const description = p.tagline;
+const description = projectAbout(p);
 // each README section, coloured and reshaped for the page (fix cards, terminal frames)
 const sections = await Promise.all(p.sections.map(async (s) => {
   let html = await highlightBlocks(keepCodeTogether(s.html));
@@ -36,16 +39,14 @@ const stats: { n: string; count?: number; label: string; href?: string; tone?: s
   ...(p.ci?.conclusion === 'success' ? [{ n: 'Passing', label: 'CI on GitHub', href: p.ci.url, tone: 'ok' }] : []),
   ...(p.upstreamStars ? [{ n: `${compact(p.upstreamStars)}★`, label: 'upstream stars' }] : []),
 ];
-const jsonld = {
-  '@context': 'https://schema.org',
-  '@type': 'TechArticle',
-  headline: `${p.name}: ${(KIND_LABEL[p.kind] ?? p.kind).toLowerCase()}`,
-  description,
-  author: { '@type': 'Person', '@id': `${SITE.url}/#me`, name: SITE.name, url: `${SITE.url}/` },
-  url: `${SITE.url}${path}`,
-  mainEntityOfPage: `${SITE.url}${path}`,
-  about: [p.language, p.skillArea].filter(Boolean),
-};
+const ogImage = ogProject(p);
+const jsonld = graph(
+  article({
+    headline: projectTitle(p), description, path, image: ogImage, modified: p.pushedAt, about: [p.language, p.skillArea].filter((x) => !!x) as string[],
+    extra: { mainEntity: { '@type': 'SoftwareSourceCode', name: p.name, description: p.tagline, codeRepository: p.href, ...(p.language && { programmingLanguage: p.language }), author: isFork(p) ? undefined : ME, ...(isFork(p) && { isBasedOn: `https://github.com/${p.upstream}` }) } },
+  }),
+  crumbs(['Projects', '/projects/'], [p.name, path]),
+);
 const facts: [string, string][] = [
   ['Kind', p.kind],
   ['Status', p.status],
@@ -58,7 +59,7 @@ const facts: [string, string][] = [
 ];
 const repoPath = p.href.replace('https://github.com/', '');
 ---
-<Base title={`${p.name} | Farhan Hussain`} description={description} path={path} type="article" jsonld={jsonld} tone={tone} ogImage={`/og/projects/${p.slug}.jpg`}>
+<Base title={`${projectTitle(p)} | ${SITE.name}`} description={description} path={path} type="article" jsonld={jsonld} tone={tone} ogImage={ogImage}>
   <div class="progress" aria-hidden="true"><span id="bar"></span></div>
   <article class="wrap doc">
     <header class="head" data-enter="kids">

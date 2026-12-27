@@ -1,8 +1,8 @@
 // Short "what you'll learn" lines for the social preview cards. These are
 // hand-written per slug because there is no clean topic field in the synced
 // data. Keep each to ~4-8 words, technique-forward, no em dashes. A new
-// writeup/project without an entry falls back to no focus line (title only),
-// so this never blocks a card from generating.
+// writeup without an entry falls back to no focus line (title only),
+// so this never blocks a card from generating. The lines of the projects are in project-seo.ts.
 
 export const WRITEUP_FOCUS: Record<string, string> = {
   '0day': 'Shellshock RCE, OverlayFS kernel to root',
@@ -39,6 +39,7 @@ export const WRITEUP_FOCUS: Record<string, string> = {
   ra: 'Windows AD: self-reset, Responder, SYSTEM task',
   razorblack: 'NFS leak, AS-REP/Kerberoast, SeBackupPrivilege to DA',
   red: 'LFI source leak, traversal filter bypass',
+  'retro-writeup-md': 'A blog post, a theme editor, CVE-2017-0213 to admin',
   relevant: 'SMB-to-IIS webshell, PrintSpoofer to SYSTEM',
   rootme: 'Upload filter bypass, SUID python to root',
   silverplatter: 'Silverpeas IDOR, password in logs, root',
@@ -98,6 +99,7 @@ export const WRITEUP_CHAIN: Record<string, string[]> = {
   ra: ['Security answer leaked on site', 'Spark link coerces a hash', 'SYSTEM task to root'],
   razorblack: ['NFS leaks staff list, flag', 'AS-REP roast, then Kerberoast', 'SeBackupPrivilege dumps ntds.dit'],
   red: ['Find the LFI', 'Bypass the path filter', 'Leak the source and flag'],
+  'retro-writeup-md': ['Password hides in a blog post', 'PHP shell in a theme file', 'Same password over RDP', 'CVE-2017-0213 to admin'],
   relevant: ['Writable SMB share', 'Drop an ASPX web shell', 'PrintSpoofer to SYSTEM'],
   rootme: ['Bypass the upload filter', 'PHP shell as www-data', 'SUID python to root'],
   silverplatter: ['Silverpeas token IDOR', 'SSH creds from a ticket', 'Password in logs to root'],
@@ -115,17 +117,4 @@ export const WRITEUP_CHAIN: Record<string, string[]> = {
   watcher: ['LFI then upload RCE', 'Hop through three users', 'Cron and sudo to root'],
   wekor: ['Coupon SQLi dumps WordPress', 'Cracked hash, reverse shell', 'memcached leaks a password', 'sudo PATH hijack to root'],
   wgel: ['SSH key in a web dir', 'Log in as the user', 'sudo wget to root'],
-};
-
-export const PROJECT_FOCUS: Record<string, string> = {
-  apicheck: 'Finds web and API misconfigurations',
-  reconkit: 'Recon: ports, headers, subdomains in one report',
-  arjun: 'Discovers hidden HTTP parameters',
-  corsy: 'Scans for CORS misconfigurations',
-  'jwt-tool': 'Tests and attacks JSON Web Tokens',
-  'king-phisher': 'Phishing toolkit, revived on modern Python',
-  paramspider: 'Mines Wayback URLs for fuzzing parameters',
-  sherlock: 'Username OSINT with false-positive filtering',
-  'lab-reports': 'Professional pentest reports from my lab',
-  'mlbb-linux': 'Mobile Legends on Linux with keyboard and mouse',
 };

@@ -2,7 +2,8 @@
 import Minimal from '../../../layouts/Minimal.astro';
 import Contents from '../../../minimal/Contents.astro';
 import { prose } from '../../../minimal/prose';
-import { projectLine, projectAbout } from '../../../minimal/short';
+import { projectTitle, projectAbout, projectCard } from '../../../data/project-seo';
+import { ogMinimalProject } from '../../../lib/og-cards';
 import { syncedProjects, type SyncedProject } from '../../../data/site';
 
 export function getStaticPaths() {
@@ -21,7 +22,7 @@ const facts = [
   p.stats?.tests && many(p.stats.tests, 'test'),
 ].filter(Boolean).join('. ');
 ---
-<Minimal title={`${p.name}, ${p.kind === 'Fork' ? 'fixed fork' : 'project'} | Farhan Hussain`} description={projectAbout(p)} section="projects" full={`/projects/${p.slug}.html`} ogImage={`/og/projects/${p.slug}.jpg`} ogAlt={`${p.name}: ${projectLine(p)}`}>
+<Minimal title={`${projectTitle(p)} | Farhan Hussain`} description={projectAbout(p)} section="projects" full={`/projects/${p.slug}.html`} ogImage={ogMinimalProject(p)} ogAlt={`${p.name}, in large pixel letters on yellow. ${projectCard(p)}`}>
   <div class="read">
     <article>
       <h1>{p.name}</h1>

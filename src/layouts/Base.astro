@@ -6,6 +6,7 @@ import '@fontsource/jetbrains-mono/500.css';
 import '../styles/global.css';
 import Nav from '../components/Nav.astro';
 import { SITE } from '../data/site';
+import { shareTitle } from '../lib/share';
 
 interface Props {
   title: string;
@@ -15,12 +16,12 @@ interface Props {
   jsonld?: Record<string, unknown>;
   tone?: string;
   noindex?: boolean;
-  ogImage?: string;
+  ogImage?: string;   // the page's own preview picture, from src/lib/og-cards.ts; without one it shows the home page's
+  ogAlt?: string;
 }
-const { title, description, path = '/', type = 'website', jsonld, tone, noindex, ogImage } = Astro.props;
+const { title, description, path = '/', type = 'website', jsonld, tone, noindex, ogImage, ogAlt = ogImage ? shareTitle(title) : 'Farhan Hussain, penetration tester, in a red jacket with arms crossed' } = Astro.props;
 const canonical = new URL(path, SITE.url).href;
 const og = ogImage ? new URL(ogImage, SITE.url).href : `${SITE.url}/assets/og-card.jpg`;
-const ogAlt = ogImage ? title : 'Farhan Hussain, penetration tester, in a red jacket with arms crossed';
 ---
 <!doctype html>
 <html lang="en" style={tone ? `--tone:${tone}` : undefined}>
@@ -33,19 +34,21 @@ const ogAlt = ogImage ? title : 'Farhan Hussain, penetration tester, in a red ja
   <meta name="theme-color" content="#f4f5f7" media="(prefers-color-scheme: light)" />
   <meta name="theme-color" content="#0d1117" media="(prefers-color-scheme: dark)" />
   <meta name="author" content={SITE.name} />
-  {noindex && <meta name="robots" content="noindex" />}
+  <meta name="robots" content={noindex ? 'noindex' : 'max-image-preview:large'} />
   <meta property="og:type" content={type} />
-  <meta property="og:title" content={title} />
+  <meta property="og:title" content={shareTitle(title)} />
   <meta property="og:description" content={description} />
   <meta name="referrer" content="strict-origin-when-cross-origin" />
   <meta property="og:url" content={canonical} />
   <meta property="og:image" content={og} />
+  <meta property="og:image:type" content="image/jpeg" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
   <meta property="og:image:alt" content={ogAlt} />
   <meta property="og:site_name" content={SITE.name} />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:image" content={og} />
+  <meta name="twitter:image:alt" content={ogAlt} />
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png" />
   <link rel="manifest" href="/manifest.webmanifest" />

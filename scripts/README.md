@@ -137,10 +137,10 @@ How the room stays quick, for whoever changes it:
 | --- | --- |
 | Colours, spacing, type, hover and focus | `src/minimal/minimal.css` (all of it is nested under `.mn`, so nothing reaches the main site). Titles only use multiples of 11 pixels, the grid Departure Mono is drawn on |
 | Header, footer, theme switch, copy buttons, search and preview tags | `src/layouts/Minimal.astro` |
-| The one line beside a writeup or project | `src/minimal/short.ts`. Add one for each new writeup or project, about 56 characters at most; until then its own first sentence is shown. The page's description starts with the same line |
+| The one line beside a writeup or project | `src/minimal/short.ts`. Add one for each new writeup or project, about 56 characters at most; until then its own first sentence is shown. A writeup's description, here and on the main site, starts with the same line |
 | Achievements | `src/minimal/achievements.ts`. Nearly all of it comes from `src/data/`; only fixes merged by other projects are written there by hand |
 | How writeup and README HTML is shown | `src/minimal/prose.ts` |
-| The tab icon and the link preview pictures (one for the home page, one per section) | `python3 scripts/minimal/look.py` (needs Pillow, fonttools and brotli), which writes `public/minimal/`. Give the icon files new names when the icon changes, browsers keep old ones for a long time |
+| The tab icon and the link preview pictures (one for the home page, one per section; writeups and projects get theirs at build time from `src/lib/og-card-minimal.ts`) | `python3 scripts/minimal/look.py` (needs Pillow, fonttools and brotli), which writes `public/minimal/`. Give the icon files new names when the icon changes, browsers keep old ones for a long time |
 
 The home page and `/minimal/achievements/` are pages of their own for search engines: the canonical link is their own address, both are in the sitemaps (`scripts/sitemaps.mjs`), and their titles and descriptions must stay different from the main home page. All other pages repeat one of the main site, point to it with a canonical link and stay out of the sitemap. Writeup and project pages use the same preview cards as the main site (`/og/`), the others use `public/minimal/preview.jpg`. The fonts (Departure Mono, IBM Plex Sans, IBM Plex Mono) are under the SIL Open Font License; the licences sit next to them in `src/minimal/fonts/`.
 
@@ -151,8 +151,20 @@ The home page and `/minimal/achievements/` are pages of their own for search eng
 - `npm run room:resume -- path/to/resume.html` turns the résumé file (the HTML the PDF is printed from) into the document the word processor and the handheld show. Run it whenever the PDF changes. It stops if any word would be left out.
 - What lies in the desk drawers is in `src/room/drawers.ts`. After any change to it, `scene.ts` or `layout.ts`: `npm run room:bake`, then `npm run room:stills`.
 
+## Titles, descriptions and link previews
+
+| What | Where |
+| --- | --- |
+| Title, description and picture line of a project | `src/data/project-seo.ts`, for the main site and `/minimal/`. A new project works without an entry; the build names the ones that still wait for one |
+| Description of a writeup | made in `src/minimal/short.ts` from its one line, platform, level and tools |
+| The steps on a writeup's picture | `src/data/og-focus.ts`; the build names the writeups without steps |
+| Which picture belongs to which page, and what is on it | `src/lib/og-cards.ts`. Its address changes with its text, because WhatsApp, Facebook and LinkedIn keep a picture for as long as the address stays the same. After a change to the drawing itself, raise `LOOK` there |
+| Structured data | `src/lib/jsonld.ts` |
+
+Rules behind it: a title says what the page is and stays under about 65 characters, a description is one or two whole sentences of at most 160, every search page has its own, and pictures are 1200 by 630 and under 300 KB. `og:title` leaves out the site name, `og:url` is always the page's own address, also where the canonical link points to the main site, so a Minimal link shows a Minimal preview.
+
 ## Sitemaps
 
 `scripts/sitemaps.mjs` writes four files at the end of every build: `pages-sitemap.xml`, `writeups-sitemap.xml`, `projects-sitemap.xml`, and `all-sitemaps.xml`, which points at the other three. It reads the finished pages, so there is no list to keep: a page is in when its canonical link is its own address and it is not `noindex`. The build stops when a writeup or project is missing.
 
-A new section on this site needs nothing. A new site or address needs its own sitemap, the `Sitemap:` line in its robots.txt, and submitting once in Search Console.
+A new section on this site needs nothing. A tool with its own path on this host and its own repository (`/isitatrap/`) goes into the short list in `sitemaps.mjs` and needs a canonical link to itself. A new domain needs its own sitemap, the `Sitemap:` line in its robots.txt, and submitting once in Search Console.
