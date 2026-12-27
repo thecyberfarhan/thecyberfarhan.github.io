@@ -604,7 +604,10 @@
     "additions": 0,
     "tests": 40
    },
-   "ci": null,
+   "ci": {
+    "conclusion": "success",
+    "url": "https://github.com/thecyberfarhan/scry/actions/runs/52049824667"
+   },
    "sections": [
     {
      "id": "why",
