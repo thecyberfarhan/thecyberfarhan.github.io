@@ -673,7 +673,7 @@
    "scope": "Authorized testing only",
    "skillArea": "Social engineering",
    "stars": 0,
-   "pushedAt": "2026-12-27",
+   "pushedAt": "2026-12-28",
    "href": "https://github.com/thecyberfarhan/scry",
    "stats": {
     "fixes": 0,
@@ -682,7 +682,7 @@
    },
    "ci": {
     "conclusion": "success",
-    "url": "https://github.com/thecyberfarhan/scry/actions/runs/52049824667"
+    "url": "https://github.com/thecyberfarhan/scry/actions/runs/52246889050"
    },
    "sections": [
     {
@@ -707,7 +707,13 @@
      "id": "install",
      "label": "Install",
      "known": true,
-     "html": "<h3>Arch Linux, Kali Linux, Parrot OS, macOS</h3>\n<pre><code class=\"language-bash\">pipx install git+https://github.com/thecyberfarhan/scry\nscry --version</code></pre>\n<p>Or from a clone:</p>\n<pre><code class=\"language-bash\">git clone https://github.com/thecyberfarhan/scry\ncd scry\npip install .\nscry --version</code></pre>\n<p>No third-party dependencies; the Python standard library is all it needs.</p>\n<h3>Run it from your phone (Termux, no computer)</h3>\n<p>Because the toolkit is pure standard-library Python, it runs straight from the clone with nothing to compile or pip-install. On Android you only need <a href=\"https://termux.dev\" target=\"_blank\" rel=\"noopener noreferrer\">Termux</a>:</p>\n<pre><code class=\"language-bash\">pkg install git\ngit clone https://github.com/thecyberfarhan/scry\ncd scry\nsh scripts/mobile-setup.sh   # installs python + tmux if missing\nsh scripts/mobile-up.sh      # starts the control panel in a tmux session</code></pre>\n<p><code>mobile-up.sh</code> runs the dashboard inside <code>tmux</code>, so it keeps running when you switch apps. Open <code>http://127.0.0.1:8787</code> in your phone's browser and switch it to <strong>Desktop site</strong>. The control panel is loopback-only; attacks you launch from it can bind the LAN (<code>host = lan</code>) so a second device on the same network reaches the lure. Re-attach to the logs with <code>tmux attach -t scry</code> (detach with <code>Ctrl-b</code> then <code>d</code>); stop it with <code>tmux kill-session -t scry</code>.</p>\n<p>The same two scripts work on any Linux or macOS box, handy for a throwaway VM.</p>"
+     "html": "<p>scry has zero dependencies outside the Python standard library.</p>\n<h3>Arch Linux / EndeavourOS / CachyOS</h3>\n<p>All three share the Arch repos. <code>pipx</code> keeps scry in its own virtualenv:</p>\n<pre><code class=\"language-bash\">sudo pacman -S python python-pipx\npipx install git+https://github.com/thecyberfarhan/scry\nscry --version</code></pre>\n<p><strong>EndeavourOS / CachyOS note:</strong> both ship <code>python</code> and <code>pipx</code> by default, so you can skip the <code>pacman</code> line if they are already there. Everything else is identical to plain Arch.</p>\n<p>Or install from a clone:</p>\n<pre><code class=\"language-bash\">git clone https://github.com/thecyberfarhan/scry\ncd scry\npip install --user .\nscry --version</code></pre>\n<h3>Kali Linux / Parrot OS</h3>\n<p>Kali and Parrot ship Python 3 and <code>pipx</code> out of the box:</p>\n<pre><code class=\"language-bash\">pipx install git+https://github.com/thecyberfarhan/scry\nscry --version</code></pre>\n<p>If <code>pipx</code> is missing (older Kali/Parrot installs):</p>\n<pre><code class=\"language-bash\">sudo apt install pipx\npipx install git+https://github.com/thecyberfarhan/scry</code></pre>\n<p>Or from a clone:</p>\n<pre><code class=\"language-bash\">git clone https://github.com/thecyberfarhan/scry\ncd scry\npip install --break-system-packages .\nscry --version</code></pre>\n<p>The <code>--break-system-packages</code> flag is needed on Kali/Parrot because they enforce PEP 668. scry has no dependencies, so it will not break anything.</p>\n<h3>macOS</h3>\n<pre><code class=\"language-bash\">brew install pipx   # or: python3 -m pip install --user pipx\npipx install git+https://github.com/thecyberfarhan/scry\nscry --version</code></pre>\n<h3>Run it from your phone (Termux, no computer)</h3>\n<p>Because scry is pure standard-library Python, it runs straight from the clone with nothing to compile or pip-install. On Android you only need <a href=\"https://termux.dev\" target=\"_blank\" rel=\"noopener noreferrer\">Termux</a>:</p>\n<pre><code class=\"language-bash\">pkg install git\ngit clone https://github.com/thecyberfarhan/scry\ncd scry\nsh scripts/mobile-setup.sh   # installs python + tmux if missing\nsh scripts/mobile-up.sh      # starts the control panel in a tmux session</code></pre>\n<p><code>mobile-up.sh</code> runs the dashboard inside <code>tmux</code>, so it keeps running when you switch apps. Open <code>http://127.0.0.1:8787</code> in your phone's browser and switch it to <strong>Desktop site</strong>. The control panel is loopback-only; attacks you launch from it can bind the LAN (<code>host = lan</code>) so a second device on the same network reaches the lure. Re-attach to the logs with <code>tmux attach -t scry</code> (detach with <code>Ctrl-b</code> then <code>d</code>); stop it with <code>tmux kill-session -t scry</code>.</p>\n<p>The same two scripts work on any Linux or macOS box, handy for a throwaway VM.</p>"
+    },
+    {
+     "id": "upgrade",
+     "label": "Upgrade",
+     "known": false,
+     "html": "<h3>pipx install (recommended)</h3>\n<pre><code class=\"language-bash\">pipx upgrade scry</code></pre>\n<h3>git clone</h3>\n<pre><code class=\"language-bash\">cd scry\ngit pull --ff-only\npip install .</code></pre>\n<h3>From the dashboard</h3>\n<p>The dashboard checks for updates on startup. If a new version is available, a banner appears at the top. Click <strong>Update</strong> to pull the latest version and restart.</p>"
     },
     {
      "id": "usage",
@@ -899,7 +905,7 @@
    "requires": "Python 3.10+",
    "license": "AGPL-3.0",
    "upstream": "s0md3v/Arjun",
-   "upstreamStars": 6486,
+   "upstreamStars": 6487,
    "scope": "Authorized testing only",
    "skillArea": "Tooling and automation",
    "stars": 0,
@@ -1141,7 +1147,7 @@
    "requires": "Python 3.11+",
    "license": "GPL-3.0 (upstream's own licence file; see License)",
    "upstream": "ticarpi/jwt_tool",
-   "upstreamStars": 6859,
+   "upstreamStars": 6860,
    "scope": "Authorized testing only",
    "skillArea": "Web and API testing",
    "stars": 0,
@@ -1259,7 +1265,7 @@
    "requires": "Python 3.12+ (server side)",
    "license": "BSD-3-Clause",
    "upstream": "CrimsonForge-io/king-phisher",
-   "upstreamStars": 2631,
+   "upstreamStars": 2632,
    "scope": "Authorized testing only",
    "skillArea": "Social engineering",
    "stars": 0,
@@ -1368,7 +1374,7 @@
    "requires": "Python 3.10+",
    "license": "MIT",
    "upstream": "devanshbatham/ParamSpider",
-   "upstreamStars": 3222,
+   "upstreamStars": 3223,
    "scope": "Authorized testing only",
    "skillArea": "Tooling and automation",
    "stars": 0,
@@ -1492,7 +1498,7 @@
    "requires": "Python 3.10+",
    "license": "MIT",
    "upstream": "sherlock-project/sherlock",
-   "upstreamStars": 124487,
+   "upstreamStars": 124517,
    "scope": "Authorized testing only",
    "skillArea": "OSINT",
    "stars": 0,
