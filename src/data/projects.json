@@ -682,7 +682,7 @@
    },
    "ci": {
     "conclusion": "success",
-    "url": "https://github.com/thecyberfarhan/scry/actions/runs/52246889050"
+    "url": "https://github.com/thecyberfarhan/scry/actions/runs/52349320992"
    },
    "sections": [
     {
@@ -713,7 +713,7 @@
      "id": "upgrade",
      "label": "Upgrade",
      "known": false,
-     "html": "<h3>pipx install (recommended)</h3>\n<pre><code class=\"language-bash\">pipx upgrade scry</code></pre>\n<h3>git clone</h3>\n<pre><code class=\"language-bash\">cd scry\ngit pull --ff-only\npip install .</code></pre>\n<h3>From the dashboard</h3>\n<p>The dashboard checks for updates on startup. If a new version is available, a banner appears at the top. Click <strong>Update</strong> to pull the latest version and restart.</p>"
+     "html": "<h3>pipx install (recommended)</h3>\n<pre><code class=\"language-bash\">pipx upgrade scry</code></pre>\n<h3>git clone</h3>\n<pre><code class=\"language-bash\">cd scry\ngit pull --ff-only\npip install .</code></pre>\n<h3>From the dashboard</h3>\n<p>The dashboard checks for updates on startup and shows the running version in the sidebar footer (click it to re-check any time). When a newer version is on <code>main</code>, an <strong>Update</strong> banner appears above the footer. Click it and scry runs the right upgrade for how you installed it (<code>git pull</code>, <code>pipx upgrade</code>, or <code>pip install --upgrade</code>) in a popup that streams the live log. When it finishes, restart scry (Ctrl+C in its terminal, then run it again) to load the new version. scry only ever pulls from its own GitHub repo; there is no telemetry and nothing is auto-installed without you pressing the button.</p>"
     },
     {
      "id": "usage",
@@ -1498,7 +1498,7 @@
    "requires": "Python 3.10+",
    "license": "MIT",
    "upstream": "sherlock-project/sherlock",
-   "upstreamStars": 124517,
+   "upstreamStars": 124559,
    "scope": "Authorized testing only",
    "skillArea": "OSINT",
    "stars": 0,
