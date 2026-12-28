@@ -4,7 +4,7 @@
   {
    "slug": "airkit",
    "name": "airkit",
-   "tagline": "Loopback-only Wi-Fi security auditor and pentest-workflow control panel (preflight, passive security-posture scan, authorization-gated active workflow).",
+   "tagline": "Checks the Wi-Fi around you for weak security, and shows every aircrack-ng command before it runs.",
    "kind": "Original",
    "status": "Active",
    "language": "Python",
@@ -1492,11 +1492,11 @@
    "requires": "Python 3.10+",
    "license": "MIT",
    "upstream": "sherlock-project/sherlock",
-   "upstreamStars": 124467,
+   "upstreamStars": 124487,
    "scope": "Authorized testing only",
    "skillArea": "OSINT",
    "stars": 0,
-   "pushedAt": "2026-12-20",
+   "pushedAt": "2026-12-28",
    "href": "https://github.com/thecyberfarhan/sherlock",
    "stats": {
     "fixes": 2,
