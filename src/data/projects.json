@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-30",
+ "generated": "2026-12-31",
  "projects": [
   {
    "slug": "airkit",
@@ -1265,7 +1265,7 @@
    "requires": "Python 3.12+ (server side)",
    "license": "BSD-3-Clause",
    "upstream": "CrimsonForge-io/king-phisher",
-   "upstreamStars": 2633,
+   "upstreamStars": 2632,
    "scope": "Authorized testing only",
    "skillArea": "Social engineering",
    "stars": 0,
@@ -1498,7 +1498,7 @@
    "requires": "Python 3.10+",
    "license": "MIT",
    "upstream": "sherlock-project/sherlock",
-   "upstreamStars": 124789,
+   "upstreamStars": 124811,
    "scope": "Authorized testing only",
    "skillArea": "OSINT",
    "stars": 0,
